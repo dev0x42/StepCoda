@@ -247,6 +247,13 @@ On Alive, 237 of 245 eight-beat selections across the original 7–10 and the sl
 - [x] Count every hold head, show examples in the pattern report and verify independent releases through SSC export, preview and keyboard practice. Saved charts retain their existing steps.
 - [ ] Dance the new examples alongside the original Alive charts. Check whether the short releases feel distinct and whether the free foot exits comfortably. Keep the recovery A/B pair unchanged.
 
+### 7i. Follow vocal phrasing
+
+- [x] Generator 4.3 estimates vocal accents locally and favors them in new charts and rerolls. Keep the tempo map independent, fall back to the beat in sparse passages and respect stamina limits. Give songs, packs and presets a Vocal focus control with Auto (8/10), per-meter overrides and the previous rhythm at 0.
+- [x] Check the detector on a synthetic track with 32 known offbeat accents over drums. Meter 7 hit 24 on Auto and 8 at 0. Drum-only steps stayed identical. Both settings generated all 42 song and meter combinations across 33 reference recordings at meters 7–9. Median landing rates changed by less than 0.04 per second at each meter. This checks pacing. The recordings have no independent syllable labels.
+- [x] Reopen the new Alive project, verify all three bookmarks and exported steps, and reproduce the earlier hold variation charts at Vocal focus 0 on meters 7–10.
+- [ ] Sing along to the bookmarked passages and compare with the beat-led charts. Mark any stressed syllable that feels early, late or missing, any instrument that distracts from the vocal, and any awkward break or exit on the pad.
+
 ## Working practices
 
 | When | What to do |

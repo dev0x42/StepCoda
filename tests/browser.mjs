@@ -306,7 +306,7 @@ try {
   await page.setViewportSize({ width: 1120, height: 850 });
   assert.equal(
     await page.locator("#pattern-list input[type=range]").count(),
-    12,
+    13,
   );
   await page.locator("#pattern-Jumps").fill("0");
   await page.locator("#pattern-Holds").fill("10");

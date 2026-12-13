@@ -1,3 +1,4 @@
+import { vocalCues, type VocalCue } from "./vocals.ts";
 import type { Timing } from "./song.ts";
 import { beatAtTime, tempoAtTime } from "./timing.ts";
 import { timeAtBeat } from "./song.ts";
@@ -13,6 +14,7 @@ interface Pulse {
 }
 export interface Analysis {
   attacks: Attack[];
+  vocals: VocalCue[];
   timing: Timing;
   review: number[];
   waveform: Float32Array;
@@ -70,7 +72,11 @@ export function extract(samples: Float32Array, rate: number) {
     max = Math.max(max, strength);
     attacks.push({ time: i / 200, weight: strength });
   }
-  return { waveform, attacks: attacks.filter((a) => a.weight > max * 0.065) };
+  return {
+    waveform,
+    vocals: vocalCues(samples, rate),
+    attacks: attacks.filter((a) => a.weight > max * 0.065),
+  };
 }
 
 // Fold attacks around each proposed period. A triangular kernel rewards
@@ -319,7 +325,7 @@ function fitSections(
 }
 
 export function analyze(samples: Float32Array, rate: number): Analysis {
-  const { attacks, waveform } = extract(samples, rate);
+  const { attacks, waveform, vocals } = extract(samples, rate);
   const duration = samples.length / rate;
   if (attacks.length < 5 || duration < 2)
     throw new Error(
@@ -391,6 +397,7 @@ export function analyze(samples: Float32Array, rate: number): Analysis {
   }
   return {
     attacks,
+    vocals,
     timing,
     review: [...new Set(review)].sort((a, b) => a - b),
     waveform,

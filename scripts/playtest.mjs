@@ -74,8 +74,8 @@ function evaluate(mp3, ref, style) {
   const meters = [
     ...new Set(ref.charts.map((c) => c.meter).filter((m) => m >= 7)),
   ];
-  const { timing, attacks, duration, review } = analyzeMP3(mp3);
-  const auto = generateBatch(timing, attacks, duration, meters, 0, {});
+  const { timing, attacks, vocals, duration, review } = analyzeMP3(mp3);
+  const auto = generateBatch(timing, attacks, duration, meters, 0, {}, vocals);
   const trial =
     style &&
     generateBatch(
@@ -85,10 +85,11 @@ function evaluate(mp3, ref, style) {
       meters,
       0,
       style.follow ? {} : style.prefs,
+      vocals,
     );
   const checked = ref.stops.length
     ? null
-    : generateBatch(ref.grid, attacks, duration, meters, 0, {});
+    : generateBatch(ref.grid, attacks, duration, meters, 0, {}, vocals);
   const pairs = ref.charts
     .filter((c) => meters.includes(c.meter))
     .map((chart) => {

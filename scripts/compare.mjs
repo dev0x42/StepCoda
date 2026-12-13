@@ -8,8 +8,16 @@ const [, , mp3, simfile, rating = "7"] = process.argv;
 const meter = Number(rating);
 if (!mp3 || !simfile)
   throw new Error("Supply the MP3 path, SM path and optional meter.");
-const { timing, attacks, duration } = analyzeMP3(mp3);
-const [generated] = generateCharts(timing, attacks, duration, [meter]);
+const { timing, attacks, vocals, duration } = analyzeMP3(mp3);
+const [generated] = generateCharts(
+  timing,
+  attacks,
+  duration,
+  [meter],
+  0,
+  {},
+  vocals,
+);
 
 // Only open the authored steps after generation.
 const ref = readReference(simfile);

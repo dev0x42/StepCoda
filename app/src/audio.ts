@@ -43,8 +43,8 @@ export async function decodeTrack(
     );
   progress(
     project
-      ? "Restoring saved timing and steps…"
-      : "Finding beats and tempo changes…",
+      ? "Restoring steps and checking vocal phrasing…"
+      : "Finding beats, tempo changes and vocal accents…",
   );
   const rate = 12000;
   const render = new OfflineAudioContext(

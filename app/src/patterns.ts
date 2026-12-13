@@ -33,11 +33,13 @@ export const timeLimits = {
 export const styleKeys = [
   ...patterns,
   "freeFoot",
+  "vocalFocus",
   "maxRun",
   "minRecovery",
 ] as const;
 export type StyleKey = (typeof styleKeys)[number];
 export type Style = Partial<Record<Pattern, Frequency>> & {
+  vocalFocus?: number | "Recommended";
   freeFoot?: number | "Recommended";
   maxRun?: number | "Recommended";
   minRecovery?: number | "Recommended";
@@ -54,7 +56,12 @@ export function styleFor(prefs: Preferences, meter: number): Style {
   for (const key of styleKeys) {
     const value = override?.[key] ?? prefs[key];
     if (value === undefined || value === "Recommended") continue;
-    if (key === "freeFoot" || key === "maxRun" || key === "minRecovery") {
+    if (
+      key === "vocalFocus" ||
+      key === "freeFoot" ||
+      key === "maxRun" ||
+      key === "minRecovery"
+    ) {
       if (typeof value === "number") style[key] = value;
     } else style[key] = value === 0 ? "None" : value;
   }
@@ -86,7 +93,7 @@ export function validStyle(value: unknown, shared = true): boolean {
     }
     return (
       (Number.isInteger(v) && v >= 0 && v <= 10) ||
-      (key !== "freeFoot" && frequencies.includes(v))
+      (key !== "freeFoot" && key !== "vocalFocus" && frequencies.includes(v))
     );
   });
 }

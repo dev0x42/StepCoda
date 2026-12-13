@@ -1,4 +1,5 @@
 import { timeAtBeat, type Chart, type Timing, type Lane } from "./song.ts";
+import type { VocalCue } from "./vocals.ts";
 import type { Attack } from "./analyze.ts";
 import { beatAtTime } from "./timing.ts";
 import profiles from "./profiles.json" with { type: "json" };
@@ -21,7 +22,7 @@ import { varyHolds } from "./holds.ts";
 import { limitStamina, staminaReport } from "./stamina.ts";
 import { customize, randomFor } from "./customize.ts";
 
-export const generatorVersion = "4.2";
+export const generatorVersion = "4.3";
 export interface GeneratedChart extends Chart {
   notes: Step[];
   seed: number;
@@ -34,12 +35,18 @@ interface Phrase {
   start: number;
   accents: number[];
   fills: number[];
+  vocals: number[];
   energy: number;
 }
 
 // Eight beats per phrase, with half-beat pickups. Compare recurring
 // accent shapes independently of the loudness of each repetition.
-function phrases(grid: Timing, attacks: Attack[], duration: number) {
+function phrases(
+  grid: Timing,
+  attacks: Attack[],
+  duration: number,
+  vocals: VocalCue[],
+) {
   const total = Math.ceil(beatAtTime(grid, duration) / 8);
   const parts: Phrase[] = Array.from(
     { length: Math.max(0, total) },
@@ -47,6 +54,7 @@ function phrases(grid: Timing, attacks: Attack[], duration: number) {
       start: i * 8,
       accents: Array(16).fill(0),
       fills: Array(16).fill(0),
+      vocals: Array(32).fill(0),
       energy: 0,
     }),
   );
@@ -67,6 +75,17 @@ function phrases(grid: Timing, attacks: Attack[], duration: number) {
     const accent = attack.weight * Math.max(0, 1 - error / 0.085);
     part.energy += attack.weight;
     part.accents[slot % 16] = Math.max(part.accents[slot % 16], accent);
+  }
+  // Quantize against the current map, including any manual timing pins.
+  // A syllable votes for just one subdivision, even near a phrase boundary.
+  for (const cue of vocals) {
+    const tick = Math.round(beatAtTime(grid, cue.time) * 4);
+    const part = parts[Math.floor(tick / 32)];
+    if (!part) continue;
+    const error = Math.abs(timeAtBeat(grid, tick / 4) - cue.time);
+    if (error > 0.095) continue;
+    const weight = cue.strength * (1 - error / 0.18);
+    part.vocals[tick % 32] = Math.max(part.vocals[tick % 32], weight);
   }
   return parts;
 }
@@ -213,8 +232,17 @@ export function generateCharts(
   meters: number[],
   seed = 0,
   prefs: Preferences = {},
+  vocals: VocalCue[] = [],
 ) {
-  const batch = generateBatch(grid, attacks, duration, meters, seed, prefs);
+  const batch = generateBatch(
+    grid,
+    attacks,
+    duration,
+    meters,
+    seed,
+    prefs,
+    vocals,
+  );
   if (batch.failed.length) throw new Error(batch.failed[0].reason);
   return batch.charts;
 }
@@ -226,6 +254,7 @@ export function generateBatch(
   meters: number[],
   seed = 0,
   preferences: Preferences = {},
+  vocals: VocalCue[] = [],
 ): Batch {
   if (!Number.isSafeInteger(seed) || seed < 0)
     throw new Error("Invalid variation seed.");
@@ -236,7 +265,7 @@ export function generateBatch(
     throw new Error("Choose at least one meter from 1 to 10.");
   if (!validStyle(preferences))
     throw new Error("Invalid pattern or stamina setting.");
-  const parts = phrases(grid, attacks, duration);
+  const parts = phrases(grid, attacks, duration, vocals);
   const energy = parts.map((p) => p.energy).sort((a, b) => a - b);
   const typical = energy[Math.floor(energy.length * 0.7)];
   const themes: { shape: number[]; motif: string }[] = [];
@@ -454,6 +483,12 @@ function arrange(
           : target.rowsPerSecond * (recovery ? 0.72 : 1.1);
     const desired = Math.max(1, Math.round(span * rate));
     const peak = Math.max(...part.accents) || 1;
+    // Require a phrase of voiced accents. A lone pitched drum or isolated
+    // instrument should not steer an otherwise beat-led passage.
+    const focus = typeof prefs.vocalFocus === "number" ? prefs.vocalFocus : 8;
+    const voice =
+      part.vocals.filter((v) => v >= 0.26).length >= 2 ? focus / 10 : 0;
+    const vocal = (slot: number) => voice * part.vocals[slot * 2];
     // Above ~171 BPM a whole beat still falls inside the fast-run
     // window. Clear the weak beat and its pickups before ranking candidates,
     // so stronger accents can take their place elsewhere in the phrase.
@@ -476,7 +511,10 @@ function arrange(
         const beat = part.start + slot / 2;
         const seconds = timeAtBeat(grid, beat);
         const priority =
-          (slot % 4 === 0 ? 1.1 : slot % 2 === 0 ? 0.65 : 0) + accent / peak;
+          (slot % 4 === 0 ? 1.1 : slot % 2 === 0 ? 0.65 : 0) +
+          accent / peak +
+          3.5 * vocal(slot) +
+          (slot === 0 ? 3 * voice : 0);
         return { slot, beat, seconds, priority, accent };
       })
       .filter(
@@ -485,7 +523,9 @@ function arrange(
           c.seconds >= 1.5 &&
           c.seconds < duration - 0.25 &&
           (!recovery || c.slot < (meter === 6 || meter === 8 ? 11 : 13)) &&
-          (c.slot % 2 === 0 || (meter >= 4 && (c.accent > 0 || meter >= 8))) &&
+          (c.slot % 2 === 0 ||
+            (meter >= 4 &&
+              (c.accent > 0 || vocal(c.slot) > 0.16 || meter >= 8))) &&
           hasMusic(c.seconds),
       );
     // A tight stream can crowd out every two-foot accent. Reserve a
@@ -500,7 +540,11 @@ function arrange(
                 c.seconds - previous >= 0.22 &&
                 c.seconds - lastJump > jumpDelay,
             )
-            .sort((a, b) => b.accent - a.accent)[0]
+            .sort(
+              (a, b) =>
+                (b.accent - a.accent) / peak +
+                3 * (vocal(b.slot) - vocal(a.slot)),
+            )[0]
         : undefined;
     const chosen: typeof candidates = [];
     for (const cue of candidates.sort((a, b) => b.priority - a.priority)) {
@@ -523,15 +567,34 @@ function arrange(
     }
     chosen.sort((a, b) => a.beat - b.beat);
     const budget = chosen.length;
+    // Only exchange a rest for another actual break in a fast passage.
+    // An isolated offbeat already has room and needs no additional cut.
+    const canRest = (i: number) =>
+      i > 0 &&
+      !fast &&
+      chosen[i].seconds - chosen[i - 1].seconds <= 0.35 &&
+      (chosen[i + 1]?.seconds ?? from + span) - chosen[i].seconds <= 0.35;
+    if (voice && !fast) {
+      for (const [j, slot] of breaks.entries()) {
+        if (
+          vocal(slot) < 0.24 ||
+          !canRest(chosen.findIndex((c) => c.slot === slot))
+        )
+          continue;
+        const alternative = chosen
+          .filter(
+            (c, i) =>
+              Math.abs(c.slot - slot) === 2 &&
+              !breaks.includes(c.slot) &&
+              vocal(c.slot) < vocal(slot) * 0.45 &&
+              canRest(i),
+          )
+          .sort((a, b) => a.priority - b.priority)[0];
+        if (alternative) breaks[j] = alternative.slot;
+      }
+    }
     for (let i = chosen.length - 1; i >= 1; i--) {
-      const c = chosen[i];
-      if (
-        !fast &&
-        breaks.includes(c.slot) &&
-        c.seconds - chosen[i - 1].seconds <= 0.35 &&
-        (chosen[i + 1]?.seconds ?? from + span) - c.seconds <= 0.35
-      )
-        chosen.splice(i, 1);
+      if (breaks.includes(chosen[i].slot) && canRest(i)) chosen.splice(i, 1);
     }
     if (
       meter >= 7 &&
@@ -551,8 +614,12 @@ function arrange(
         const beat = cue.beat + 0.25,
           seconds = timeAtBeat(grid, beat);
         const strength = part.fills[cue.slot];
+        const sung = vocal(cue.slot + 0.5);
         if (meter === 7) {
-          if (following.seconds - cue.seconds < 0.27 || strength <= peak * 0.24)
+          if (
+            following.seconds - cue.seconds < 0.27 ||
+            (strength <= peak * 0.24 && sung < 0.27)
+          )
             continue;
         } else if (
           Math.min(seconds - cue.seconds, following.seconds - seconds) <
@@ -562,9 +629,10 @@ function arrange(
         // Prefer audible pickups. On higher meters continue a fast
         // subdivision into adjacent accented steps when the pulse is steady.
         const priority =
-          meter === 7
+          (meter === 7
             ? strength
-            : strength + 0.12 * (cue.accent + following.accent);
+            : strength + 0.12 * (cue.accent + following.accent)) +
+          3.5 * peak * sung;
         if (priority > 0)
           pickups.push({
             slot: cue.slot + 0.5,

@@ -11,7 +11,13 @@ export async function testPresets(page) {
     Holds: 10,
     freeFoot: 7,
     overrides: {
-      9: { Jumps: "Recommended", Streams: 4, maxRun: 3.5, minRecovery: 1 },
+      9: {
+        Jumps: "Recommended",
+        vocalFocus: 0,
+        Streams: 4,
+        maxRun: 3.5,
+        minRecovery: 1,
+      },
     },
   };
   const style = "Easy freezes";
@@ -47,6 +53,7 @@ export async function testPresets(page) {
   await el("pattern-list")
     .getByRole("button", { name: "Auto for Jumps" })
     .click();
+  await el("pattern-vocalFocus").fill("0");
   await el("pattern-Streams").fill("4");
   await el("pattern-list")
     .getByRole("button", { name: /Stamina/ })
@@ -90,6 +97,7 @@ export async function testPresets(page) {
   await styleButton("apply");
   assert.equal(await el("pack-pattern-Jumps").inputValue(), "0");
   await el("pack-pattern-scope").selectOption("9");
+  assert.equal(await el("pack-pattern-vocalFocus").inputValue(), "0");
   assert.equal(await el("pack-pattern-maxRun").inputValue(), "3.5");
   await el("pack-name").fill("Presets check");
   await el("pack-mp3s").setInputFiles(fixture);

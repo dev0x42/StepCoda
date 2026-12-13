@@ -725,7 +725,15 @@ function showTrack(
         prefs = controls.read(),
         meters = selectedMeters();
       const render = (list: number[], seed = 0) =>
-        generateBatch(grid, analysis.attacks, duration, list, seed, prefs);
+        generateBatch(
+          grid,
+          analysis.attacks,
+          duration,
+          list,
+          seed,
+          prefs,
+          analysis.vocals,
+        );
       const unchanged = meters.filter(
         (m) =>
           sameInputs(prefs, m) &&
@@ -1206,6 +1214,7 @@ function showTrack(
             [meter],
             seed,
             set.prefs,
+            analysis.vocals,
           ),
         set.seeds,
       );

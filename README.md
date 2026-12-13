@@ -103,6 +103,8 @@ Leave **Follow Recommendations** on for automatic generation. To customize a son
 2. Under **Patterns**, set any of the [nine frequencies](./docs/patterns.md) from **0** (exclude) through **5** (moderate) to **10** (try often). Set **Holds** for freeze starts and **Steps during freezes** for what the free foot does. The sliders leave your chosen meter intact.
 3. Under **Stamina**, try **3.5 s** for the maximum fast run and **1 s** for minimum recovery on a tiring 9. Preview the charts and open **Pattern counts & stamina**. Click the longest run or shortest recovery to watch that passage.
 
+**Vocal focus** is under **Patterns**. Auto (8/10) favors the accents you might sing or rap along with. The beat still anchors the steps and takes over when the vocal cues are weak. Try 0 for the original beat-led rhythm or 10 for the strongest vocal preference. The app estimates syllable timing locally from the mix. A lead instrument can sound like a voice to the detector, and quiet words can be missed. No lyrics or separate vocal track are needed.
+
 **Keep new set** accepts the preview. **Restore previous** returns to the earlier charts, settings and timing. **Undo set change** restores the previous set after accepting. If a meter fails, retry it or download the meters listed on the ZIP button. Save a project to keep settings and accepted variations across sessions.
 
 **Reroll** proposes a new variation of one meter. Use **View current** and **View new** to compare them at the same point. **Keep** adopts it, **Discard** leaves the earlier steps intact and **Undo** restores the previous variation. Resolve a pending comparison before downloading.
@@ -125,7 +127,7 @@ Open **Styles** beside **Patterns & stamina** in a song or under **New MP3s** in
 
 **Export JSON** downloads one `.ddrstyle.json` file. Use **Import JSON** in another browser or on a different site address, review the values and choose **Import style**. Change the name if it is already taken. Applying the imported style is a separate step.
 
-The file includes its name, recommendation mode, pattern sliders, freeze activity, stamina limits and any included overrides. With **Follow Recommendations** on, saved custom values stay inactive until you turn it off. Audio, song details, selected meters, timing, steps and random seeds stay out of the file. If browser storage is unavailable, export before reloading or closing the tab.
+The file includes its name, recommendation mode, vocal focus, pattern sliders, freeze activity, stamina limits and any included overrides. With **Follow Recommendations** on, saved custom values stay inactive until you turn it off. Audio, song details, selected meters, timing, steps and random seeds stay out of the file. If browser storage is unavailable, export before reloading or closing the tab.
 
 ## Optional reference checks
 

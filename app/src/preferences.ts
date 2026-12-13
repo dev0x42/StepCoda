@@ -9,6 +9,10 @@ import {
 } from "./patterns.ts";
 
 const labels: Record<StyleKey, [string, string]> = {
+  vocalFocus: [
+    "Vocal focus",
+    "0 follows the beat · Auto favors sung and spoken accents",
+  ],
   Jumps: ["Jumps", "Two arrows together"],
   Holds: ["Holds", "Freeze on one panel"],
   freeFoot: [
@@ -114,7 +118,7 @@ export function patternControls(onChange: () => void, prefix = "") {
     const seconds = key === "maxRun" || key === "minRecovery";
     const spec = seconds
       ? timeLimits[key]
-      : { min: 0, max: 10, step: 1, initial: 5 };
+      : { min: 0, max: 10, step: 1, initial: key === "vocalFocus" ? 8 : 5 };
     range.min = String(spec.min);
     range.max = String(spec.max);
     range.step = String(spec.step);
@@ -179,6 +183,7 @@ export function patternControls(onChange: () => void, prefix = "") {
     ...patterns.slice(0, 2),
     "freeFoot" as const,
     ...patterns.slice(2),
+    "vocalFocus" as const,
     "maxRun" as const,
     "minRecovery" as const,
   ].map(control);

@@ -49,6 +49,7 @@ app/src/styleDialog.ts
 app/src/timing.ts
 app/src/transport.ts
 app/src/variations.ts
+app/src/vocals.ts
 app/src/watch.ts
 ddr-stepmania-patterns.md
 docs/difficulty.md
@@ -92,5 +93,6 @@ tests/project.test.mjs
 tests/reference.test.mjs
 tests/release.test.mjs
 tests/timing.test.mjs
+tests/vocals.test.mjs
 tsconfig.json
 vite.config.ts

@@ -52,7 +52,15 @@ export function batchProject(
     selected: meters[0],
   };
   if (!review.length) {
-    const batch = generateBatch(timing, attacks, duration, meters, 0, prefs);
+    const batch = generateBatch(
+      timing,
+      attacks,
+      duration,
+      meters,
+      0,
+      prefs,
+      analysis.vocals,
+    );
     if (batch.charts.length) {
       project.accepted = {
         ...settings,

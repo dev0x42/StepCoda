@@ -1,0 +1,616 @@
+import { timeAtBeat, type Chart, type Timing, type Lane } from "./song.ts";
+import type { Attack } from "./analyze.ts";
+import { beatAtTime } from "./timing.ts";
+import profiles from "./profiles.json" with { type: "json" };
+import { effort } from "./effort.ts";
+
+import {
+  rowsOf,
+  scan,
+  counts,
+  crossed,
+  patterns,
+  type Step,
+  type Preferences,
+  type Frequency,
+} from "./patterns.ts";
+import { customize } from "./customize.ts";
+
+export const generatorVersion = "4.0";
+export interface GeneratedChart extends Chart {
+  notes: Step[];
+  seed: number;
+  version: string;
+  edited?: boolean;
+  stats: ReturnType<typeof effort>;
+  counts: ReturnType<typeof counts>;
+}
+interface Phrase {
+  start: number;
+  accents: number[];
+  fills: number[];
+  energy: number;
+}
+
+// Eight beats per phrase, with half-beat pickups. Compare recurring
+// accent shapes independently of the loudness of each repetition.
+function phrases(grid: Timing, attacks: Attack[], duration: number) {
+  const total = Math.ceil(beatAtTime(grid, duration) / 8);
+  const parts: Phrase[] = Array.from(
+    { length: Math.max(0, total) },
+    (_, i) => ({
+      start: i * 8,
+      accents: Array(16).fill(0),
+      fills: Array(16).fill(0),
+      energy: 0,
+    }),
+  );
+  for (const attack of attacks) {
+    const position = beatAtTime(grid, attack.time);
+    const slot = Math.round(position * 2);
+    const part = parts[Math.floor(slot / 16)];
+    if (!part) continue;
+    const between = Math.floor(position * 2);
+    if (between >= part.start * 2) {
+      const distance = Math.abs(
+        timeAtBeat(grid, between / 2 + 0.25) - attack.time,
+      );
+      const strength = attack.weight * Math.max(0, 1 - distance / 0.045);
+      part.fills[between % 16] = Math.max(part.fills[between % 16], strength);
+    }
+    const error = Math.abs(timeAtBeat(grid, slot / 2) - attack.time);
+    const accent = attack.weight * Math.max(0, 1 - error / 0.085);
+    part.energy += attack.weight;
+    part.accents[slot % 16] = Math.max(part.accents[slot % 16], accent);
+  }
+  return parts;
+}
+
+function similarity(a: number[], b: number[]) {
+  let dot = 0,
+    lengthA = 0,
+    lengthB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    lengthA += a[i] ** 2;
+    lengthB += b[i] ** 2;
+  }
+  return dot / (Math.sqrt(lengthA * lengthB) || 1);
+}
+
+// Within each motif, outside steps and center steps alternate between
+// the two feet. Outside steps mirror automatically on a right-foot entry.
+const motifs = [
+  "ODUOOUDO",
+  "OUDOODOU",
+  "ODOUOUDO",
+  "OUDODOOU",
+  "OUODUODO",
+  "ODUODUOO",
+];
+
+// Approximate shares of jump pairs in the steady-tempo meter 7 references.
+// The lanes in each pair are assigned to the left and right foot respectively.
+const jumps: { panels: [Lane, Lane]; share: number }[] = [
+  { panels: [0, 3], share: 0.33 },
+  { panels: [0, 1], share: 0.17 },
+  { panels: [1, 3], share: 0.16 },
+  { panels: [1, 2], share: 0.15 },
+  { panels: [2, 3], share: 0.1 },
+  { panels: [0, 2], share: 0.09 },
+];
+
+class Footwork {
+  private feet: [Lane, Lane] = [0, 3];
+  private nextFoot = 0;
+  private afterJump = false;
+  private counts = jumps.map(() => 0);
+  private jumpCount = 0;
+  private lastPair = -1;
+
+  jump(beat: number, gap: number): Step[] {
+    let best = -Infinity;
+    let choice = 0;
+    const incoming = this.feet[1 - this.nextFoot];
+    for (const [i, { panels, share }] of jumps.entries()) {
+      if (i === this.lastPair) continue;
+      // Avoid immediately striking the incoming panel again in a fast run.
+      if (gap < 0.36 && panels.includes(incoming)) continue;
+      const deficit = (this.jumpCount + 1) * share - this.counts[i];
+      const travel = panels.filter(
+        (lane, foot) => this.feet[foot] !== lane,
+      ).length;
+      const score = deficit - travel * 0.15;
+      if (score > best) {
+        best = score;
+        choice = i;
+      }
+    }
+    this.counts[choice]++;
+    this.jumpCount++;
+    this.lastPair = choice;
+    this.feet = [...jumps[choice].panels];
+    this.afterJump = true;
+    return this.feet.map((lane, foot) => ({ beat, lane, foot }));
+  }
+
+  step(beat: number, panel: string): Step {
+    const outer: Lane = this.nextFoot === 0 ? 0 : 3;
+    const preferred: Lane = panel === "D" ? 1 : panel === "U" ? 2 : outer;
+    let lane = preferred;
+    if (this.afterJump) {
+      // Leave the jump on a free panel, facing the screen. Each foot
+      // can reach its own outside lane and either center lane.
+      const options: Lane[] = [preferred, outer, 1, 2];
+      lane = options.find((candidate) => !this.feet.includes(candidate))!;
+    } else if (lane === this.feet[1 - this.nextFoot]) {
+      lane = outer;
+    }
+    const foot = this.nextFoot;
+    this.feet[foot] = lane;
+    this.nextFoot = 1 - foot;
+    this.afterJump = false;
+    return { beat, lane, foot };
+  }
+}
+
+// Keep the intended path for each step so a hold, a jump or a phrase
+// boundary cannot silently require an extra foot.
+export function validateFootwork(notes: Step[], allowCrossovers = false) {
+  validateContacts(notes, allowCrossovers, 2);
+}
+
+export function validateEditedSteps(notes: Step[]) {
+  validateContacts(notes, true, 4);
+}
+
+function validateContacts(
+  notes: Step[],
+  allowCrossovers: boolean,
+  limit: 2 | 4,
+) {
+  const until = Array<number>(limit).fill(-Infinity);
+  const occupied = [-Infinity, -Infinity, -Infinity, -Infinity];
+  let previous = -Infinity;
+  for (const step of notes) {
+    const { beat, lane, foot, endBeat } = step;
+    if (
+      !Number.isFinite(beat) ||
+      !(beat >= 0 && beat >= previous) ||
+      !Number.isInteger(foot) ||
+      foot < 0 ||
+      foot >= limit ||
+      (foot >= 2 && (beat > until[0] || beat > until[1])) ||
+      (!allowCrossovers && crossed(step)) ||
+      !(beat > occupied[lane]) ||
+      beat <= until[foot] ||
+      (endBeat !== undefined && !(endBeat > beat && Number.isFinite(endBeat)))
+    )
+      throw new Error("Invalid foot placement at beat " + beat);
+    occupied[lane] = until[foot] = endBeat ?? beat;
+    previous = beat;
+  }
+}
+
+export interface FailedChart {
+  meter: number;
+  seed: number;
+  reason: string;
+}
+export interface Batch {
+  charts: GeneratedChart[];
+  failed: FailedChart[];
+}
+export function generateCharts(
+  grid: Timing,
+  attacks: Attack[],
+  duration: number,
+  meters: number[],
+  seed = 0,
+  prefs: Preferences = {},
+) {
+  const batch = generateBatch(grid, attacks, duration, meters, seed, prefs);
+  if (batch.failed.length) throw new Error(batch.failed[0].reason);
+  return batch.charts;
+}
+
+export function generateBatch(
+  grid: Timing,
+  attacks: Attack[],
+  duration: number,
+  meters: number[],
+  seed = 0,
+  prefs: Preferences = {},
+): Batch {
+  if (!Number.isSafeInteger(seed) || seed < 0)
+    throw new Error("Invalid variation seed.");
+  if (
+    !meters.length ||
+    meters.some((m) => !Number.isInteger(m) || m < 1 || m > 10)
+  )
+    throw new Error("Choose at least one meter from 1 to 10.");
+  const parts = phrases(grid, attacks, duration);
+  const energy = parts.map((p) => p.energy).sort((a, b) => a - b);
+  const typical = energy[Math.floor(energy.length * 0.7)];
+  const themes: { shape: number[]; motif: string }[] = [];
+  const plan = parts.map((part, index) => {
+    const match = themes.find((t) => similarity(part.accents, t.shape) > 0.9);
+    // Vary repeated themes together. Different phrases rotate by different
+    // amounts after the first six variations, avoiding a six-chart loop.
+    const shift = seed + Math.floor(seed / motifs.length) * (index + 1);
+    const motif = match?.motif ?? motifs[(index + shift) % motifs.length];
+    if (!match && part.energy && part.energy >= typical * 0.09)
+      themes.push({ shape: part.accents, motif });
+    return {
+      ...part,
+      motif,
+      recovery: index % 4 === 3 || part.energy < typical * 0.6,
+    };
+  });
+  const batch: Batch = { charts: [], failed: [] };
+  for (const meter of [...new Set(meters)].sort((a, b) => a - b)) {
+    try {
+      const raw = arrange(grid, attacks, duration, plan, typical, meter, prefs);
+      const rows = rowsOf(raw, grid);
+      const original = rows.length;
+      customize(rows, grid, meter, seed, prefs);
+      const notes = rows.flatMap((r) => r.steps);
+      const totals = counts(scan(rows));
+      const banned = patterns.filter((k) => prefs[k] === "None");
+      const violations = banned.filter((k) => totals[k] > 0);
+      if (violations.length)
+        throw new Error("Could not exclude " + violations.join(", ") + ".");
+      const allowCrossovers = ["Rare", "Sometimes", "Often"].includes(
+        prefs.Crossovers ?? "",
+      );
+      validateFootwork(notes, allowCrossovers);
+      // A heavily trimmed chart cannot honestly carry the requested meter.
+      // Compare against this song's playable rhythm before exclusions.
+      const floor = meter === 10 ? 0.85 : 0.7;
+      if (
+        !rows.length ||
+        (banned.length && original >= 32 && rows.length < original * floor)
+      )
+        throw new Error(
+          "Too few steps remain (" +
+            rows.length +
+            " of " +
+            original +
+            " rows). Try a lower meter or relax the pattern settings.",
+        );
+      batch.charts.push({
+        meter,
+        notes,
+        version: generatorVersion,
+        seed,
+        counts: totals,
+        stats: effort({ meter, notes }, grid),
+      });
+    } catch (error) {
+      batch.failed.push({ meter, seed, reason: (error as Error).message });
+    }
+  }
+  return batch;
+}
+
+function cooldown(
+  setting: Frequency | undefined,
+  normal: number,
+  fast: number,
+) {
+  switch (setting) {
+    case "None":
+      return Infinity;
+    case "Rare":
+      return Math.max(normal * 2, fast * 5);
+    case "Sometimes":
+      return Math.max(normal, fast * 2);
+    case "Often":
+      return fast;
+    default:
+      return normal;
+  }
+}
+
+// A fast run needs a real gap. Avoid filling every offbeat in a long
+// recording just because the tempo permits it. Keep all downbeats.
+function relief(
+  meter: number,
+  start: number,
+  recovery: boolean,
+  long: boolean,
+  streams?: Frequency,
+) {
+  if (meter < 7) return [];
+  if (recovery) return [3, 9];
+  const phrase = (start / 8) % 4;
+  if (streams === "Often") return phrase === 1 ? [15] : [];
+  if (meter === 7)
+    return phrase === 1 ? [5, 11, 15] : phrase === 2 ? [7] : [7, 15];
+  if (meter === 8)
+    return phrase === 1 ? [3, 9, 15] : phrase === 0 ? [7, 15] : [15];
+  if (meter === 9)
+    return phrase === 1
+      ? [5, 11, 15]
+      : long && (phrase === 2 || start % 64 === 0)
+        ? [15]
+        : [];
+  return phrase === 1 || (long && phrase === 2) ? [15] : [];
+}
+
+// Seconds between steps, including across tempo changes. Only the upper
+// meters use the faster spacing for short sixteenth-note runs.
+const spacing = [0.49, 0.42, 0.35, 0.28, 0.235, 0.2, 0.17, 0.15, 0.14, 0.12];
+const burstSpacing = [0.13, 0.12, 0.105, 0.09];
+const maxFills = [1, 3, 7, 12];
+
+function arrange(
+  grid: Timing,
+  attacks: Attack[],
+  duration: number,
+  plan: (Phrase & { motif: string; recovery: boolean })[],
+  typical: number,
+  meter: number,
+  prefs: Preferences,
+) {
+  const target = profiles[String(meter) as keyof typeof profiles];
+  const jumpDelay = cooldown(
+    prefs.Jumps,
+    meter === 7 ? 3.2 : 60 / target.jumpsPerMinute,
+    1.8,
+  );
+  const holdDelay = cooldown(prefs.Holds, 12, 4);
+  const notes: Step[] = [];
+  const feet = new Footwork();
+  let previous = -Infinity,
+    lastJump = -Infinity,
+    lastHold = -Infinity;
+  let holds = 0;
+  let attackIndex = 0;
+  function hasMusic(seconds: number) {
+    while (
+      attackIndex < attacks.length &&
+      attacks[attackIndex].time <= seconds - 0.4
+    )
+      attackIndex++;
+    return (
+      attackIndex < attacks.length && attacks[attackIndex].time < seconds + 0.4
+    );
+  }
+  for (const part of plan) {
+    if (!part.energy || part.energy < typical * 0.09) continue;
+    const from = timeAtBeat(grid, part.start);
+    const span = timeAtBeat(grid, part.start + 8) - from;
+    const { motif, recovery } = part;
+    const breaks = relief(
+      meter,
+      part.start,
+      recovery,
+      duration > 150,
+      prefs.Streams,
+    );
+    const rate =
+      meter === 7
+        ? recovery
+          ? 2.05
+          : 3.25
+        : meter === 6
+          ? target.rowsPerSecond * (recovery ? 0.58 : 1.05)
+          : target.rowsPerSecond * (recovery ? 0.72 : 1.1);
+    const desired = Math.max(1, Math.round(span * rate));
+    const peak = Math.max(...part.accents) || 1;
+    // Above ~171 BPM a whole beat still falls inside the fast-run
+    // window. Clear the weak beat and its pickups before ranking candidates,
+    // so stronger accents can take their place elsewhere in the phrase.
+    const fast = timeAtBeat(grid, part.start + 1) - from <= 0.35;
+    const phase = part.start % 32;
+    const clearBeat = (slot: number) => {
+      if (!fast || meter < 7 || prefs.Streams === "Often") return false;
+      const middle = Math.abs(slot - 6) <= 1;
+      const ending = slot >= 13;
+      if (recovery) return middle;
+      if (meter === 7) return ending && part.start % 64 !== 16;
+      if (meter === 8)
+        return (middle && phase === 8) || (ending && phase !== 16);
+      if (meter === 9)
+        return (phase === 8 && (ending || middle)) || (phase === 0 && ending);
+      return false;
+    };
+    const candidates = part.accents
+      .map((accent, slot) => {
+        const beat = part.start + slot / 2;
+        const seconds = timeAtBeat(grid, beat);
+        const priority =
+          (slot % 4 === 0 ? 1.1 : slot % 2 === 0 ? 0.65 : 0) + accent / peak;
+        return { slot, beat, seconds, priority, accent };
+      })
+      .filter(
+        (c) =>
+          !clearBeat(c.slot) &&
+          c.seconds >= 1.5 &&
+          c.seconds < duration - 0.25 &&
+          (!recovery || c.slot < (meter === 6 || meter === 8 ? 11 : 13)) &&
+          (c.slot % 2 === 0 || (meter >= 4 && (c.accent > 0 || meter >= 8))) &&
+          hasMusic(c.seconds),
+      );
+    // A tight stream can crowd out every two-foot accent. Reserve a
+    // landing and exit on a strong beat, leaving the faster notes elsewhere.
+    const landing =
+      meter >= 8 && !recovery && span < 8 * 0.44 && Number.isFinite(jumpDelay)
+        ? candidates
+            .filter(
+              (c) =>
+                c.slot % 4 === 0 &&
+                c.accent > 0 &&
+                c.seconds - previous >= 0.22 &&
+                c.seconds - lastJump > jumpDelay,
+            )
+            .sort((a, b) => b.accent - a.accent)[0]
+        : undefined;
+    const chosen: typeof candidates = [];
+    for (const cue of candidates.sort((a, b) => b.priority - a.priority)) {
+      if (chosen.length >= desired) break;
+      if (
+        landing &&
+        cue !== landing &&
+        Math.abs(cue.seconds - landing.seconds) < 0.22
+      )
+        continue;
+      if (
+        meter !== 7 &&
+        (cue.seconds - previous < spacing[meter - 1] ||
+          chosen.some(
+            (c) => Math.abs(c.seconds - cue.seconds) < spacing[meter - 1],
+          ))
+      )
+        continue;
+      chosen.push(cue);
+    }
+    chosen.sort((a, b) => a.beat - b.beat);
+    const budget = chosen.length;
+    for (let i = chosen.length - 1; i >= 1; i--) {
+      const c = chosen[i];
+      if (
+        !fast &&
+        breaks.includes(c.slot) &&
+        c.seconds - chosen[i - 1].seconds <= 0.35 &&
+        (chosen[i + 1]?.seconds ?? from + span) - c.seconds <= 0.35
+      )
+        chosen.splice(i, 1);
+    }
+    if (
+      meter >= 7 &&
+      !recovery &&
+      part.energy >= typical * (meter === 7 ? 0.85 : 0.65)
+    ) {
+      const pickups: typeof candidates = [];
+      for (let i = 1; i < chosen.length - 2; i++) {
+        const cue = chosen[i];
+        const following = chosen[i + 1];
+        if (
+          following.slot !== cue.slot + 1 ||
+          cue === landing ||
+          following === landing
+        )
+          continue;
+        const beat = cue.beat + 0.25,
+          seconds = timeAtBeat(grid, beat);
+        const strength = part.fills[cue.slot];
+        if (meter === 7) {
+          if (following.seconds - cue.seconds < 0.27 || strength <= peak * 0.24)
+            continue;
+        } else if (
+          Math.min(seconds - cue.seconds, following.seconds - seconds) <
+          burstSpacing[meter - 7]
+        )
+          continue;
+        // Prefer audible pickups. On higher meters continue a fast
+        // subdivision into adjacent accented steps when the pulse is steady.
+        const priority =
+          meter === 7
+            ? strength
+            : strength + 0.12 * (cue.accent + following.accent);
+        if (priority > 0)
+          pickups.push({
+            slot: cue.slot + 0.5,
+            beat,
+            seconds,
+            accent: strength,
+            priority,
+          });
+      }
+      const count =
+        meter === 7
+          ? 1
+          : Math.min(
+              maxFills[meter - 7] - (meter === 10 && duration > 150 ? 1 : 0),
+              breaks.length >= 3 ? 2 : Infinity,
+              Math.max(0, desired - budget),
+            );
+      chosen.push(
+        ...pickups.sort((a, b) => b.priority - a.priority).slice(0, count),
+      );
+      chosen.sort((a, b) => a.beat - b.beat);
+    }
+    for (const [i, cue] of chosen.entries()) {
+      const { seconds, beat } = cue;
+      const gap = seconds - previous;
+      const burst = i > 0 && beat - chosen[i - 1].beat === 0.25;
+      if (
+        gap <
+        (burst && meter >= 7 ? burstSpacing[meter - 7] : spacing[meter - 1])
+      )
+        continue;
+      const next = chosen[i + 1]?.seconds ?? from + span;
+      const jump =
+        cue.slot % 4 === 0 &&
+        cue.accent > 0 &&
+        meter > 1 &&
+        seconds - lastJump > jumpDelay &&
+        gap >= (meter >= 8 ? 0.22 : 0.28) &&
+        next - seconds >= (meter >= 8 ? 0.22 : 0.27) &&
+        !recovery;
+      if (jump) {
+        notes.push(...feet.jump(beat, gap));
+        lastJump = seconds;
+      } else {
+        const note = feet.step(beat, motif[i % motif.length]);
+        // A second, shorter freeze can frame the start of a quiet phrase.
+        // Release halfway between the free-foot tap and the next step.
+        if (
+          prefs.Holds === "Often" &&
+          meter >= 6 &&
+          recovery &&
+          i === 0 &&
+          chosen.length >= 6 &&
+          seconds - lastHold > holdDelay
+        ) {
+          const release = (chosen[1].beat + chosen[2].beat) / 2;
+          const tail = timeAtBeat(grid, release);
+          if (
+            tail - chosen[1].seconds >= 0.13 &&
+            chosen[2].seconds - tail >= 0.13 &&
+            tail - seconds <= 1.5
+          )
+            note.endBeat = release;
+        }
+        if (
+          meter >= 3 &&
+          recovery &&
+          i === chosen.length - 1 &&
+          seconds - lastHold > holdDelay &&
+          beat <= part.start + 6 &&
+          timeAtBeat(grid, beat + 1) < duration - 0.3
+        ) {
+          // Start some freezes on the preceding step. The final accent
+          // becomes a tap by the free foot. Keep the original release and
+          // the rest before the next phrase, even across a tempo change.
+          const entry = notes.at(-1);
+          const release = beat + 1;
+          const cycle = meter >= 8 ? 3 : 2;
+          const layered = meter >= 6 && (holds + 1) % cycle !== 0;
+          const canSustain =
+            layered &&
+            entry &&
+            entry.beat >= part.start &&
+            entry.foot !== note.foot &&
+            entry.lane !== note.lane &&
+            beat - entry.beat <= 1 &&
+            gap >= 0.2 &&
+            gap <= 0.75 &&
+            timeAtBeat(grid, release) - seconds >= 0.25 &&
+            previous - lastHold > holdDelay;
+          const head = canSustain ? entry : note;
+          head.endBeat = release;
+          lastHold = seconds;
+          holds++;
+        }
+        notes.push(note);
+      }
+      previous = seconds;
+    }
+  }
+  if (!notes.length)
+    throw new Error("No playable steps found. Check the first beat and tempo.");
+  return notes;
+}

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.DS_Store
+/Song References/
+/test-results/
+/profiles.local.json
+/release/
+*.ddr.json
+*.ddrpack.json
+*.zip
+*.sm
+*.ssc
+*.mp3
+!app/public/audio/signal-relay.mp3
+.env
+.env.*

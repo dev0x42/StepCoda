@@ -1,0 +1,175 @@
+import { metadata, type Metadata } from "./metadata.ts";
+import { strToU8, zipSync } from "fflate";
+import { song as demo, type Chart, type Timing } from "./song.ts";
+
+const slots = ["Beginner", "Easy", "Medium", "Hard", "Challenge"];
+const preferredSlot = [0, 0, 1, 1, 2, 2, 3, 3, 3, 4];
+
+// Simply Love initially displays only the five regular slots. Keep the
+// numeric meters intact and leave enough room for each harder chart.
+export function chartSlots(charts: Chart[]) {
+  const ordered = charts
+    .map(({ meter }, index) => ({ meter, index }))
+    .sort((a, b) => a.meter - b.meter);
+  if (
+    ordered.some(
+      ({ meter }) => !Number.isInteger(meter) || meter < 1 || meter > 10,
+    )
+  )
+    throw new Error("Expected a classic meter between 1 and 10.");
+  const result = charts.map(() => "Edit");
+  if (ordered.length > slots.length) {
+    // Keep both ends of a large selection visible, with regular slots
+    // distributed through the range. All remaining charts have named Edits.
+    slots.forEach((name, i) => {
+      const rank = Math.floor((i * (ordered.length - 1)) / (slots.length - 1));
+      result[ordered[rank].index] = name;
+    });
+  } else {
+    let next = 0;
+    ordered.forEach(({ meter, index }, i) => {
+      const lastAvailable = slots.length - (ordered.length - i);
+      const slot = Math.min(
+        lastAvailable,
+        Math.max(next, preferredSlot[meter - 1]),
+      );
+      result[index] = slots[slot];
+      next = slot + 1;
+    });
+  }
+  return result;
+}
+
+function noteData(chart: Chart): string {
+  // SSC encodes each four-beat measure as equally spaced four-lane rows.
+  const measures: string[][][] = [];
+  function put(beat: number, lane: number, symbol: string) {
+    const tick = beat * 48;
+    if (!Number.isInteger(tick) || tick < 0)
+      throw new Error("Note falls outside the SSC grid.");
+    const index = Math.floor(tick / 192);
+    while (measures.length <= index) {
+      measures.push(Array.from({ length: 192 }, () => ["0", "0", "0", "0"]));
+    }
+    const row = measures[index][tick % 192];
+    if (row[lane] !== "0") throw new Error("Overlapping note on one panel.");
+    row[lane] = symbol;
+  }
+  for (const note of chart.notes) {
+    put(note.beat, note.lane, note.endBeat === undefined ? "1" : "2");
+    if (note.endBeat !== undefined) put(note.endBeat, note.lane, "3");
+  }
+  return measures
+    .map((rows) => {
+      const stride = [48, 24, 16, 12, 8, 6, 4, 3, 2, 1].find((step) =>
+        rows.every(
+          (row, i) => i % step === 0 || row.every((value) => value === "0"),
+        ),
+      )!;
+      return rows
+        .filter((_, i) => i % stride === 0)
+        .map((row) => row.join(""))
+        .join("\n");
+    })
+    .join("\n,\n");
+}
+
+interface SongInfo {
+  title: string;
+  artist: string;
+  timing: Timing;
+  audioFile: string;
+}
+
+export function localSong(
+  name: string,
+  timing: Timing,
+  fields: Metadata = metadata(name),
+): SongInfo {
+  const clean = (value: string) =>
+    value
+      .replace(/[\x00-\x1F#;:*?"<>|/\\]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  return {
+    title:
+      Array.from(clean(fields.title))
+        .slice(0, 60)
+        .join("")
+        .replace(/^[. ]+|[. ]+$/g, "") || "Local song",
+    artist: clean(fields.artist) || "Unknown",
+    audioFile: "music.mp3",
+    timing,
+  };
+}
+
+export function serializeSSC(charts: Chart[], song: SongInfo = demo): string {
+  const slots = chartSlots(charts);
+  const header = [
+    "#VERSION:0.83;",
+    "#TITLE:" + song.title + ";",
+    "#ARTIST:" + song.artist + ";",
+    "#MUSIC:" + song.audioFile + ";",
+    "#OFFSET:" + -song.timing.beatZero + ";",
+    "#BPMS:" +
+      song.timing.tempos.map((t) => t.beat + "=" + t.bpm).join(",") +
+      ";",
+    "#SAMPLESTART:0.5;",
+    "#SAMPLELENGTH:8;",
+  ];
+  for (const [i, chart] of charts.entries()) {
+    header.push(
+      "",
+      "#NOTEDATA:;",
+      "#STEPSTYPE:dance-single;",
+      "#CHARTNAME:Meter " + chart.meter + ";",
+      "#DESCRIPTION:Meter " + chart.meter + ";",
+      "#DIFFICULTY:" + slots[i] + ";",
+      "#METER:" + chart.meter + ";",
+      "#NOTES:\n" + noteData(chart) + ";",
+    );
+  }
+  return header.join("\n") + "\n";
+}
+
+export function songFiles(folder: string, charts: Chart[], song: SongInfo) {
+  return {
+    music: folder + song.audioFile,
+    score: folder + song.audioFile.replace(/\.mp3$/i, ".ssc"),
+    ssc: strToU8(serializeSSC(charts, song)),
+  };
+}
+
+export function packSong(
+  charts: Chart[],
+  mp3: Uint8Array,
+  song: SongInfo = demo,
+) {
+  const { music, score, ssc } = songFiles(
+    "DDR Song Creator/" + song.title + "/",
+    charts,
+    song,
+  );
+  return zipSync({ [music]: [mp3, { level: 0 }], [score]: ssc });
+}
+
+export function downloadSong(
+  charts: Chart[],
+  mp3: Uint8Array,
+  song: SongInfo = demo,
+) {
+  const archive = packSong(charts, mp3, song);
+  downloadFile(
+    song.title + ".zip",
+    new Blob([new Uint8Array(archive)], { type: "application/zip" }),
+  );
+}
+
+export function downloadFile(name: string, file: Blob) {
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(file);
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}

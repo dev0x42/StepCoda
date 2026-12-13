@@ -1,0 +1,49 @@
+# Release and playtest guide
+
+## Build from a clean copy
+
+Start from a fresh clone or unpack the source ZIP into an empty folder. Use Node.js 24.12 or newer, npm and desktop Google Chrome. Run the commands in the folder containing `package.json`. The first install needs access to npm or a populated npm cache.
+
+```sh
+npm ci
+npm run release
+```
+
+The release command runs unit tests, builds the site, then drives Chrome against the production build. The browser test permits requests only to its temporary loopback server. It blocks service workers, external DNS resolution and WebSockets, and fails on external requests. It does not change your system network settings.
+
+Check the files in `test-results/` after the default run.
+
+| Playable file | Editable project | Expected result |
+| --- | --- | --- |
+| Signal Relay.zip | Hand-authored demo in app/src/song.ts | Four charts and a tempo change at beat 16 |
+| Review - Mix.zip | Review - Mix.ddr.json | Generated meters 7–10, no jumps, beat 8 pinned and meter 9 rerolled |
+| Demo pack.zip | Demo pack.ddrpack.json | Friday Night group with two versions of Signal Relay, three meters each and an edit on one 9 |
+
+Reopen either editable project using `app/public/audio/signal-relay.mp3`. One copy of that recording reconnects both versions in the demo pack. The pack contains two versions to exercise folder naming when titles match. Test outputs are disposable and will be overwritten on the next run.
+
+## Review what ships
+
+The release command writes two archives and `SHA256SUMS` into `release/`. The source archive contains only the paths in [the release inventory](../scripts/release-files.txt). Add new source files to that list in sorted order. For a Git checkout, compare `git ls-files` with the inventory before pushing. A new dependency or a change to the demo recording requires a review of the notices or expected recording hash. Keep personal audio, charts, project saves, screenshots and exports outside the inventory.
+
+The site archive contains the contents of `dist/`. Check for the HTML page, script, stylesheet, analysis worker, original demo MP3, license and third-party notices. For static hosting, serve this directory over HTTPS. To test the site ZIP without Node.js, extract it into its own empty folder, open a terminal there and run the following command with Python 3.
+
+```sh
+python3 -m http.server 4173 --bind 127.0.0.1
+```
+
+Visit [the local site](http://127.0.0.1:4173/) and stop the server with Ctrl+C. Opening the HTML file directly can prevent the analysis worker from loading. For a manual offline check, disconnect from the internet while leaving the local server running, reload, then generate, edit, save, reopen and export a song and a pack.
+
+To verify the archives on a Mac, run `shasum -a 256 -c SHA256SUMS` inside `release/`. To compare builds, repeat the release command from the same sources with the same toolchain and compare the two checksum files. The archives use fixed timestamps. Browser test downloads and screenshots are excluded.
+
+## Check the game and pad
+
+1. In a separate StepMania 5 test library, extract Signal Relay.zip under `Songs/`. Reload songs and try each of 7, 8, 9 and 10. Check the [timing landmarks](../README.md#listening-and-lane-checks), including the hold and tempo change. Extract Demo pack.zip there too and check both entries in Friday Night. Test the all-ten-meter case separately and record which Edit slots the theme shows.
+2. Choose a steady dance song, a vocal-led song, a syncopated song and a recording with tempo drift. Include one full-length song to check fatigue. Keep each MP3 and its project together locally.
+3. Generate 7–10 with **Jumps** set to **None**. Check the first verse and last chorus against the click. Watch 7 and practice the chorus of 9 on the keyboard. Try a variation of 9. Save the project at the passage, download the ZIP and check all four meters in the game.
+4. Dance the full chart at the chosen meter. Record a timestamp, musical cue, incoming foot and any missed accent, awkward exit or missing recovery. Reopen the project with the matching MP3 and verify the same meter and passage. Retest after an edit. Compare the edited pack passage in StepMania 5 and ITGmania.
+
+Keep a local copy of this table with each playtest. Leave recordings and personal findings out of the source archive.
+
+| Revision and game/theme | Track and meter | Time and cue | Footing, effort and proposed change | Reopen and retest |
+| --- | --- | --- | --- | --- |
+| | | | | |

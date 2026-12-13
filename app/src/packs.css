@@ -1,0 +1,304 @@
+#song-packs,
+#pack button {
+  background: #f9faf5;
+  color: #294238;
+  border: 1px solid #bdcbbd;
+  border-radius: 7px;
+  padding: 9px 13px;
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+#song-packs {
+  margin: 0 20px 0 auto;
+}
+#song-packs:hover,
+#pack button:not(:disabled):hover {
+  border-color: #427257;
+  box-shadow: 0 0 0 1px #427257;
+}
+#pack button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+#editor #add-to-pack {
+  width: 100%;
+  margin-top: 8px;
+}
+#in-pack {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 650;
+  color: #426657;
+}
+.pack-work {
+  display: grid;
+  grid-template-columns: minmax(265px, 0.8fr) minmax(0, 1.8fr);
+  gap: 18px;
+  align-items: start;
+}
+.pack-info,
+.pack-library {
+  padding: 23px;
+  min-width: 0;
+}
+.pack-info {
+  position: sticky;
+  top: 12px;
+  background: #1d382e;
+  color: #f3f8ee;
+}
+.pack-info label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #bdd2c0;
+}
+#pack-name {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #668675;
+  color: inherit;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  padding: 8px 0 12px;
+  width: 100%;
+  margin-bottom: 20px;
+}
+#pack-name::placeholder {
+  color: #97b1a3;
+}
+.pack-summary {
+  line-height: 1.55;
+  font-size: 15px;
+}
+#pack-ready,
+.pack-info .hint,
+#pack-dirty {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #c3d5c8;
+}
+#pack .pack-info button {
+  width: 100%;
+  margin-top: 9px;
+}
+#pack #download-pack {
+  background: #c9ec8e;
+  color: #1b3528;
+  border-color: #a5c873;
+  margin-top: 18px;
+}
+#pack #save-pack {
+  background: #2c493c;
+  color: #eff6ee;
+  border-color: #658c76;
+}
+#pack-dirty {
+  color: #deffad;
+  margin: 10px 0 15px;
+  font-weight: 600;
+}
+#pack-folders {
+  color: #e8f3dd;
+  overflow-wrap: anywhere;
+  border-top: 1px solid #476659;
+  padding-top: 14px;
+}
+#pack-folders p,
+#pack-folders ul {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 10px 0 0;
+}
+#pack-folders ul {
+  padding-left: 20px;
+  margin-top: 0;
+}
+.pack-bar,
+#pack-relink {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.pack-library h2 {
+  font-size: 25px;
+  letter-spacing: -0.04em;
+}
+#pack #add-mp3s,
+#leave-pack-song #confirm-update {
+  background: #254536;
+  color: white;
+  border-color: #254536;
+}
+#batch-options {
+  margin: 16px 0 0;
+  border-bottom: 1px solid #d9e1d5;
+  padding-bottom: 15px;
+}
+#batch-options fieldset {
+  margin: 16px 0;
+}
+#pack-relink,
+#pack-notice:has(#pack-status:not(:empty)),
+#pack-notice:has(button:not([hidden])) {
+  background: #edf4e0;
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 9px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#pack-relink p,
+#pack-status {
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 130px;
+}
+#pack-empty {
+  padding: 40px 18px;
+  margin-top: 18px;
+  text-align: center;
+  border: 1px dashed #aec3ac;
+  border-radius: 10px;
+  color: #476659;
+  line-height: 1.55;
+}
+#pack-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  counter-reset: song;
+}
+#pack-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid #d9e1d5;
+  padding: 18px 0;
+  counter-increment: song;
+}
+#pack-list li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+#pack-list li::before {
+  content: counter(song, decimal-leading-zero);
+  align-self: start;
+  font-size: 13px;
+  font-weight: 650;
+  color: #758474;
+  padding-top: 4px;
+}
+#pack-list .selected::before {
+  color: #244536;
+  text-decoration: underline 3px #a9d573;
+}
+.pack-track {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pack-track h3 {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.pack-track p,
+.pack-track strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #586e61;
+  margin-top: 4px;
+}
+.pack-track strong {
+  color: #924627;
+}
+.pack-track strong.ready {
+  color: #346942;
+}
+.pack-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 48%;
+}
+#pack-list button {
+  padding: 7px 9px;
+  font-size: 13px;
+}
+#pack-list button:first-child {
+  color: #244536;
+  background: #e9f5d9;
+}
+#pack-list button.remove {
+  color: #8a4834;
+  background: none;
+}
+#leave-pack-song {
+  width: min(90%, 450px);
+  padding: 25px;
+  color: #1d382e;
+  background: #fafbf4;
+  border: 0;
+  border-radius: 16px;
+}
+#leave-pack-song::backdrop {
+  background: #142d2699;
+}
+#leave-pack-song p {
+  margin: 14px 0 20px;
+  line-height: 1.5;
+}
+@media (max-width: 850px) {
+  .pack-work {
+    grid-template-columns: 1fr;
+  }
+  .pack-info {
+    position: static;
+  }
+  #pack-list li {
+    flex-wrap: wrap;
+  }
+  .pack-track {
+    min-width: 72%;
+  }
+  .pack-actions {
+    max-width: 100%;
+    justify-content: start;
+    margin-left: 29px;
+  }
+}
+@media (max-width: 540px) {
+  .mast {
+    flex-wrap: wrap;
+    gap: 6px;
+    height: auto;
+    min-height: 62px;
+    padding: 9px 12px;
+  }
+  #song-packs {
+    font-size: 12px;
+    margin: 0 0 0 auto;
+    padding: 7px;
+  }
+  .mast .quiet {
+    font-size: 12px;
+  }
+  .mast .brand {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .pack-info,
+  .pack-library {
+    padding: 16px;
+  }
+  #pack button {
+    padding: 8px;
+    font-size: 13px;
+  }
+}

@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#ecede7" />
+    <title>Chart preview · DDR Song Creator</title>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">↗</span> DDR Song Creator
+      </div>
+      <button id="song-packs">Song packs</button>
+      <label class="quiet"
+        ><input id="quiet" type="checkbox" /> Mute audio</label
+      >
+    </header>
+    <main>
+      <section id="pack" hidden aria-label="Song pack">
+        <div class="heading">
+          <h1>Song pack</h1>
+          <div class="actions">
+            <button id="new-pack">New pack</button>
+            <button id="open-pack">Open pack project</button>
+            <input
+              id="pack-file"
+              type="file"
+              accept=".json,application/json"
+              hidden
+            />
+          </div>
+        </div>
+        <div class="pack-work">
+          <aside class="song-card pack-info">
+            <label for="pack-name">Pack name</label>
+            <input
+              id="pack-name"
+              maxlength="80"
+              placeholder="Friday Night"
+              autocomplete="off"
+            />
+            <div class="pack-summary">
+              <b id="pack-totals"></b>
+              <p id="pack-ready"></p>
+            </div>
+            <button id="download-pack">Download pack ZIP ↓</button>
+            <button id="save-pack">Save pack project</button>
+            <p id="pack-dirty"></p>
+            <p class="hint">
+              Keep the original MP3s. The editable project saves your steps and
+              settings separately from the music.
+            </p>
+            <details id="pack-folders">
+              <summary>ZIP contents</summary>
+              <p id="pack-root"></p>
+              <ul id="pack-paths"></ul>
+            </details>
+          </aside>
+          <section class="song-card pack-library">
+            <div class="pack-bar">
+              <h2>Songs</h2>
+              <div class="actions">
+                <button id="add-projects">Add song projects</button>
+                <input
+                  id="pack-projects"
+                  type="file"
+                  multiple
+                  accept=".json,application/json"
+                  hidden
+                />
+                <button id="add-mp3s">Add MP3s ↑</button>
+                <input
+                  id="pack-mp3s"
+                  type="file"
+                  multiple
+                  accept=".mp3,audio/mpeg"
+                  hidden
+                />
+              </div>
+            </div>
+            <details id="batch-options">
+              <summary id="batch-label">Generation settings</summary>
+              <fieldset>
+                <legend>Starting meters for new MP3s</legend>
+                <div class="meter-list" id="pack-meters"></div>
+              </fieldset>
+              <label class="recommend"
+                ><input type="checkbox" id="pack-follow" checked /> Follow
+                Recommendations</label
+              >
+              <div id="pack-custom" hidden>
+                <div id="pack-pattern-list"></div>
+              </div>
+            </details>
+            <div id="pack-relink" hidden>
+              <p id="pack-missing"></p>
+              <button id="link-mp3s">Link MP3s</button>
+              <input
+                id="pack-links"
+                type="file"
+                multiple
+                accept=".mp3,audio/mpeg"
+                hidden
+              />
+            </div>
+            <div class="pack-bar" id="pack-notice">
+              <p id="pack-status" role="status"></p>
+              <button id="pack-cancel" hidden>Cancel</button>
+              <button id="pack-undo" hidden>Undo removal</button>
+            </div>
+            <p id="pack-empty">
+              Add several MP3s to generate charts one song at a time, or start
+              with a saved song project.
+            </p>
+            <ol id="pack-list" aria-label="Pack songs"></ol>
+          </section>
+        </div>
+      </section>
+      <dialog id="leave-pack-song" aria-labelledby="leave-question">
+        <h2 id="leave-question">Update this song in the pack?</h2>
+        <p id="leave-help"></p>
+        <form method="dialog" class="actions">
+          <button value="stay" autofocus>Stay</button>
+          <button value="discard">Discard changes</button>
+          <button value="update" id="confirm-update">Update pack song</button>
+        </form>
+      </dialog>
+      <div id="single-workspace">
+        <div class="heading">
+          <h1 id="title">Chart preview</h1>
+          <span id="in-pack" hidden></span>
+          <div class="actions" id="single-actions">
+            <button id="demo" hidden>Back to demo</button>
+            <button id="open-project">Open project</button>
+            <input
+              type="file"
+              id="project-file"
+              accept=".json,application/json"
+              hidden
+            />
+            <button id="open-zip">Open ZIP</button>
+            <input type="file" id="zip" accept="application/zip,.zip" hidden />
+            <button id="choose">
+              Open MP3 <span aria-hidden="true">↑</span>
+            </button>
+            <input type="file" id="file" accept="audio/mpeg,.mp3" hidden />
+          </div>
+        </div>
+        <section id="relink" hidden aria-label="Match project audio">
+          <div>
+            <strong id="project-name"></strong>
+            <p class="hint" id="project-prompt"></p>
+          </div>
+          <div class="actions">
+            <button id="match">Choose matching MP3</button>
+            <input
+              type="file"
+              id="project-audio"
+              accept="audio/mpeg,.mp3"
+              hidden
+            />
+            <button id="dismiss">Cancel project</button>
+          </div>
+        </section>
+        <div class="loading" hidden id="loading">
+          <span id="progress" role="status"></span
+          ><button id="cancel">Cancel</button>
+        </div>
+        <p id="failure" role="alert" tabindex="-1"></p>
+        <div id="preview">
+          <div class="studio">
+            <section class="song-card" aria-label="Song and charts">
+              <div class="cover" aria-hidden="true">
+                <div class="record">
+                  <div class="label"><i></i></div>
+                </div>
+                <div class="sleeve">SIGNAL<br />RELAY<span>↗</span></div>
+              </div>
+              <div class="details">
+                <h2 id="preview-title" tabindex="-1">Signal Relay</h2>
+                <p class="byline" id="preview-artist">DDR Song Creator</p>
+                <dl class="stats">
+                  <div>
+                    <dt>Tempo</dt>
+                    <dd id="preview-tempo">120 → 150 <small>BPM</small></dd>
+                  </div>
+                  <div>
+                    <dt>Length</dt>
+                    <dd id="preview-length">0:16</dd>
+                  </div>
+                </dl>
+                <fieldset>
+                  <legend>Preview meter</legend>
+                  <div id="meters"></div>
+                </fieldset>
+                <button type="button" id="download">
+                  Download song ZIP <span aria-hidden="true">↓</span>
+                </button>
+                <p class="hint" id="preview-note">
+                  Includes the MP3 and all four test charts.
+                </p>
+                <p id="status" role="status"></p>
+              </div>
+            </section>
+            <section class="player" aria-label="Watch chart">
+              <div class="player-head">
+                <h2><i></i> Watch</h2>
+                <span id="meter-label"></span>
+              </div>
+              <div class="field">
+                <canvas
+                  id="lanes"
+                  aria-label="Four scrolling arrow lanes, ordered left, down, up, right"
+                ></canvas>
+              </div>
+              <div class="transport">
+                <button type="button" id="play">▶ Play</button
+                ><input
+                  type="range"
+                  id="seek"
+                  aria-label="Song position"
+                  min="0"
+                  max="16"
+                  step="0.01"
+                  value="0"
+                /><output id="time">0:00 / 0:16</output>
+              </div>
+            </section>
+          </div>
+          <details>
+            <summary>Install in StepMania</summary>
+            <p>
+              Extract the ZIP into your StepMania <code>Songs</code> directory.
+              Reload your songs, open the DDR Song Creator pack, and select
+              Signal Relay. Look for 7, 8, 9 and 10 in the four regular slots
+              from Easy through Challenge.
+            </p>
+          </details>
+        </div>
+        <div id="editor" hidden>
+          <div class="studio">
+            <section class="song-card details">
+              <p class="byline" id="source-label">Local MP3</p>
+              <h2 id="track" tabindex="-1"></h2>
+              <details id="metadata">
+                <summary>Edit song details</summary>
+                <label
+                  >Song title<input id="song-title" type="text" maxlength="120"
+                /></label>
+                <label
+                  >Artist<input id="song-artist" type="text" maxlength="120"
+                /></label>
+                <p class="hint" id="metadata-preview"></p>
+              </details>
+              <dl class="stats">
+                <div>
+                  <dt>Current BPM</dt>
+                  <dd id="rate"></dd>
+                </div>
+                <div>
+                  <dt>First beat</dt>
+                  <dd id="offset"></dd>
+                </div>
+                <div>
+                  <dt>Length</dt>
+                  <dd id="length"></dd>
+                </div>
+              </dl>
+              <div class="generate">
+                <fieldset id="meter-settings">
+                  <legend>Meters to generate</legend>
+                  <div class="meter-list" id="requested"></div>
+                </fieldset>
+                <div id="pattern-settings">
+                  <label class="recommend"
+                    ><input id="follow" type="checkbox" checked /> Follow
+                    Recommendations</label
+                  >
+                  <div id="custom" hidden>
+                    <p class="hint">
+                      Applies to every selected meter. None excludes a move.
+                      Other settings depend on the music and your difficulty.
+                    </p>
+                    <div id="pattern-list"></div>
+                  </div>
+                  <p class="hint" id="impact"></p>
+                </div>
+                <fieldset id="meter-preview" hidden>
+                  <legend>Preview meter</legend>
+                  <div class="meter-list" id="available"></div>
+                  <p id="chart-details" class="hint"></p>
+                  <details id="pattern-report">
+                    <summary>Pattern counts</summary>
+                    <div id="counts"></div>
+                    <p id="pace" class="hint"></p>
+                  </details>
+                  <p id="edit-hint" class="hint" hidden></p>
+                </fieldset>
+                <div id="variations" hidden>
+                  <div class="row" id="roll-actions">
+                    <button id="reroll">New variation</button>
+                    <button id="undo-chart">Undo</button>
+                  </div>
+                  <div id="compare" hidden>
+                    <p id="compare-label" class="hint"></p>
+                    <div class="row">
+                      <button id="swap">View current</button>
+                      <button id="keep">Keep</button>
+                      <button id="discard">Discard</button>
+                    </div>
+                  </div>
+                  <div id="replace-set" hidden>
+                    <p id="set-label" class="hint"></p>
+                    <div class="row">
+                      <button id="keep-set">Keep new set</button>
+                      <button id="revert">Restore previous</button>
+                    </div>
+                  </div>
+                  <button id="undo-set" hidden>Undo set change</button>
+                </div>
+                <div id="failed" role="status"></div>
+                <button id="generate">Generate charts</button>
+                <button id="save-chart" hidden>Download song ZIP ↓</button>
+                <button id="save-project">Save project</button>
+                <button id="add-to-pack">Add to pack</button>
+                <button id="back" hidden>
+                  Change meters, patterns &amp; timing
+                </button>
+                <button id="cancel-settings" hidden>
+                  Return to current charts
+                </button>
+                <p class="hint" id="project-help"></p>
+                <p id="chart-summary" role="status" class="hint"></p>
+              </div>
+              <h3>Tempo map</h3>
+              <p class="hint">Choose a section to hear the transition.</p>
+              <div id="sections"></div>
+              <div id="uncertain">
+                <h3>Check timing</h3>
+                <p class="hint">The beat is less clear in these passages.</p>
+                <div id="review"></div>
+              </div>
+            </section>
+            <section class="player">
+              <div class="player-head">
+                <h2><i></i><span id="view">Beat preview</span></h2>
+                <label id="snap-control" hidden
+                  >Snap
+                  <select id="snap-step">
+                    <option value="0.25">1/16</option>
+                    <option value="0.125">1/32</option>
+                  </select>
+                </label>
+                <button id="edit-toggle" hidden aria-pressed="false">
+                  Edit arrows
+                </button>
+                <label
+                  ><input id="click" type="checkbox" checked /> Beat
+                  click</label
+                >
+              </div>
+              <div id="edit-key" hidden></div>
+              <div class="scope">
+                <canvas
+                  id="generated"
+                  hidden
+                  aria-label="Scrolling arrows for the generated chart"
+                ></canvas
+                ><canvas
+                  id="wave"
+                  aria-label="Audio waveform with beat positions"
+                ></canvas>
+              </div>
+              <div class="transport">
+                <button id="listen">▶ Play</button
+                ><input
+                  aria-label="Track position"
+                  type="range"
+                  min="0"
+                  step=".005"
+                  id="position"
+                /><output id="elapsed"></output>
+              </div>
+              <div id="edit-tools" hidden>
+                <div class="edit-bar">
+                  <div
+                    id="palette"
+                    role="group"
+                    aria-label="Drag a tap onto the grid"
+                  ></div>
+                  <button id="remove-note">Remove</button>
+                  <button id="undo-note">Undo</button>
+                  <button id="redo-note">Redo</button>
+                </div>
+                <div class="edit-bar">
+                  <button id="prev-beat" aria-label="Previous beat">
+                    −1 beat
+                  </button>
+                  <span id="edit-readout" role="status"></span>
+                  <button id="next-beat" aria-label="Next beat">+1 beat</button>
+                </div>
+                <p id="edit-message" role="alert"></p>
+                <p id="edit-help">
+                  Click to add or select. Drag an arrow to move it. Drag the
+                  white handle down to make a hold, or back to the arrow to make
+                  a tap.
+                </p>
+                <details>
+                  <summary>Keyboard controls</summary>
+                  <p>
+                    Focus the grid. Move with the arrow keys and press Enter to
+                    add or select. Arrow keys move the selected step. Shift+↓
+                    extends a hold and Shift+↑ shortens it. Escape clears
+                    selection or cancels a drag. Delete removes a step. Use Ctrl
+                    or ⌘ with Z to undo and Shift+Z to redo.
+                  </p>
+                </details>
+              </div>
+              <div class="controls" id="adjust">
+                <div class="row">
+                  <h3>Adjust timing</h3>
+                  <button id="undo">Undo</button
+                  ><button id="reset">Reset</button>
+                </div>
+                <div class="row">
+                  <span>Shift all beats</span
+                  ><button id="earlier">−10 ms</button
+                  ><button id="later">+10 ms</button>
+                </div>
+                <div class="row">
+                  <span>Count beats</span><button id="half">Half</button
+                  ><button id="double">Double</button>
+                </div>
+                <p class="hint">
+                  Pause and click the waveform to place the playhead on an
+                  accent. Pin its beat or set a new tempo starting at that beat.
+                </p>
+                <div class="row">
+                  <label
+                    >Beat
+                    <input type="number" min="0" step="0.5" id="beat" /></label
+                  ><button id="pin">Pin to playhead</button
+                  ><output id="exact"></output>
+                </div>
+                <div class="row">
+                  <label
+                    >BPM
+                    <input
+                      type="number"
+                      id="tempo"
+                      min="20"
+                      max="500"
+                      step="any" /></label
+                  ><button id="set">Set from beat</button>
+                </div>
+                <p id="timing-error" role="alert"></p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+    <audio id="audio" preload="auto" src="./audio/signal-relay.mp3"></audio>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

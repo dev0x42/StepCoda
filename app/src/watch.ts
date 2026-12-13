@@ -1,0 +1,117 @@
+import { division } from "./rhythm.ts";
+import { timeAtBeat, type Chart, type Timing } from "./song.ts";
+import { beatAtTime } from "./timing.ts";
+// Pointing up before rotation, in DDR lane order left, down, up, right.
+const rotations = [-Math.PI / 2, Math.PI, 0, Math.PI / 2];
+
+export function arrow(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  lane: number,
+  filled: boolean,
+  color = "#d4fa99",
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotations[lane]);
+  ctx.scale(size, size);
+  ctx.beginPath();
+  ctx.moveTo(0, -0.5);
+  for (const [px, py] of [
+    [0.48, -0.04],
+    [0.31, 0.14],
+    [0.16, 0],
+    [0.16, 0.46],
+    [-0.16, 0.46],
+    [-0.16, 0],
+    [-0.31, 0.14],
+    [-0.48, -0.04],
+  ]) {
+    ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = filled ? color : "#1b3029";
+  ctx.fill();
+  ctx.strokeStyle = filled ? "#0e241b" : "#93aa9b";
+  ctx.lineWidth = 1.8 / size;
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawChart(
+  canvas: HTMLCanvasElement,
+  selected: Chart,
+  grid: Timing,
+  now: number,
+  pressed?: ReadonlySet<number>,
+) {
+  const ctx = canvas.getContext("2d")!;
+  const { width, height } = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const pixels = [Math.round(width * dpr), Math.round(height * dpr)];
+  if (canvas.width !== pixels[0] || canvas.height !== pixels[1]) {
+    canvas.width = pixels[0];
+    canvas.height = pixels[1];
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const laneWidth = Math.min(70, width / 5);
+  const left = (width - 4 * laneWidth) / 2;
+  const target = 38;
+  const speed = (height - target) / 2.4;
+
+  const yAt = (beat: number) => target + (timeAtBeat(grid, beat) - now) * speed;
+  ctx.fillStyle = "#162a2399";
+  ctx.fillRect(left, 0, 4 * laneWidth, height);
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    ctx.strokeStyle = "#79998638";
+    ctx.beginPath();
+    ctx.moveTo(left + i * laneWidth, 0);
+    ctx.lineTo(left + i * laneWidth, height);
+    ctx.stroke();
+  }
+  for (
+    let beat = Math.max(0, Math.floor(beatAtTime(grid, now - 0.5)));
+    beat <= beatAtTime(grid, now + 2.5);
+    beat++
+  ) {
+    const y = yAt(beat);
+    if (y < 0 || y > height) continue;
+    ctx.fillStyle = beat % 2 === 0 ? "#7b99844d" : "#7b998421";
+    ctx.fillRect(left, y, 4 * laneWidth, 1);
+  }
+  for (let lane = 0; lane < 4; lane++)
+    arrow(
+      ctx,
+      left + (lane + 0.5) * laneWidth,
+      target,
+      laneWidth * 0.65,
+      lane,
+      pressed?.has(lane) ?? false,
+    );
+  for (const note of selected.notes) {
+    const y = yAt(note.beat);
+    if (y > height + laneWidth) break;
+    const endY = note.endBeat === undefined ? y : yAt(note.endBeat);
+    if (endY < target - 2) continue;
+    const x = left + (note.lane + 0.5) * laneWidth;
+    const color = division(note.beat).color;
+    const headY = Math.max(target, y);
+    if (note.endBeat !== undefined) {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.6;
+      ctx.fillRect(
+        x - laneWidth * 0.11,
+        headY,
+        laneWidth * 0.22,
+        Math.max(0, endY - headY),
+      );
+      ctx.globalAlpha = 1;
+      ctx.fillRect(x - laneWidth * 0.17, endY - 2, laneWidth * 0.34, 4);
+    }
+    arrow(ctx, x, headY, laneWidth * 0.65, note.lane, true, color);
+  }
+}

@@ -62,6 +62,20 @@ The analyzer flagged passages in 24 of 33 songs. This run kept the automatic out
 - **L'amour et la liberte (DDR ver.), 8** — the detector chose a constant 193.35 BPM. The reference moves from 140.02 to 145.01 at beat 32. Check both sides of the switch. A count of nearby steps alone can favor an incorrect, denser grid.
 - **NONSTOP I, 7 and 8** — compare each of the five authored segments against the seven detected segments, listening for half-time and double-time interpretations. A different counting rate can still align with a pulse.
 
+## Timing recheck
+
+When many windows disagree with the initial pulse or a complex tempo map has uncertain passages, a second pass looks for sudden changes across frequency bands. It can pick up quiet percussion under louder bass. The second map must explain at least 25% more of this evidence, reduce uncertain windows and avoid moving the first beat more than two seconds later. Existing projects keep their saved timing.
+
+All 42 song and meter combinations generated again. The command-line comparison changed five tempo maps across 33 recordings. These songs helped diagnose the timing errors, so use fresh recordings for an independent evaluation. Chrome and FFmpeg can decode slightly different audio. The following examples use Chrome for playback and FFmpeg for the one-to-one landing counts within 80 ms.
+
+| Local Library project | What to check |
+| --- | --- |
+| Timing - Let the beat hit em! · 7 | The verse loop starts at 0:08.7. Both decoders now find about 110 BPM. Matching landings went from 99 to 146 of 185. |
+| Timing - L'amour et la liberte · 8 | The loop starts at 0:10.3. The change from roughly 140 to 145 BPM lands at beat 32, about 0:13.7. Matching landings went from 187 to 181 of 308. Check whether the first few steps after the switch follow the music. |
+| Timing - NONSTOP I · 8 | Check the four changes around 0:57.6, 1:21.6, 1:37.6 and 1:51.3. The five sections count about 200, 160, 120, 140 and 130 BPM. The authored second and last sections use 80 and 260 BPM. Matching landings rose from 298 to 321 on the 7 and fell from 379 to 351 on the 8. Try both meters before judging the transitions. |
+
+The three editable examples and their MP3s stay in the private Songs folder. Search for **Timing -** in the Library. Open the project and choose a bookmark to restore its loop. Audio sync, preferred counting rate and pad feel still need listening and playtesting.
+
 ## Repeat locally
 
 Use the [reference setup](../README.md#optional-reference-checks) with FFmpeg. Run from the source root with each SM beside its matching MP3. Keep the detailed output under the ignored test folder.

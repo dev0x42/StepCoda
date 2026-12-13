@@ -275,8 +275,8 @@ export function initPacks() {
     link.textContent = editing
       ? "Back to pack"
       : pack.entries.length
-        ? "Song packs (" + pack.entries.length + ")"
-        : "Song packs";
+        ? "Song Packs (" + pack.entries.length + ")"
+        : "Song Packs";
     get("single-actions").hidden = !!editing;
     get("in-pack").hidden = !editing;
     get("in-pack").textContent = pack.name || "Untitled pack";

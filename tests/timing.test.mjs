@@ -34,6 +34,41 @@ function checkPulseTrain(tempos) {
 test("steady percussion needs a single tempo", () => {
   assert.equal(checkPulseTrain(Array(80).fill(128)).length, 1);
 });
+test("quiet percussion sets the pace under irregular bass and a competing rhythm", () => {
+  const rate = 12000;
+  const samples = new Float32Array(rate * 48);
+  let seed = 174;
+  const random = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 31 - 1;
+  for (let i = 0; i < 480; i++) {
+    const pos = Math.floor(((i + 0.4 * random()) * rate) / 10);
+    for (let j = 0; j < 900; j++)
+      samples[pos + j] += 0.37 * Math.sin(j * 0.05) * Math.exp(-j / 300);
+  }
+  for (let t = 0.25; t < 48; t += 60 / 168) {
+    const pos = Math.round(t * rate);
+    for (let j = 0; j < 1500; j++)
+      samples[pos + j] += 0.11 * Math.sin(j * 0.04) * Math.exp(-j / 400);
+  }
+  const backing = samples.slice();
+  for (const change of [false, true]) {
+    samples.set(backing);
+    const beats = [];
+    for (let t = 0.3; t < 48; t += 60 / (change && t > 15 ? 125 : 112)) {
+      beats.push(t);
+      const pos = Math.round(t * rate);
+      for (let j = 0; j < 700; j++)
+        samples[pos + j] += 0.12 * random() * Math.exp(-j / 170);
+    }
+    const { timing } = analyze(samples, rate);
+    assert.equal(timing.tempos.length, change ? 2 : 1);
+    for (const [i, time] of beats.entries())
+      assert.ok(
+        Math.abs(timeAtBeat(timing, i) - time) < 0.035,
+        "Lost the percussion at beat " + i + " in " + JSON.stringify(timing),
+      );
+  }
+});
 test("abrupt slowdown, speedup and double time", () => {
   const changes = checkPulseTrain(
     Array.from({ length: 88 }, (_, i) => (i < 27 ? 140 : i < 60 ? 105 : 155)),

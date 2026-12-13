@@ -1060,6 +1060,9 @@ details p {
   touch-action: none;
   outline-offset: -3px;
 }
+.editing #generated.pan-area {
+  cursor: grab;
+}
 .editing #generated.dragging {
   cursor: grabbing;
 }

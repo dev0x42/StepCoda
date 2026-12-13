@@ -49,11 +49,14 @@
   color: #f3f8ee;
 }
 .pack-info label {
+  display: block;
+  margin-bottom: 10px;
   font-size: 13px;
   font-weight: 700;
   color: #bdd2c0;
 }
 #pack-name {
+  display: block;
   background: transparent;
   border: 0;
   border-bottom: 1px solid #668675;

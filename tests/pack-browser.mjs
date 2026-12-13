@@ -50,7 +50,21 @@ export async function testPack(page) {
     }, 10);
   });
   await el("quiet").check();
+  assert.equal(await el("song-packs").innerText(), "Song Packs");
   await click("song-packs");
+  assert.equal(await el("pack").locator("h1").innerText(), "Song Pack");
+  await el("pack-name").click();
+  const gap = await el("pack-name").evaluate((input) => {
+    const style = getComputedStyle(input);
+    const ring =
+      parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    return (
+      input.getBoundingClientRect().top -
+      ring -
+      input.labels[0].getBoundingClientRect().bottom
+    );
+  });
+  assert.ok(gap > 0, "Pack Name label clears the focus ring");
   await el("pack-name").fill("Queue check");
   // Act as processing starts, even for a recording that finishes almost immediately.
   const duringProcessing = (selector) =>

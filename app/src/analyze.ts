@@ -1,4 +1,4 @@
-import { vocalCues, type VocalCue } from "./vocals.ts";
+import { spectrum, vocalCues, type VocalCue } from "./vocals.ts";
 import type { Timing } from "./song.ts";
 import { beatAtTime, tempoAtTime } from "./timing.ts";
 import { timeAtBeat } from "./song.ts";
@@ -77,6 +77,45 @@ export function extract(samples: Float32Array, rate: number) {
     vocals: vocalCues(samples, rate),
     attacks: attacks.filter((a) => a.weight > max * 0.065),
   };
+}
+
+// A second opinion for mixes dominated by bass. Log spectral flux gives a
+// quiet drum in a new frequency band a vote alongside a louder instrument.
+function spectralAttacks(samples: Float32Array, rate: number) {
+  const size = 2 ** Math.round(Math.log2(rate * 0.043));
+  const hop = Math.round(rate * 0.01);
+  const transform = spectrum(size);
+  let prev = new Float32Array(size / 2),
+    bins = new Float32Array(size / 2);
+  const flux: number[] = [];
+  for (let start = 0; start + size <= samples.length; start += hop) {
+    transform(samples, start, bins);
+    let rise = 0;
+    for (let k = 1; k < bins.length - 1; k++) {
+      const baseline = Math.max(prev[k - 1], prev[k], prev[k + 1]);
+      if (bins[k] > baseline)
+        rise += Math.log((bins[k] + 0.2) / (baseline + 0.2));
+    }
+    flux.push(rise / bins.length);
+    [prev, bins] = [bins, prev];
+  }
+  const attacks: Attack[] = [];
+  for (let i = 0; i < flux.length; i++) {
+    let sum = 0,
+      peak = 0;
+    for (
+      let j = Math.max(0, i - 10);
+      j <= Math.min(flux.length - 1, i + 10);
+      j++
+    ) {
+      sum += flux[j];
+      if (Math.abs(i - j) <= 4) peak = Math.max(peak, flux[j]);
+    }
+    const weight = flux[i] - (0.8 * sum) / 21;
+    if (weight > 0 && flux[i] === peak)
+      attacks.push({ time: (i * hop + size / 2) / rate, weight });
+  }
+  return attacks;
 }
 
 // Fold attacks around each proposed period. A triangular kernel rewards
@@ -235,10 +274,23 @@ function fitSections(
   attacks: Attack[],
   local: Pulse[],
   duration: number,
+  spectral: boolean,
 ): Timing | undefined {
   const breaks = [0];
   function consensus(index: number) {
     const bpms = local.slice(index, index + 6).map((p) => p.bpm);
+    // A sparse passage may alternate between counting every beat and
+    // counting pairs. Group these readings before comparing sections.
+    if (spectral) {
+      for (const bpm of bpms) {
+        const group = bpms
+          .map((x) => (x < bpm * 0.75 ? 2 * x : x > bpm * 1.5 ? x / 2 : x))
+          .filter((x) => Math.abs(x / bpm - 1) < 0.018)
+          .sort((a, b) => a - b);
+        if (group.length >= 4) return group[Math.floor(group.length / 2)];
+      }
+      return;
+    }
     return bpms.find(
       (b) => bpms.filter((x) => Math.abs(x / b - 1) < 0.018).length >= 4,
     );
@@ -288,6 +340,18 @@ function fitSections(
       );
     }
   }
+  // A sparse intro can imply half time. Count it at the next section's
+  // scale only when the local pulse also supports that interpretation.
+  if (
+    spectral &&
+    parts.length > 1 &&
+    Math.abs((parts[0].bpm * 2) / parts[1].bpm - 1) < 0.08 &&
+    local.some(
+      (p, i) =>
+        i * 2 < breaks[1] && Math.abs(p.bpm / (parts[0].bpm * 2) - 1) < 0.02,
+    )
+  )
+    parts[0].bpm *= 2;
   const result: Timing = {
     beatZero: firstPulse(parts[0], attacks),
     tempos: [{ beat: 0, bpm: parts[0].bpm }],
@@ -297,7 +361,9 @@ function fitSections(
       prev = result.tempos.at(-1)!;
     const boundary = breaks[i];
     let best = Infinity,
-      change = 0;
+      change = 0,
+      correction = 0;
+    const period = 60 / next.bpm;
     const nearby = attacks.filter((a) => Math.abs(a.time - boundary) < 6);
     const first = Math.max(
       prev.beat + 1,
@@ -305,9 +371,14 @@ function fitSections(
     );
     for (let b = first; b <= beatAtTime(result, boundary + 4); b++) {
       const time = timeAtBeat(result, b);
-      const beat = ((time - next.origin) * next.bpm) / 60;
-      const error = (Math.abs(beat - Math.round(beat)) * 60) / next.bpm;
-      let cost = error * 5;
+      const beat = (time - next.origin) / period;
+      // A loud offbeat can win the spectral fit. At a measure boundary
+      // also try the opposite phase, scoring the actual nearby attacks.
+      const bar = (b - prev.beat) % 4 === 0;
+      const aligned =
+        spectral && bar ? Math.round(beat * 2) / 2 : Math.round(beat);
+      const delta = (aligned - beat) * period;
+      let cost = Math.abs(delta) * 5 + (spectral && !bar ? 0.08 : 0);
       for (const a of nearby) {
         const period = 60 / (a.time < time ? prev.bpm : next.bpm);
         const pos = (a.time - time) / period;
@@ -317,20 +388,23 @@ function fitSections(
       if (cost < best) {
         best = cost;
         change = b;
+        correction = delta;
       }
     }
-    if (change) result.tempos.push({ beat: change, bpm: next.bpm });
+    if (change) {
+      if (spectral && Math.abs(correction) <= 0.03) {
+        // Don't carry a small transition error into every subsequent beat.
+        const from = timeAtBeat(result, prev.beat);
+        const to = timeAtBeat(result, change) + correction;
+        prev.bpm = (60 * (change - prev.beat)) / (to - from);
+      }
+      result.tempos.push({ beat: change, bpm: next.bpm });
+    }
   }
   return result;
 }
 
-export function analyze(samples: Float32Array, rate: number): Analysis {
-  const { attacks, waveform, vocals } = extract(samples, rate);
-  const duration = samples.length / rate;
-  if (attacks.length < 5 || duration < 2)
-    throw new Error(
-      "Too few distinct beats. Choose a longer MP3 with an audible rhythm.",
-    );
+function detectTiming(attacks: Attack[], duration: number, spectral = false) {
   const pulse = fit(attacks, duration);
   const sections = Math.max(1, Math.round(duration / 8));
   const width = duration / sections;
@@ -355,7 +429,7 @@ export function analyze(samples: Float32Array, rate: number): Analysis {
       end - from,
     );
   });
-  const tracking = track(attacks, local);
+  const tracking = spectral ? undefined : track(attacks, local);
   let timing: Timing = steady;
   const steadyScore = support(steady, attacks);
   // Use per-beat tracking for clean pulses and ramps. A dense succession
@@ -368,7 +442,7 @@ export function analyze(samples: Float32Array, rate: number): Analysis {
   ) {
     timing = tracking;
   } else {
-    const split = fitSections(attacks, local, duration);
+    const split = fitSections(attacks, local, duration, spectral);
     if (split && support(split, attacks) > steadyScore * 1.12) timing = split;
   }
   for (const w of windows) {
@@ -395,11 +469,37 @@ export function analyze(samples: Float32Array, rate: number): Analysis {
     )
       review.push(w.start);
   }
-  return {
-    attacks,
-    vocals,
-    timing,
-    review: [...new Set(review)].sort((a, b) => a - b),
-    waveform,
-  };
+  return { timing, review };
+}
+
+export function analyze(samples: Float32Array, rate: number): Analysis {
+  const features = extract(samples, rate);
+  const duration = samples.length / rate;
+  if (features.attacks.length < 5 || duration < 2)
+    throw new Error(
+      "Too few distinct beats. Choose a longer MP3 with an audible rhythm.",
+    );
+  const primary = detectTiming(features.attacks, duration);
+  const windows = Math.max(1, Math.round(duration / 8));
+  if (
+    rate >= 8000 &&
+    duration >= 16 &&
+    primary.review.length &&
+    (primary.review.length * 2 >= windows || primary.timing.tempos.length > 2)
+  ) {
+    const alternate = spectralAttacks(samples, rate);
+    if (alternate.length >= 5) {
+      const second = detectTiming(alternate, duration, true);
+      // Require both better agreement across windows and a clear win on
+      // the same evidence. A clean chorus alone mustn't skip the intro.
+      if (
+        second.timing.beatZero <= primary.timing.beatZero + 2 &&
+        second.review.length < primary.review.length &&
+        support(second.timing, alternate) >
+          support(primary.timing, alternate) * 1.25
+      )
+        return { ...features, ...second };
+    }
+  }
+  return { ...features, ...primary };
 }

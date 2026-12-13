@@ -47,6 +47,12 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   let drag:
     | {
         id: number;
+        pan?: {
+          y: number;
+          beat: number;
+          seconds: number;
+          beatsPerPixel: number;
+        };
         source?: Step;
         paletteLane?: Lane;
         target?: Cell;
@@ -69,9 +75,12 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   const at = (cell: Cell) => chart.notes.find((n) => sameCell(cell, n));
   function reset() {
     drag = undefined;
-    canvas.classList.remove("dragging", "resizing");
-    selected = undefined;
+    canvas.classList.remove("dragging", "resizing", "pan-area");
     const { now, end } = geometry();
+    moveCursorTo(now, end);
+  }
+  function moveCursorTo(now: number, end: number) {
+    selected = undefined;
     cursor = {
       lane: cursor.lane,
       beat: Math.max(
@@ -213,18 +222,31 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       g,
       x,
       y,
+      margin: x < g.left || x >= g.left + 4 * g.laneWidth,
       cell: g.cell(x, y),
       handle: selected && g.handle(selected).hit(x, y),
     };
   }
   function start(e: PointerEvent, paletteLane?: Lane) {
     if (!editing || drag || e.button !== 0 || !e.isPrimary) return;
-    const { g, x, y, cell, handle } = point(e);
-    if (paletteLane === undefined && !cell && !handle) return;
+    const { g, x, y, cell, handle, margin } = point(e);
+    if (paletteLane === undefined && !cell && !handle && !margin) return;
     e.preventDefault();
     canvas.focus({ preventScroll: true });
     message.textContent = "";
-    if (handle && selected) {
+    if (paletteLane === undefined && margin) {
+      // Lock the gesture on pointer-down, even if it later crosses a lane.
+      drag = {
+        id: e.pointerId,
+        pan: {
+          y: e.clientY,
+          beat: g.now,
+          seconds: host.position(),
+          beatsPerPixel: g.span / g.height,
+        },
+      };
+      canvas.classList.remove("resizing");
+    } else if (handle && selected) {
       drag = {
         id: e.pointerId,
         source: selected,
@@ -270,6 +292,17 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   }
   function updateDrag(e: PointerEvent) {
     if (!drag) return;
+    if (drag.pan) {
+      const { beat, y, beatsPerPixel } = drag.pan;
+      const { end } = geometry();
+      const next = Math.min(end, beat + (y - e.clientY) * beatsPerPixel);
+      const seconds = Math.max(0, timeAtBeat(host.grid(), next));
+      if (Math.abs(seconds - host.position()) > 1e-6) {
+        moveCursorTo(next, end);
+        host.seek(seconds, true);
+      }
+      return;
+    }
     const { cell, y, g, x } = point(e);
     if (drag.resizeY !== undefined && drag.source) {
       const n = drag.source;
@@ -287,8 +320,10 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     }
   }
   function cancelDrag() {
+    const pan = drag?.pan;
     drag = undefined;
     canvas.classList.remove("dragging", "resizing");
+    if (pan) return host.seek(pan.seconds);
     paint();
   }
   canvas.addEventListener("pointerdown", (e) => start(e), {
@@ -299,12 +334,14 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     (e) => {
       if (!editing) return;
       if (!drag) {
-        canvas.classList.toggle("resizing", !!selected && !!point(e).handle);
+        const { handle, margin } = point(e);
+        canvas.classList.toggle("resizing", !!handle);
+        canvas.classList.toggle("pan-area", margin);
         return;
       }
       if (drag.id !== e.pointerId) return;
       updateDrag(e);
-      paint();
+      if (!drag.pan) paint();
     },
     { signal: events.signal },
   );

@@ -7,7 +7,7 @@ export interface VocalCue {
 
 // The analysis worker supplies mono audio at 12 kHz. Reuse the transform
 // and window across frames so the spectrum never grows with song length.
-function spectrum(size: number) {
+export function spectrum(size: number) {
   const real = new Float64Array(size),
     imag = new Float64Array(size);
   const window = new Float64Array(size),

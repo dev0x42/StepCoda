@@ -74,6 +74,39 @@ export async function testEdit(page) {
   await el("#position").fill("8.5");
   await el("#edit-tools").scrollIntoViewIfNeeded();
   assert.match(await details(), /2 arrows/);
+  // A drag starting in either margin scrolls the grid even across a lane.
+  // Use the 120 → 150 BPM boundary to check the distance in beats.
+  const position = async () => Number(await el("#position").inputValue());
+  const pan = async (side, rows, cancel = false) => {
+    const box = await canvas.boundingBox();
+    const x = box.x + (side === "left" ? 15 : box.width - 15);
+    const y = Math.round(box.y + box.height / 2);
+    await page.mouse.move(x, y);
+    assert.equal(
+      await canvas.evaluate((c) => getComputedStyle(c).cursor),
+      "grab",
+    );
+    await drag(
+      [x, y],
+      [box.x + box.width / 2, y - (rows * box.height) / 16],
+      cancel ? () => press("Escape") : undefined,
+    );
+  };
+  await pan("left", 4);
+  assert.ok(Math.abs((await position()) - 8.9) < 0.015);
+  await pan("right", -8);
+  assert.ok(Math.abs((await position()) - 8) < 0.015);
+  await pan("left", 6, true);
+  assert.ok(Math.abs((await position()) - 8) < 0.015);
+  await el("#snap-step").selectOption("0.125");
+  await el("#position").fill("8.5");
+  await pan("right", 4);
+  assert.ok(Math.abs((await position()) - 8.7) < 0.015);
+  await el("#snap-step").selectOption("0.25");
+  await el("#position").fill("8.5");
+  assert.ok(await el("#undo-note").isDisabled());
+  assert.deepEqual(selected(await snapshot()), selected(p));
+  await el("#edit-tools").scrollIntoViewIfNeeded();
   const originalEstimate = await estimate();
   assert.match(originalEstimate, /^Target 9 · Estimated \d+\.\d$/);
   await el("#palette button").nth(2).click();

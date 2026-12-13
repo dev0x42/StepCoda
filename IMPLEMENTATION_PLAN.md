@@ -254,6 +254,12 @@ On Alive, 237 of 245 eight-beat selections across the original 7–10 and the sl
 - [x] Reopen the new Alive project, verify all three bookmarks and exported steps, and reproduce the earlier hold variation charts at Vocal focus 0 on meters 7–10.
 - [ ] Sing along to the bookmarked passages and compare with the beat-led charts. Mark any stressed syllable that feels early, late or missing, any instrument that distracts from the vocal, and any awkward break or exit on the pad.
 
+### 7j. Editor navigation and timing checks
+
+- [x] Keep the Pack Name label clear of the focus outline. In Edit arrows, drag up or down beside either edge of the grid to move through the song. Preserve lane edits, hold handles and undo history. Check desktop and touch input across the tempo change and at both ends of the song.
+- [x] Investigate the three tempo choices from 7a. On uncertain recordings, compare the first tempo map with one derived from changes across frequency bands. Test a buried pulse with and without a speedup. Recheck all 42 combinations, the browser exports and the saved Alive comparison. See the [timing results](./docs/playtesting.md#timing-recheck).
+- [ ] Listen to the six bookmarked loops across three private timing projects. Check the speedup in L'amour et la liberte and the counting rate in NONSTOP I. Compare musical fit on the pad before changing choreography.
+
 ## Working practices
 
 | When | What to do |

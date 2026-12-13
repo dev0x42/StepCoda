@@ -67,6 +67,12 @@ export async function testPassages(page) {
   assert(await el("save-project").isDisabled());
   assert.equal(await tool("b").getAttribute("aria-pressed"), "true");
   await el("position").fill("8.5");
+  for (let i = 0; i < 2; i++) {
+    const prior = await el("compare-label").innerText();
+    await tool("reroll-section").click();
+    assert.notEqual(await el("compare-label").innerText(), prior);
+    assert.equal(await pos(), 8.5);
+  }
   await tool("a").click();
   assert.equal(await pos(), 8.5);
   await tool("b").click();
@@ -120,7 +126,7 @@ export async function testPassages(page) {
   await el("available").locator('input[value="7"]').check();
   await tool("notes").click();
   await tool("mark-entry button").first().click();
-  assert.equal(await el("view").innerText(), "Watch · Meter 9");
+  assert.equal(await el("view").innerText(), "Edit · Meter 9");
   assert.equal(await pos(), 8.4);
   assert.equal(await tool("loop").getAttribute("aria-pressed"), "true");
   assert.equal(await tool("mark-entry input").inputValue(), "Check the break");
@@ -138,7 +144,7 @@ export async function testPassages(page) {
   await page.setViewportSize({ width: 1120, height: 850 });
   await tool("clear").click();
   await mark(8, 8.9);
-  await page.locator("#editor .practice input[type=checkbox]").check();
+  await page.locator("#editor [data-mode=Play]").click();
   await tool("loop").click();
   await page.waitForFunction(
     () => Number(document.querySelector("#position").value) > 8.6,

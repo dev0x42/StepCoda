@@ -12,6 +12,33 @@ import {
   type StyleSettings,
 } from "./presets.ts";
 
+const builtins = [
+  {
+    name: "Stamina",
+    description: "Longer runs with fewer jumps and freezes.",
+    prefs: { Streams: 10, Jumps: 2, Holds: 2 },
+  },
+  {
+    name: "Jump Around",
+    description: "More two-foot accents with room to land.",
+    prefs: { Jumps: 9, Streams: 3, Holds: 3 },
+  },
+  {
+    name: "Crossover Practice",
+    description:
+      "Alternating crossovers where the rhythm allows, from meter 7.",
+    prefs: { Crossovers: 10, Jumps: 2, Holds: 2 },
+  },
+  {
+    name: "Workout",
+    description: "Streams, drills and jumps with jacks from meter 6.",
+    prefs: { Streams: 9, Jacks: 8, Jumps: 6, Drills: 6 },
+  },
+].map(({ name, description, prefs }) => ({
+  preset: makePreset(name, { follow: false, prefs }),
+  description,
+}));
+
 const actions = {
   new: "Save style",
   import: "Import style",
@@ -43,7 +70,18 @@ export function showStyles(
   const overrides = get("overrides") as HTMLInputElement;
   const file = get("file") as HTMLInputElement;
   const library = openLibrary();
-  const selected = () => library.styles[list.selectedIndex];
+  const builtin = () =>
+    builtins.find(
+      (b) => b.preset.name === list.selectedOptions[0]?.dataset.builtin,
+    );
+  const selected = () =>
+    builtin()?.preset ?? library.styles.find((s) => s.name === list.value)!;
+  function describe() {
+    const item = builtin();
+    get("description").textContent = item?.description ?? "";
+    for (const id of ["rename", "update", "delete"]) get(id).hidden = !!item;
+    showChanges(current, selected());
+  }
   const error = get("error"),
     status = get("status");
   let operation: Action | undefined;
@@ -102,18 +140,30 @@ export function showStyles(
     get("storage").classList.toggle("warning", library.transient);
     get("library").hidden = false;
     get("form").hidden = get("confirm").hidden = true;
-    list.replaceChildren(
-      ...library.styles.map((s) => new Option(s.name, s.name)),
-    );
-    if (preferred) list.value = preferred.name;
-    get("empty").hidden = !!selected();
+    const mine = document.createElement("optgroup");
+    mine.label = "My styles";
+    mine.append(...library.styles.map((s) => new Option(s.name, s.name)));
+    const defaults = document.createElement("optgroup");
+    defaults.label = "Built-in";
+    for (const { preset } of builtins) {
+      const option = new Option(preset.name, preset.name);
+      option.dataset.builtin = preset.name;
+      defaults.append(option);
+    }
+    list.replaceChildren(defaults, mine);
+    const target = preferred ?? library.styles[0];
+    if (target)
+      list.selectedIndex = builtins.some((b) => b.preset === target)
+        ? builtins.findIndex((b) => b.preset === target)
+        : builtins.length + library.styles.indexOf(target);
+    get("empty").hidden = !!library.styles.length;
     for (const id of ["saved", "apply", "preview", "cancel"])
       get(id).hidden = !selected();
-    if (selected()) showChanges(current, selected());
+    describe();
   }
   list.onchange = () => {
     error.textContent = status.textContent = "";
-    showChanges(current, selected());
+    describe();
   };
   function begin(action: Action, imported?: Preset) {
     operation = action;

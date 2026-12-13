@@ -77,7 +77,7 @@ export function checkSource() {
   const lock = json("package-lock.json").packages;
   assert.deepEqual(
     Object.keys(pkg.dependencies),
-    ["fflate"],
+    ["@breezystack/lamejs", "fflate"],
     "Review new dependencies for attribution",
   );
   for (const name of [
@@ -108,15 +108,22 @@ export function checkSite(root = "dist") {
   const fixed = [demo, "index.html", ...notices];
   const assets = paths.filter((path) => !fixed.includes(path));
   for (const path of fixed) assert(paths.includes(path), "Missing " + path);
-  assert.equal(assets.length, 3, "Review unexpected files in the static build");
-  assert.match(assets[0], /^assets\/analysis\.worker-[\w-]+\.js$/);
-  assert(
-    assets.every(
-      (path, i) => !i || /^assets\/index-[\w-]+\.(js|css)$/.test(path),
-    ),
+  assert.equal(assets.length, 5, "Review unexpected files in the static build");
+  for (const pattern of [
+    /^assets\/analysis\.worker-[\w-]+\.js$/,
+    /^assets\/speed\.worker-[\w-]+\.js$/,
+    /^assets\/index-[\w-]+\.js$/,
+    /^assets\/index-[\w-]+\.css$/,
+    /^assets\/lamejs-[\w-]+\.js$/,
+  ])
+    assert(
+      assets.some((path) => pattern.test(path)),
+      "Missing asset " + pattern,
+    );
+  assert.deepEqual(
+    regular(root + "/" + assets.find((p) => p.startsWith("assets/lamejs-"))),
+    regular("node_modules/@breezystack/lamejs/dist/lamejs.js"),
   );
-  for (const ext of [".css", ".js"])
-    assert(assets.slice(1).some((p) => p.endsWith(ext)));
   for (const path of [...notices, demo])
     assert.deepEqual(
       regular(root + "/" + path),

@@ -4,6 +4,8 @@
 
 Each phase extends the same running app. The [application plan](./PLAN.md) defines the product and the musical intent. Use this document to choose the next piece to build and decide when it works. Phases 1 and 2 are implemented. Phase 3 supports meters 1–10. Phases 4 and 5 are implemented. Phase 5b adds the interactive arrow editor. Phase 5c implements song packs. Phase 6 packages the source and static site for local use. Phase 7 has a measured baseline and customizable pattern and stamina settings. Phase 7c adds reusable styles. Phase 7d adds provisional effort estimates. Phase 7e adds passage loops, section rerolls, A/B comparisons and bookmarks. Phase 7f has a controlled recovery trial ready for pad testing. The in-game checks below remain open before release. Browser and file-format checks pass. The Phase 4 pacing changes await a pad comparison. Direct StepMania 5 gameplay verification remains open.
 
+**Current build** — [Phase 8](#8-editor-play-and-live-chart-creation) implements the nine player review stages. The [verification notes](#phase-8-verification) separate software checks from listening, game import and pad feedback.
+
 ## 1. Play one song end to end
 
 - [x] Create a short original MP3 with a pickup, repeated hook, and one tempo change. Keep an independently authored answer key with beat numbers, expected times in the **encoded MP3**, a jump, and a hold crossing a measure boundary.
@@ -259,6 +261,170 @@ On Alive, 237 of 245 eight-beat selections across the original 7–10 and the sl
 - [x] Keep the Pack Name label clear of the focus outline. In Edit arrows, drag up or down beside either edge of the grid to move through the song. Preserve lane edits, hold handles and undo history. Check desktop and touch input across the tempo change and at both ends of the song.
 - [x] Investigate the three tempo choices from 7a. On uncertain recordings, compare the first tempo map with one derived from changes across frequency bands. Test a buried pulse with and without a speedup. Recheck all 42 combinations, the browser exports and the saved Alive comparison. See the [timing results](./docs/playtesting.md#timing-recheck).
 - [ ] Listen to the six bookmarked loops across three private timing projects. Check the speedup in L'amour et la liberte and the counting rate in NONSTOP I. Compare musical fit on the pad before changing choreography.
+
+## 8. Editor, play and live chart creation
+
+**Status** — Implemented locally with generator 4.4. The starting point is [2985c38](https://github.com/dev0x42/ddr-song-creator/commit/2985c389daa0360950f57e95a773b61d349c8d43), generator 4.3. All 94 tests and the production build passed there. The open Phase 7 listening and pad checks still apply. Checked boxes track implementation. Human acceptance is recorded separately below.
+
+Build one stage at a time. Keep a playable app at each stop. For each stage, record the revision, input, checks run, results and outstanding human checks before moving on. Use the bundled Signal Relay for repeatable tests. Keep personal recordings, generated test files and pad logs local.
+
+| Stage | What you can try at the end |
+| --- | --- |
+| 8a | Find settings directly above Download and see which meters a change affects. |
+| 8b | Reroll a chart or a loop several times, compare and keep just one result. |
+| 8c | Try a built-in style on one song or future pack additions. |
+| 8d | Compare difficulty trials at normal speed with the current generator. |
+| 8e | Watch and edit on one screen. |
+| 8f | Play with the keyboard and see misses scroll past the targets. |
+| 8g | Practice slower or faster with the original pitch. |
+| 8h | Record a replacement passage by playing it. |
+| 8i | Export a speed-adjusted song or pack after audio validation. |
+
+Stages 8a–8c can ship individually. Record the 8d baseline before changing any generation rules. Pad ratings can continue while 8e–8h progress. Build the common workspace before routing keys to Play and Create. Prove playback timing before recording at different speeds or rendering audio.
+
+### 8a. Make the main actions predictable
+
+- [x] Replace the diagonal brand mark with a matched **← →** jump. Draw two original, same-colour arrows aligned on one row in the existing badge. Keep the app name readable, hide decorative shapes from screen readers and check the compact header alongside Song Packs and Mute audio.
+- [x] Put **Change meters, patterns & timing** immediately above **Download song ZIP** in visual and keyboard order, including when editing a pack entry. Keep Save project and Add to pack or Update pack song available.
+- [x] Use the action table below in the settings screen. Derive the label and affected-meter message from the same comparison used to build the preview. Preserve a saved preference change even when the effective values produce identical steps. Avoid an empty comparison or a duplicate return button.
+
+| Situation | Button | Result |
+| --- | --- | --- |
+| First generation | Generate charts | Build the requested meters. Explain partial failures and allow retry. |
+| No draft changes | Back to chart | Resume the same meter and position without advancing any seed. |
+| Only preferences changed with no effect on existing charts | Apply settings | Save the new choices and preserve all steps, edits and variation history. |
+| Meter selection, effective settings or timing changed | Preview changes | List added, removed and regenerated meters. Timing changes affect the shared grid. Offer Keep new set, Restore previous and set-level Undo. |
+| Same settings, another idea wanted | Reroll | On the chart screen, request a new variation of the active meter. Loop Reroll has a smaller scope. |
+
+**Pass when** an edited 7 survives a change to the 9, the no-change path consumes no seed, a meter removal can be restored, and a timing change previews every affected meter. Check the header and controls at 375 px and desktop widths with keyboard and pointer.
+
+### 8b. Reroll repeatedly without committing
+
+- [x] Keep **Reroll** next to **Keep** and **Discard** throughout whole-chart comparison. Show the active meter and whether the player is viewing the original A or proposal B. **Keep** always accepts B, even when viewing A. Make this clear in the label. A/B switches at the current song time.
+- [x] Put **Loop Start**, **Loop End**, **Loop Clear** and **Loop Reroll** together. Show the selected times and a separate repeat toggle. Disable unavailable actions with a reason. In a loop comparison keep **Loop Reroll**, **Keep**, **Discard** and A/B in that group. Avoid duplicate decisions elsewhere. Do not hide the group after the first attempt.
+- [x] Model comparison scope explicitly in `variations.ts`, `passages.ts` and `editor.ts`. Freeze the original, meter, timing and loop bounds. Generate every new B from A, advancing only this meter's variation counter. Skip identical proposals with a bounded search. Failure leaves the last valid B available. Keep playback, loop, playhead and zoom stable, including when alternating A/B on each pass.
+- [x] Preserve notes outside the interval and complete rows with holds crossing either edge. Check feet, pattern exclusions and recovery across both joins. While comparing, resolve the proposal before moving bounds, clearing the loop, editing, switching scope or exporting. Keep makes one undoable change. Discard returns to A. Both preserve the marked loop. Loop Clear then removes the range and stops repetition without touching steps.
+- [x] **Keep bookmarks.** Retain the existing shortcut, tags, notes, saved ranges and project/pack data. Keep the list collapsed by default, separate from the loop decisions. Preserve the existing changed-chart warning. A bookmark on a discarded B must never silently open a different chart as if it matched. Suppress shortcuts while typing or recording.
+
+**Pass when** the saved timing examples still reopen their loops and three successive whole-chart rerolls and three loop rerolls work without accepting an intermediate result. Exercise A/B during playback, an invalid next attempt, Keep → Undo, Discard and another reroll. Verify notes, holds, seeds and unaffected meters after project reload. Check the ZIP against the accepted events. Repeat across the Signal Relay speedup and a manually edited passage.
+
+### 8c. Include four ready-to-use styles
+
+- [x] Add **Built-in** and **My styles** groups to the shared Styles dialog for songs and pack defaults. Select by stable identity so a personal style with the same name remains accessible. Built-ins work with empty or blocked browser storage. Allow preview, apply, duplicate to a personal copy and JSON export. Only personal copies can be renamed, updated or deleted.
+- [x] Use the existing preference format with Follow Recommendations off. Leave unspecified values, including Vocal focus and run limits, on Auto. Preview affected meters and any overrides that would be replaced. Allow Undo. Applying a style changes the draft or future pack additions. Regenerating and accepting steps remains explicit.
+- [x] Start with these trial settings. Explain the effect in plain language and show the actual counts after generation. If the target move could not fit, explain the relevant meter, spacing or footwork limit. Never silently raise the meter or force a move.
+
+| Style | Starting sliders | What to check |
+| --- | --- | --- |
+| Stamina | Streams 10, Jumps 2, Holds 2 | More sustained stepping with fewer interruptions. |
+| Jump Around | Jumps 9, Streams 3, Holds 3 | More two-foot accents with varied panel pairs and room to land. |
+| Crossover Practice | Crossovers 10, Jumps 2, Holds 2 | Readable alternating entries and exits. Current generation starts crossovers at 7. |
+| Workout | Streams 9, Jacks 8, Jumps 6, Drills 6 | Sustained effort with repeat hits and drills. Jacks start at 6 and need enough spacing. |
+
+**Planning check** — With the existing generator, automatic timing and seed 0, all four settings generated all 42 song and meter pairs on 33 local recordings at 7–9. Mean streams went from 4.36 on Auto to 9.17 on Stamina. Mean jumps went from 16.98 to 21.83 on Jump Around. Crossover Practice produced crossovers on 37 charts. Workout produced jacks on 13 and drills on 32. These are starting values for testing.
+
+**Pass when** the shared dialog works on phone and desktop, a built-in copy survives a refresh and round-trip import, and applying or undoing it preserves accepted steps, pending jobs and existing user styles. Repeat the pattern comparison across several seeds and after the difficulty changes. Check the busiest examples on the pad.
+
+### 8d. Bring generated difficulty closer to the selected meter
+
+The review identified two problems. Some charts feel about half a meter easy to play, and the decimal can also read low. Measure each separately at normal speed.
+
+| Evidence at the start of Phase 8 | Interpretation |
+| --- | --- |
+| Generator 4.3, Auto, seed 0 on the [timing recheck](./docs/playtesting.md#timing-recheck) set | Mean estimates of 5.80, 7.09 and 8.13 at targets 7, 8 and 9 across 24, 10 and 8 distinct song and meter pairs respectively. Each recording gets one vote per meter. These are model outputs. |
+| Saved Alive vocal version | Estimates of 6.9, 7.7, 8.7 and 9.4 at 7–10. Long-song fatigue and tempo matter. Earlier versions of the 9 and 10 could already feel taxing. |
+| [Published-chart check](./docs/difficulty.md#reference-check) | On 153 authored charts the estimator averaged 0.22 above the published rating, with mean absolute error of 0.64. There were no independent 10s. A blanket +0.5 correction could make this worse. |
+
+- [x] **Baseline.** Extend the local audit in `scripts/playtest.mjs` to report unrounded aggregate error and distribution by requested meter, tempo band and length. Compare the same recordings, timing, seeds and settings. Report failures and counts. Keep the original authored comparison separate. The 33 recordings have informed tuning, so reserve fresh songs, particularly 10s, for the final check.
+- [x] **Chart trial.** Freeze the estimator. First try filling missed vocal accents in underactive phrases of 7s. Compare with adding short alternating runs where spacing allows. Change one rule per trial. Measure pace, peak speed, recovery after runs, rapid repeats, jumps and free-foot load. Keep the change that improves fit without tiring the player too early. Then evaluate 8 and 9 separately, checking the final chorus. Keep 10 conservative until fresh evidence arrives. Smoke-test 1–6.
+- [x] **Guardrails.** Keep requested meters, pattern exclusions, timing, hold exits, two-foot validation and explicit stamina caps. Preserve intentional styles. Surface a short explanation when the song or settings limit effort. Leave saved charts and unaffected meters intact. Version any changed generation rules.
+- [ ] **Estimation trial.** Freeze the charts. Use `scripts/rate.mjs` to compare the estimator with published labels and separately with independent dancer ratings. Review systematic residuals by length, tempo and meter. Adjust weights only where they improve accuracy on fresh examples. Keep the selected meter out of the scoring formula and preserve honest decimals for hand edits.
+- [ ] **Pad check.** Try A and B in alternating order with estimates hidden, same rate and adequate rest. Record a personal meter, musical fit and the earliest tiring or awkward moment. Include the first and last choruses of Alive and fresh shorter songs.
+
+**Pass when** the same-seed generation comparison moves the affected groups closer to target, preserves meter ordering and passes all exclusions and stamina checks. For pad acceptance, aim for median signed error within ±0.25 on the affected meters and lower mean absolute error than the baseline, without a new late-song fatigue problem. Report sample sizes, missing 10s and ties. Keep pad acceptance open if ratings are insufficient. A stronger score alone cannot close this stage.
+
+### 8e. Make Edit the default chart workspace
+
+- [x] Replace the Watch/Edit switch and keyboard practice checkbox with one **Edit · Play · Create** selector on editable songs and pack entries. Keep one player, meter selector, playhead, zoom, snap setting and marked range. Use a clearly labeled play/pause transport in all three modes. Offer only available preview and Play actions for the read-only demo and ZIPs.
+- [x] Model the mode separately from playback and pending decisions. Route keyboard events to exactly one owner. Text fields, sliders and dialogs retain their keys. Switching modes pauses, releases held keys and preserves position. Never silently discard a take or proposal. Avoid simultaneous set previews, chart proposals and takes.
+- [x] In **Edit**, show the snapped grid while paused. During playback scroll the same chart with arrow timing, hold state and loop controls visible. Grabbing the moving grid pauses and anchors the same musical moment. A pause click alone must leave notes unchanged. A drag started in a margin remains navigation. Preserve palette entry, moving, hold handles, hand warnings, snap choices and undo/redo.
+- [x] Keep the loop group accessible while editing, playing back and comparing. Preserve valid marks when seeking or changing meter. Recheck bounds after a timing edit and explain a cleared range if it no longer fits. Keep paused, playing and comparison layouts stable, including at narrow widths.
+
+**Pass when** a player can watch, pause, drag the grid, add a jump and a hold, loop it, reroll twice, discard, undo the edit and return to the same song time without switching to a Watch screen. Verify this sequence in a pack entry and a standalone project.
+
+### 8f. Give keyboard practice its own Play mode
+
+- [x] Move judgment, hit/miss counts, keyboard offset, retry and loop practice into **Play**. Keys here never change steps. Track individual note outcomes in `judge.ts` and `practice.ts` so `watch.ts` can distinguish a hit, an unjudged note, a miss and a held or dropped freeze. Pressed lanes alone cannot distinguish these cases.
+- [x] Give the lanes enough space above the targets. Hit arrows respond and disappear. An unhit arrow continues smoothly past the target and off the top, including while the late window remains open. Count each miss once. A partly hit jump shows only its missed side continuing. Never pin a missed hold head to a target. Keep a correctly held tail visible through release.
+- [x] Preserve the current ±135 ms hit window and release tolerance initially. Ignore key repeat. Reset stale judgments and keys on seek, blur, loop restart, retry, meter change and mode exit. Skip heads in the lead-in or before the start of practice.
+
+**Pass when** browser checks sample the same missed arrow below, above and off the targets. Exercise hits, late hits, partial jumps, unpressed holds and early releases across a loop wrap. Check the demo and an exported ZIP too. Saving afterwards must reproduce the accepted notes exactly.
+
+### 8g. Let the player adjust song speed
+
+- [x] Adjust **75%–125%** in 1% steps, with a one-click 100% reset. Preserve pitch by default so vocals stay in key. Use one playback rate across a song's meters. Show how to return to the original rate.
+- [x] Separate **Song speed** from **Correct timing**. The BPM and pin tools fix where beats fall on a recording. Speed changes the music and arrows together. Display both the percentage and effective BPM at the playhead, including through a speedup. At 105%, 120 BPM becomes 126 and 150 becomes 157.5.
+- [x] Use one conversion between source seconds and elapsed playback time. Keep notes, hold ends, marked bounds, anchors, project playhead and audio fingerprint in the original coordinates. At rate `r`, one real second advances `r` source seconds. Rebase at the current source position when changing speed. Reschedule music, click track, loop passes and visuals from the same clock. Keep keyboard windows and device offsets in real milliseconds.
+- [x] Verify both the Web Audio path for projects and the demo/ZIP preview path. Keep pitch and rate behavior consistent across supported browsers, or clearly disable an unsupported setting. Keep everything local. Preview speed does not change generation seeds, the target meter or the default download. Show a separate estimate at the chosen speed using scaled timing so the impact is visible.
+
+**Pass when** the click, arrows and music stay together through pause, seek, a mid-song rate change, a hold and ten loop wraps at slow, normal and fast settings. Changing the rate and returning to 100% leaves accepted steps and normal exports identical. Check the actual sound of voices and drum hits, along with automated timing.
+
+### 8h. Record one loop in Create
+
+**Select range → Count in → Record → Review → Replay, Save or Revert**
+
+- [x] Accept a range from Edit or set Loop Start and Loop End in Create. Show the chosen meter, duration, snap and recording rate. Enable Record only for a valid nonempty range with no unresolved preview. Lock the range, rate and meter through recording and review. Allow a slower take for learning the rhythm.
+- [x] Snapshot the original chart. In a temporary copy, clear only replaceable notes starting at or after Loop Start and before Loop End. Reuse the boundary rules from `section.ts`. Display and protect incoming holds and complete rows with outgoing holds. Preserve every note outside the range, the other meters, metadata, pattern preferences and variation counters.
+- [x] Give a short audible and visible count-in, including when the range starts at zero. Play the music and record exactly one pass. Ignore count-in input, OS repeats and keys already held when recording starts until released. Use audio-clock timestamps for presses and releases, independent of animation frames. Display a live preview of captured notes.
+- [x] Convert each timestamp to source seconds using the active rate. Compensate for an adjustable recording offset in real milliseconds, separate from practice scoring. Convert through the tempo map and snap to the active 1/16 or 1/32 grid. Group close presses on distinct lanes into one row. Measure each release independently. Try a 35 ms grouping window capped at half a grid row, and a 180 ms hold threshold, as starting points for keyboard testing. A release snapping to the head remains a tap.
+- [x] Keep new events inside the loop. If a key stays down at the end, release at the last valid grid point inside it and flag the trim. Flag duplicate hits on one lane or conflicts with protected holds. Never move a note outside the range or overwrite a protected lane. Allow three or four panels with the existing hand warning. Provide paused grid corrections to the draft before saving and block invalid collisions until resolved.
+- [x] At the end, stop capture and loop the take for review. **Replay** clears just the temporary take and restarts the count-in. **Save** commits the replacement as one undoable manual edit and returns to Edit with the range selected. **Revert** exits with the original intact. Keep project saving and ZIP download distinct from Save take. An empty or interrupted take must never silently erase steps.
+- [x] On blur, device interruption or stop, release inputs and return to review with the incomplete take clearly marked. Guard navigation, new project loads, pack updates and exports until the take is resolved. After Save, update the estimate, counts, warnings and dirty state. Keep the accepted take through single and pack project reload and SSC export.
+
+**Pass when** a timed key sequence across Signal Relay's tempo change reproduces the intended beats at normal and reduced speed. Include a tap, a jump, a long hold, shorter holds on the free foot, a hand step and a held key at the loop edge. Test an empty pass, repeated Replay, blur, Revert, Save → Undo → Redo and an export round trip. Compare protected events and other meters exactly.
+
+### 8i. Offer speed-adjusted song and pack downloads
+
+- [x] Keep **Original speed** as the default. Offer **Export at 105%** with the actual selected percentage, resulting BPM range, duration and estimated effort. Show each song's choice in the pack summary. Use the same rate for all meters in one song. Label changed songs clearly and avoid duplicate folders. Keep the selected SSC meter and slot.
+- [x] First prove that a locally bundled audio processor and MP3 encoder can deliver the chosen pitch behavior, acceptable sound, transients and timing. Review licenses and attribution before bundling. The current exporter copies MP3 bytes. Keep that path at 100%. For other rates render a new copy from the original, process one song at a time off the UI thread, allow cancellation and report failures by title. Preserve the source, project fingerprint and accepted notes. Never package mismatched music and steps.
+- [x] For rate `r`, multiply every tempo by `r`, divide the source beat-zero time and duration by `r`, and preserve all beat positions, including tempo changes and hold ends. Write SSC offset as the negative of the resulting beat-zero time after accounting for measured processing or encoder delay. Check sample preview times and bounds. Recompute from source on every export to avoid compounding changes.
+- [x] Share the rendering and timing path across standalone ZIP and pack output. Verify decode, import, cancellation and retry on a mixed-rate pack. Use a distinct project setting for a deliberate export choice so practicing slowly can never silently slow down a pack. Hold this feature back if audio quality, licensing or synchronization fails. Keep preview and original-speed export usable.
+
+**Pass when** the 105% version of Signal Relay plays its beat-16 change at about 8.095 s (8.500 s at 100%), with the original hold still crossing the same beats. Independently decode the exported audio and compare known markers to SSC times within the project's 30 ms target, including start, changes and end. Check a long vocal song for drift, a mixed-rate pack for unchanged original entries and both games for import and pad sync.
+
+### Phase 8 end-to-end check
+
+- [x] Run `npm test`, `npm run build` and `npm run test:browser` from a clean copy with the bundled demo. Run the private recording suite separately. Verify the source and site inventories exclude personal material. Record memory and responsiveness for a long track and a mixed pack, especially during pitch processing.
+- [x] Open a song at 7–10. Apply Jump Around and generate charts. Change only the 9, compare three loop rerolls, keep one and save a bookmark. Practice the loop at 85%, record a replacement, correct a hold, save and reopen the pack. Confirm the saved steps, original audio link and bookmark behavior. Try 105% playback and export both original and faster copies. Verify unchanged meters, audio timing and game selection.
+- [x] Update the README, keyboard help, style examples, release checklist and relevant browser tests as each stage ships. Report browser checks, listening tests, game import and pad results separately.
+
+
+### Phase 8 verification
+
+Local changes on top of 2985c38, generator 4.4. A clean install passed all 101 tests, the production build, the source and site inventory checks and the Chrome suite with Signal Relay. A separate Chrome run exercised Alive and a previously exported ZIP. Browser downloads used isolated temporary copies. Private audio and projects stay out of the source and site inventories.
+
+| Stage | Software evidence |
+| --- | --- |
+| 8a–8c | Chrome covered settings and project round trips, repeated chart and loop proposals, bookmarks, built-in and personal styles, pack defaults, blocked storage and narrow screens. A failed repeat search leaves the prior proposal available. |
+| 8d | On the same 33 recordings and 42 reference pairs, seeds 0–2 gave 126 charts per style with no failures. Mean streams rose from 8.88 on Auto to 14.05 on Stamina. Mean jumps rose from 15.48 to 19.98 on Jump Around. Crossover Practice averaged 6.21 crossovers. Workout averaged 4.91 jacks and 5.75 drills. |
+| 8e–8f | Chrome covered the editor, keyboard, pack entries, ZIP playback, grid navigation, 32nds and undo. Rendering tests follow a partial jump above and off the targets. On the live Chrome canvas a missed demo arrow moved from y=99.5 through y=77 past a target at y=86.4, then left the screen. Judgment tests cover late hits, misses and dropped holds in real milliseconds. |
+| 8g | Simulated the Web Audio clock at 75%, 100% and 125% through ten wraps per rate, including clicks across the tempo change. A 440 Hz test stayed within 1 Hz at five speeds. Chrome exercised both playback paths. |
+| 8h | Recorded across the demo tempo change at 85%. Tested interruption, empty replay, revert, independent holds, hand steps, boundaries, correction, Save, Undo, Redo and persistence. |
+| 8i | Chrome generated original and 105% MP3/SSC downloads and a mixed-rate pack, including cancellation and retry. The release check compares the separate LAME module byte for byte with the installed package. |
+
+**Difficulty results.** The new rule adds landings on strong vocal phrases in songs lasting 45–150 seconds at meters 7–9. It keeps recovery phrases and the long-song and meter 10 rules. A broader trial lost jumps on a test chart and was rejected. The estimator stayed fixed. Its authored-chart check on 153 charts still has a mean absolute error of 0.641 and a bias of +0.216. There were no independent 10s. No fresh dancer ratings are available.
+
+| Target | Distinct pairs | 4.3 seed 0 | 4.4 seed 0 | 4.4 seeds 0–2 |
+| --- | ---: | ---: | ---: | ---: |
+| 7 | 24 | 5.80 | 6.48 | 6.49 |
+| 8 | 10 | 7.09 | 7.53 | 7.53 |
+| 9 | 8 | 8.13 | 8.34 | 8.35 |
+
+The generated charts still tend to read light. In a separate ordering check across 33 recordings, four meters and three seeds, one 7 and 8 both rounded to 7.5. There were no reversed decimal ratings. These songs informed tuning. Fresh pad ratings are needed before changing estimator weights or adding more sustained effort.
+
+**Audio checks.** FFmpeg independently decoded both original and adjusted MP3s at 12 kHz. Relative to the scaled grid plus 1,105 priming samples at 44.1 kHz, five Signal Relay waveform matches at source times 0.5, 4, 8.5, 12.5 and 14.9 seconds were within 7 ms. Eight matches spanning 3.416–238 seconds of Alive were within 10 ms. On this Mac the 105% Alive preview took roughly 0.35 s to prepare and the ZIP took about 9 s. The browser reported about 200 MB of JS heap after export. The private pack run sampled about 287 MB during generation and 132 MB during original-speed export. These observations depend on hardware and garbage collection.
+
+**Still open.** Listen for pitch and drum artifacts, especially at 75% and 125%. Check both games for import, MP3 decoder offset and pad sync. Compare first and last choruses and rate fresh charts blind on the pad. Automated results cannot establish comfort or musical fit.
 
 ## Working practices
 

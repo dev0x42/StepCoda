@@ -38,6 +38,7 @@ export interface SavedSet extends Configuration {
   seeds: Record<number, number>;
 }
 export interface Project {
+  exportPercent?: number;
   bookmarks?: Bookmark[];
   source: { name: string; sha256: string; duration: number };
   metadata: { title: string; artist: string };
@@ -160,6 +161,12 @@ export function readProject(text: string): Project {
   try {
     const p = JSON.parse(text) as Project & { format: string; version: number };
     check(p.format === format && p.version === 1);
+    if (p.exportPercent !== undefined)
+      check(
+        Number.isInteger(p.exportPercent) &&
+          p.exportPercent >= 75 &&
+          p.exportPercent <= 125,
+      );
     const { name, sha256, duration } = p.source;
     check(
       typeof name === "string" &&

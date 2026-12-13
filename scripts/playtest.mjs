@@ -7,6 +7,7 @@ import { readReference } from "./reference.mjs";
 import { generateBatch, generatorVersion } from "../app/src/generate.ts";
 import { timeAtBeat } from "../app/src/song.ts";
 import { effort, fastGap } from "../app/src/effort.ts";
+import { rawDifficulty } from "../app/src/difficulty.ts";
 import { importStyle } from "../app/src/presets.ts";
 
 export function measure(chart, grid, stops = []) {
@@ -167,6 +168,53 @@ export function summarize(results, meter, includeTrial = false) {
   return summary;
 }
 
+// Count each recording once per meter, including failed requests.
+// Compare generated effort to the requested meter independently of SM accuracy.
+export function effortAudit(results) {
+  const groups = new Map();
+  for (const { pairs, timing } of results) {
+    for (const { meter, auto } of new Map(
+      pairs.map((p) => [p.meter, p]),
+    ).values()) {
+      const bpm = timing.tempos[0].bpm;
+      const tempo = bpm < 120 ? "<120" : bpm < 160 ? "120–159" : "160+";
+      const length = auto.failed
+        ? "unknown"
+        : auto.activeSeconds < 75
+          ? "<75s"
+          : auto.activeSeconds < 150
+            ? "75–149s"
+            : "150s+";
+      for (const key of [
+        "Meter " + meter,
+        "Initial BPM " + tempo,
+        "Active " + length,
+      ]) {
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(auto.failed ? null : rawDifficulty(auto) - meter);
+      }
+    }
+  }
+  return Object.fromEntries(
+    Array.from(groups, ([name, values]) => {
+      const sorted = values.filter((n) => n !== null).sort((a, b) => a - b);
+      const n = sorted.length;
+      const mean = (fn) =>
+        n ? sorted.reduce((s, x) => s + fn(x), 0) / n : null;
+      return [
+        name,
+        {
+          count: n,
+          failed: values.length - n,
+          bias: mean((x) => x),
+          mae: mean(Math.abs),
+          errors: sorted,
+        },
+      ];
+    }),
+  );
+}
+
 export function audit(root, style) {
   const results = [];
   for (const rel of readdirSync(root, { recursive: true })
@@ -189,7 +237,14 @@ export function audit(root, style) {
   const summary = Object.fromEntries(
     [7, 8, 9, 10].map((m) => [m, summarize(results, m, !!style)]),
   );
-  return { generatorVersion, seed: 0, style, summary, results };
+  return {
+    generatorVersion,
+    seed: 0,
+    style,
+    summary,
+    effort: effortAudit(results),
+    results,
+  };
 }
 
 if (import.meta.main) {

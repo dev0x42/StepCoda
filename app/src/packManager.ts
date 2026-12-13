@@ -135,7 +135,9 @@ export function initPacks() {
         const fields = document.createElement("div");
         fields.className = "pack-track";
         const title = document.createElement("h3");
-        title.textContent = p?.metadata.title || source(entry).name;
+        title.textContent =
+          (p?.metadata.title || source(entry).name) +
+          (p?.exportPercent ? " · Export at " + p.exportPercent + "%" : "");
         const meta = document.createElement("p");
         const meters =
           p?.draft?.meters ??

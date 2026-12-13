@@ -42,10 +42,12 @@ function meterFor(points: number) {
   );
 }
 
+export function rawDifficulty(s: Metrics) {
+  return meterFor(score(s));
+}
+
 function decimal(s: Metrics) {
-  return s.activeSeconds > 0
-    ? Number(meterFor(score(s)).toFixed(1))
-    : undefined;
+  return s.activeSeconds > 0 ? Number(rawDifficulty(s).toFixed(1)) : undefined;
 }
 
 export function compareDifficulty(current: Metrics, proposed: Metrics) {

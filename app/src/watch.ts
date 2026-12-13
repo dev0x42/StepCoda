@@ -45,7 +45,7 @@ export function drawChart(
   selected: Chart,
   grid: Timing,
   now: number,
-  pressed?: ReadonlySet<number>,
+  play?: Pick<import("./judge.ts").Judge, "outcomes" | "pressed">,
   marks?: { start?: number; end?: number },
 ) {
   const ctx = canvas.getContext("2d")!;
@@ -60,7 +60,7 @@ export function drawChart(
   ctx.clearRect(0, 0, width, height);
   const laneWidth = Math.min(70, width / 5);
   const left = (width - 4 * laneWidth) / 2;
-  const target = 38;
+  const target = play ? Math.min(96, height * 0.24) : 38;
   const speed = (height - target) / 2.4;
 
   const yAt = (beat: number) => target + (timeAtBeat(grid, beat) - now) * speed;
@@ -111,16 +111,18 @@ export function drawChart(
       target,
       laneWidth * 0.65,
       lane,
-      pressed?.has(lane) ?? false,
+      play?.pressed.has(lane as import("./song.ts").Lane) ?? false,
     );
   for (const note of selected.notes) {
     const y = yAt(note.beat);
     if (y > height + laneWidth) break;
     const endY = note.endBeat === undefined ? y : yAt(note.endBeat);
-    if (endY < target - 2) continue;
+    const state = play?.outcomes.get(note);
+    if (state === "hit" || endY < (play ? -laneWidth / 2 : target - 2))
+      continue;
     const x = left + (note.lane + 0.5) * laneWidth;
     const color = division(note.beat).color;
-    const headY = Math.max(target, y);
+    const headY = play && state !== "holding" ? y : Math.max(target, y);
     if (note.endBeat !== undefined) {
       ctx.fillStyle = color;
       ctx.globalAlpha = 0.6;

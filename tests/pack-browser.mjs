@@ -192,7 +192,6 @@ export async function testPack(page) {
   await el("metadata").locator("summary").click();
   await el("song-title").fill("Signal Relay");
   await page.locator('#available input[value="9"]').check();
-  await click("edit-toggle");
   const note = firstChart.notes[0];
   await el("position").fill(String(0.5 + note.beat * 0.5));
   // Navigate from the playhead to the known note on meter 9.
@@ -200,7 +199,6 @@ export async function testPack(page) {
   for (let i = 0; i < note.lane; i++) await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Delete");
-  await click("edit-toggle");
   await page.locator("#editor .bookmark").click();
   await page.locator("#editor .mark-entry input").fill("Private playtest note");
   await click("song-packs");
@@ -307,6 +305,32 @@ export async function testPack(page) {
   await upload("pack-file", { ...saved, buffer: Buffer.from("{}") });
   assert.equal(await rows.count(), 2);
   assert.match(await el("pack-status").innerText(), /unchanged/);
+  if (!track) {
+    await action(1, "Edit");
+    const speed = page.locator("#editor .speed");
+    await speed.locator("input[type=number]").fill("105");
+    await speed.locator("input[type=number]").press("Tab");
+    await speed.locator("input[type=checkbox]").check();
+    await click("add-to-pack");
+    assert.match(await rows.last().innerText(), /105%/);
+    const mixed = await project();
+    assert.equal(mixed.entries[1].project.exportPercent, 105);
+    await click("download-pack");
+    await click("pack-cancel");
+    await el("pack-cancel").waitFor({ state: "hidden" });
+    const combined = unzipSync((await download("download-pack")).buffer);
+    const changed = Object.keys(combined).find(
+      (k) => k.includes("(105%)") && k.endsWith(".ssc"),
+    );
+    assert.match(
+      new TextDecoder().decode(combined[changed]),
+      /#BPMS:0=126,16=157.5/,
+    );
+    const unchanged = Object.keys(combined).find(
+      (k) => !k.includes("(105%)") && k.endsWith(".mp3"),
+    );
+    assert.deepEqual(Buffer.from(combined[unchanged]), await readFile(fixture));
+  }
   // Replace one song with a saved project and reconnect its original recording.
   if (track) {
     await action(1, /Remove/);

@@ -75,6 +75,9 @@ function noteData(chart: Chart): string {
 }
 
 interface SongInfo {
+  rate?: number;
+  delay?: number;
+  duration?: number;
   title: string;
   artist: string;
   timing: Timing;
@@ -114,8 +117,13 @@ export function serializeSSC(charts: Chart[], song: SongInfo = demo): string {
     "#BPMS:" +
       song.timing.tempos.map((t) => t.beat + "=" + t.bpm).join(",") +
       ";",
-    "#SAMPLESTART:0.5;",
-    "#SAMPLELENGTH:8;",
+    "#SAMPLESTART:" + (0.5 / (song.rate ?? 1) + (song.delay ?? 0)) + ";",
+    "#SAMPLELENGTH:" +
+      Math.min(
+        8 / (song.rate ?? 1),
+        Math.max(0, (song.duration ?? Infinity) - 0.5 / (song.rate ?? 1)),
+      ) +
+      ";",
   ];
   for (const [i, chart] of charts.entries()) {
     header.push(

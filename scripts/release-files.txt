@@ -40,12 +40,17 @@ app/src/presets.ts
 app/src/profiles.json
 app/src/project.ts
 app/src/readZip.ts
+app/src/recorder.ts
 app/src/rhythm.ts
 app/src/section.ts
 app/src/song.ts
+app/src/speed.ts
+app/src/speed.worker.ts
 app/src/stamina.ts
+app/src/stretch.ts
 app/src/style.css
 app/src/styleDialog.ts
+app/src/take.ts
 app/src/timing.ts
 app/src/transport.ts
 app/src/variations.ts
@@ -92,6 +97,8 @@ tests/project-browser.mjs
 tests/project.test.mjs
 tests/reference.test.mjs
 tests/release.test.mjs
+tests/studio-browser.mjs
+tests/studio.test.mjs
 tests/timing.test.mjs
 tests/vocals.test.mjs
 tsconfig.json

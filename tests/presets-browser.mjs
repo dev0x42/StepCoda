@@ -137,6 +137,14 @@ export async function testPresets(page) {
     const before = await project();
     await click("styles");
     assert(await el("preset-empty").isVisible());
+    assert.equal(await el("preset-list").inputValue(), "Stamina");
+    await el("preset-list").selectOption("Crossover Practice");
+    assert(await el("preset-delete").isHidden());
+    assert.match(await el("preset-description").innerText(), /meter 7/);
+    assert.equal(
+      JSON.parse((await download("preset-export")).buffer).prefs.Crossovers,
+      10,
+    );
     const load = async (input) => {
       const event = page.waitForEvent("filechooser");
       await styleButton("import");
@@ -157,7 +165,7 @@ export async function testPresets(page) {
     await styleButton("confirm");
     assert.match(await el("preset-error").innerText(), /already/);
     await styleButton("cancel");
-    assert.equal(await el("preset-list").locator("option").count(), 1);
+    assert.equal(await el("preset-list").locator("option").count(), 5);
     assert(await el("follow").isChecked());
     assert(
       await page

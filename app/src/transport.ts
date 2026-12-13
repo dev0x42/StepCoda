@@ -6,9 +6,28 @@ import { beatAtTime } from "./timing.ts";
 // playback session disconnects all its pending clicks, including on seeks.
 export class Transport {
   private source?: AudioBufferSourceNode;
+  private countGain?: GainNode;
   private clicks?: GainNode;
   private timer?: number;
   private start = 0;
+  private music?: AudioBuffer;
+  rate = 1;
+  private begins = 0;
+  get countdown() {
+    return this.playing
+      ? Math.max(0, this.begins - this.context.currentTime)
+      : 0;
+  }
+  setSpeed(rate: number, buffer: AudioBuffer) {
+    const resume = this.playing;
+    this.pause();
+    this.rate = rate;
+    this.music = buffer;
+    if (resume) this.play();
+  }
+  private get elapsed() {
+    return (this.context.currentTime - this.start) * this.rate;
+  }
   private loop?: Passage;
   setLoop(range?: Passage) {
     const resume = this.playing;
@@ -20,7 +39,7 @@ export class Transport {
   get pass() {
     const r = this.loop;
     if (!r || !this.playing) return 0;
-    const elapsed = this.context.currentTime - this.start;
+    const elapsed = this.elapsed;
     return elapsed < r.end
       ? 0
       : 1 + Math.floor((elapsed - r.end) / (r.end - leadIn(r)));
@@ -31,11 +50,13 @@ export class Transport {
   set muted(value: boolean) {
     this.output.gain.value = value ? 0 : 1;
   }
-  constructor(
-    private context: AudioContext,
-    readonly buffer: AudioBuffer,
-    public grid: Timing,
-  ) {
+  private context: AudioContext;
+  readonly buffer: AudioBuffer;
+  grid: Timing;
+  constructor(context: AudioContext, buffer: AudioBuffer, grid: Timing) {
+    this.context = context;
+    this.buffer = buffer;
+    this.grid = grid;
     this.output = context.createGain();
     this.output.connect(context.destination);
   }
@@ -50,13 +71,10 @@ export class Transport {
     if (!this.playing) return this.stoppedAt;
     const r = this.loop;
     if (r && this.pass)
-      return (
-        leadIn(r) +
-        ((this.context.currentTime - this.start - r.end) % (r.end - leadIn(r)))
-      );
+      return leadIn(r) + ((this.elapsed - r.end) % (r.end - leadIn(r)));
     return Math.min(
       this.buffer.duration,
-      Math.max(this.stoppedAt, this.context.currentTime - this.start),
+      Math.max(this.stoppedAt, this.elapsed),
     );
   }
   set click(on: boolean) {
@@ -73,6 +91,7 @@ export class Transport {
       this.source = undefined;
     }
     this.clicks?.disconnect();
+    this.countGain?.disconnect();
   }
   seek(seconds: number) {
     const resume = this.playing;
@@ -80,27 +99,43 @@ export class Transport {
     this.stoppedAt = Math.min(this.buffer.duration, Math.max(0, seconds));
     if (resume && this.stoppedAt < this.buffer.duration) this.play();
   }
-  play() {
+  play(countIn = 0) {
     if (this.playing) return;
     if (this.stoppedAt >= this.buffer.duration) this.stoppedAt = 0;
     const ctx = this.context;
     const source = ctx.createBufferSource();
     this.source = source;
-    source.buffer = this.buffer;
+    source.buffer = this.music ?? this.buffer;
     const range = this.loop;
     if (range) {
       source.loop = true;
-      source.loopStart = leadIn(range);
-      source.loopEnd = range.end;
+      source.loopStart = leadIn(range) / this.rate;
+      source.loopEnd = range.end / this.rate;
     }
     source.connect(this.output);
     const clicks = ctx.createGain();
     this.clicks = clicks;
     clicks.gain.value = this.enabled ? 1 : 0;
     clicks.connect(this.output);
-    const when = ctx.currentTime + 0.025;
-    this.start = when - this.stoppedAt;
-    source.start(when, this.stoppedAt);
+    const when = (this.begins = ctx.currentTime + 0.025 + countIn);
+    if (countIn) {
+      const gain = ctx.createGain();
+      gain.connect(this.output);
+      this.countGain = gain;
+      for (let i = 0; i < 3; i++) {
+        const at = when - countIn + (i * countIn) / 3,
+          tone = ctx.createOscillator(),
+          envelope = ctx.createGain();
+        tone.connect(envelope).connect(gain);
+        tone.frequency.value = i === 2 ? 990 : 660;
+        envelope.gain.setValueAtTime(0.25, at);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, at + 0.08);
+        tone.start(at);
+        tone.stop(at + 0.08);
+      }
+    }
+    this.start = when - this.stoppedAt / this.rate;
+    source.start(when, this.stoppedAt / this.rate);
     source.onended = () => this.pause();
     let beat = Math.max(
       0,
@@ -109,8 +144,9 @@ export class Transport {
     let origin = this.start;
     const schedule = () => {
       // Rebase future clicks at each audio wrap, including tempo changes.
-      if (range && origin + range.end < ctx.currentTime) {
-        origin = this.start + this.pass * (range.end - leadIn(range));
+      if (range && origin + range.end / this.rate < ctx.currentTime) {
+        origin =
+          this.start + (this.pass * (range.end - leadIn(range))) / this.rate;
         beat = Math.max(
           0,
           Math.ceil(beatAtTime(this.grid, leadIn(range)) - 1e-6),
@@ -119,18 +155,21 @@ export class Transport {
       while (true) {
         const t = timeAtBeat(this.grid, beat);
         if (range && t >= range.end - 1e-7) {
-          if (origin + range.end > ctx.currentTime + 0.2) return;
-          origin += range.end - leadIn(range);
+          if (origin + range.end / this.rate > ctx.currentTime + 0.2) return;
+          origin += (range.end - leadIn(range)) / this.rate;
           beat = Math.max(
             0,
             Math.ceil(beatAtTime(this.grid, leadIn(range)) - 1e-6),
           );
           continue;
         }
-        if (t >= this.buffer.duration || t + origin > ctx.currentTime + 0.2)
+        if (
+          t >= this.buffer.duration ||
+          t / this.rate + origin > ctx.currentTime + 0.2
+        )
           return;
         beat++;
-        const at = t + origin;
+        const at = t / this.rate + origin;
         if (at < ctx.currentTime) continue;
         const oscillator = ctx.createOscillator();
         const envelope = ctx.createGain();

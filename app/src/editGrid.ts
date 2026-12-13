@@ -10,6 +10,7 @@ export function drawGrid(
   selected?: Step,
   ghost?: Cell,
   release?: number,
+  marks?: { start?: number; end?: number },
 ) {
   const { width, height, top, laneWidth, left, x, y, end, now, step, row } =
     geom;
@@ -71,6 +72,28 @@ export function drawGrid(
     ctx.lineTo(left + span + 10, y(now) - 5);
     ctx.lineTo(left + span + 10, y(now) + 7);
     ctx.fill();
+  }
+  for (const [label, beat, color] of [
+    ["IN", marks?.start, "#d4fa99"],
+    ["OUT", marks?.end, "#ffbd87"],
+  ] as const) {
+    if (beat === undefined || y(beat) < 0 || y(beat) > height) continue;
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(left, y(beat));
+    ctx.lineTo(left + span, y(beat));
+    ctx.stroke();
+    ctx.textAlign = "left";
+    ctx.font = "bold 11px system-ui";
+    ctx.fillText(
+      label,
+      left + span + 12,
+      Math.min(height - 8, Math.max(8, y(beat))),
+    );
+    ctx.restore();
   }
   function head(cell: Cell, tail?: number) {
     const color = division(cell.beat).color;

@@ -18,12 +18,10 @@ import type { Passage } from "./passage.ts";
 
 // Only complete events inside [start, end) may be replaced. Preserve the
 // entire row of a hold reaching the far edge, including any second head.
-export function joinSection(
+export function sectionBounds(
   current: GeneratedChart,
-  proposal: GeneratedChart,
   grid: Timing,
   range: Passage,
-  prefs: Preferences,
 ) {
   const time = (beat: number) => timeAtBeat(grid, beat);
   const inside = (beat: number) =>
@@ -37,6 +35,20 @@ export function joinSection(
   );
   const mutable = (n: Step) => inside(n.beat) && !protectedRows.has(n.beat);
   const fixed = current.notes.filter((n) => !mutable(n));
+  return { fixed, mutable, extendsPast, time };
+}
+export function joinSection(
+  current: GeneratedChart,
+  proposal: GeneratedChart,
+  grid: Timing,
+  range: Passage,
+  prefs: Preferences,
+) {
+  const { fixed, mutable, extendsPast, time } = sectionBounds(
+    current,
+    grid,
+    range,
+  );
   const changes = proposal.notes.filter(mutable);
   if (!changes.length || changes.some(extendsPast)) return;
   const same = (list: Step[]) =>

@@ -7,6 +7,15 @@ import type { Batch, GeneratedChart } from "./generate.ts";
 // Only accepted charts are exported. A comparison is a separate preview
 // until the player keeps it. Undo and seed counters belong to each meter.
 export class Variations {
+  private repeated(next: GeneratedChart, current: GeneratedChart) {
+    const key = (chart: GeneratedChart) =>
+      JSON.stringify(chart.notes.map((n) => [n.beat, n.lane, n.endBeat]));
+    const offered = key(next);
+    return (
+      offered === key(current) ||
+      (!!this.candidate && offered === key(this.candidate))
+    );
+  }
   charts: GeneratedChart[];
   failed: Batch["failed"];
   candidate?: GeneratedChart;
@@ -48,17 +57,18 @@ export class Variations {
       const proposal = this.render(meter, base + i).charts[0];
       if (!proposal) continue;
       const next = joinSection(current, proposal, grid, range, prefs);
-      if (next) {
+      if (next && !this.repeated(next, current)) {
         this.seeds.set(meter, next.seed);
         this.candidate = next;
         return next;
       }
     }
+    this.seeds.set(meter, base + 8);
     throw new Error(
       "No different steps fit both ends of this passage. Try a longer range or move a boundary away from a hold.",
     );
   }
-  tryNext(meter: number) {
+  tryNext(meter: number, attempts = 8): GeneratedChart {
     const seed = (this.seeds.get(meter) ?? 0) + 1;
     this.seeds.set(meter, seed);
     const batch = this.render(meter, seed);
@@ -71,7 +81,9 @@ export class Variations {
     const next = batch.charts[0];
     const current = this.charts.find((c) => c.meter === meter);
     if (current) {
-      if (JSON.stringify(current.notes) === JSON.stringify(next.notes))
+      if (this.repeated(next, current) && attempts > 1)
+        return this.tryNext(meter, attempts - 1);
+      if (this.repeated(next, current))
         throw new Error("This variation repeats the same steps. Try again.");
       this.candidate = next;
     } else {

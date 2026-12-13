@@ -69,7 +69,7 @@ export async function testEdit(page) {
   await page.waitForFunction(
     () => +document.querySelector("#position").value > 8.6,
   );
-  await click("edit-toggle");
+  await canvas.click();
   assert.equal(await el("#listen").innerText(), "▶ Play");
   await el("#position").fill("8.5");
   await el("#edit-tools").scrollIntoViewIfNeeded();
@@ -173,7 +173,7 @@ export async function testEdit(page) {
   await el('#available input[value="9"]').check();
   assert.ok(await el("#undo-note").isEnabled());
   await el("#snap-step").selectOption("0.125");
-  await el("#edit-tools").scrollIntoViewIfNeeded();
+  await canvas.scrollIntoViewIfNeeded();
   const head = await point(p, 15.625, 2);
   await page.mouse.click(...(await point(p, 15.625, 0)));
   await page.mouse.click(...head);
@@ -231,7 +231,6 @@ export async function testEdit(page) {
     ),
   );
   await page.setViewportSize({ width: 1120, height: 850 });
-  await click("edit-toggle");
   assert.equal(await el("#position").inputValue(), "8.5");
   const edited = await snapshot();
   const data = selected(edited);
@@ -250,12 +249,14 @@ export async function testEdit(page) {
   await open(edited);
   assert.deepEqual((await snapshot()).accepted, edited.accepted);
   assert.match(await details(), /1 hand step/);
-  // Sample all four heads in the actual Watch canvas, including the hold head.
+  // Sample all four heads in the actual Play canvas, including the hold head.
+  await el("#editor [data-mode=Play]").click();
   await el("#position").fill("7.5");
   const pixels = await canvas.evaluate((c) => {
     const { width, height } = c.getBoundingClientRect();
     const laneWidth = Math.min(70, width / 5);
-    const y = 38 + ((8.3125 - 7.5) * (height - 38)) / 2.4;
+    const target = Math.min(96, height * 0.24);
+    const y = target + ((8.3125 - 7.5) * (height - target)) / 2.4;
     return [0, 1, 2, 3].map((lane) =>
       Array.from(
         c
@@ -270,6 +271,7 @@ export async function testEdit(page) {
     );
   });
   assert.deepEqual(pixels, Array(4).fill([195, 148, 255]));
+  await el("#editor [data-mode=Edit]").click();
   const zip = readZip(await getFile("save-chart"));
   assert.deepEqual(zip.timing, edited.accepted.grid);
   for (const c of zip.charts) {
@@ -281,9 +283,7 @@ export async function testEdit(page) {
         .sort((a, b) => a.beat - b.beat || a.lane - b.lane),
     );
   }
-  await click("edit-toggle");
   assert.equal(await el("#snap-step").inputValue(), "0.125");
-  await click("edit-toggle");
   const editedEstimate = await estimate();
   await click("reroll");
   const alternative = await estimate();
@@ -297,7 +297,7 @@ export async function testEdit(page) {
   await click("swap");
   assert.equal(await estimate(), alternative);
   assert.match(await el("#keep").innerText(), /Replace edited 9/);
-  assert.ok(await el("#edit-toggle").isDisabled());
+  assert.ok(await el("#edit-tools").isHidden());
   await click("discard");
   assert.equal(await estimate(), editedEstimate);
   assert.equal(await el("#difficulty .effort-change").count(), 0);
@@ -393,7 +393,6 @@ export async function testEdit(page) {
       (await readFile("test-results/Alive.ddr.json")).toString(),
     );
     await open(alive, process.env.DDR_TEST_TRACK);
-    await click("edit-toggle");
     await el("#edit-tools").scrollIntoViewIfNeeded();
     const n = selected(alive).notes.find((n) => n.beat > 52 && n.beat < 53);
     assert.ok(n);
@@ -411,8 +410,9 @@ export async function testEdit(page) {
     await page.waitForFunction(
       () => +document.querySelector("#position").value > 34.15,
     );
-    await click("listen");
     assert.ok(await el("#edit-tools").isHidden());
+    await click("listen");
+    assert.ok(await el("#edit-tools").isVisible());
     console.log(
       "Alive passed: edited meter 9, restored original steps, resumed playback.",
     );

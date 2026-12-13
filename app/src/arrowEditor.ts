@@ -22,14 +22,15 @@ interface Host {
   grid: () => Timing;
   duration: number;
   seek: (seconds: number, keepCursor?: boolean) => void;
+  marks: () => { start?: number; end?: number };
+  onSnap?: () => void;
+  validate?: (notes: Step[]) => void;
   update: (chart: GeneratedChart) => void;
-  toggle: (editing: boolean) => void;
 }
 
 export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   const get = (id: string) => document.getElementById(id)!;
   const button = (id: string) => get(id) as HTMLButtonElement;
-  const toggle = button("edit-toggle");
   const player = canvas.closest(".player")!;
   const message = get("edit-message");
   const readout = get("edit-readout");
@@ -137,12 +138,11 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       selected,
       drag?.target,
       drag?.release,
+      host.marks(),
     );
   }
   function present(active: boolean) {
     editing = active;
-    toggle.setAttribute("aria-pressed", String(active));
-    toggle.textContent = active ? "Done editing" : "Edit arrows";
     get("snap-control").hidden =
       get("edit-tools").hidden =
       get("edit-key").hidden =
@@ -160,13 +160,6 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       canvas.setAttribute("aria-describedby", "edit-readout edit-help");
     } else canvas.removeAttribute("aria-describedby");
     reset();
-  }
-  function setEditing(active: boolean) {
-    if (editing === active) return;
-    present(active);
-    host.toggle(active);
-    if (active) player.scrollIntoView({ block: "nearest" });
-    (active ? canvas : toggle).focus({ preventScroll: true });
   }
   function replace(next: GeneratedChart) {
     chart = next;
@@ -190,6 +183,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
         to,
         release,
       );
+      host.validate?.(notes);
       const next = describeChart(
         { ...chart, notes, edited: true },
         host.grid(),
@@ -421,7 +415,6 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   );
   on(button("prev-beat"), "click", () => scroll(-1));
   on(button("next-beat"), "click", () => scroll(1));
-  on(toggle, "click", () => setEditing(!editing));
   on(button("remove-note"), "click", () => {
     if (selected) apply(selected);
     canvas.focus({ preventScroll: true });
@@ -436,10 +429,13 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   on(snapControl, "change", () => {
     chosenStep = true;
     step = snapControl.value === "0.125" ? 0.125 : 0.25;
+    host.onSnap?.();
+    if (!editing) return;
     if (drag) cancelDrag();
     if (!selected) reset();
     reveal(cursor.beat);
     paint();
+    canvas.scrollIntoView({ block: "nearest" });
     canvas.focus({ preventScroll: true });
   });
   function move(key: string, resize: boolean) {
@@ -507,6 +503,15 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     { signal: events.signal },
   );
   return {
+    get step() {
+      return step;
+    },
+    commit(original: GeneratedChart, next: GeneratedChart) {
+      history = histories.get(original) ?? new EditHistory();
+      history.record(original);
+      reset();
+      replace(next);
+    },
     get editing() {
       return editing;
     },
@@ -514,8 +519,8 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     seek() {
       if (editing) reset();
     },
-    finish() {
-      setEditing(false);
+    setActive(active: boolean) {
+      if (active !== editing) present(active);
     },
     dispose() {
       events.abort();

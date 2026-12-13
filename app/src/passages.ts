@@ -43,11 +43,11 @@ export function passageControls(
   panel.className = "passages";
   panel.innerHTML = `
     <div class="passage-row">
-      <button class="mark-start">Mark start</button>
-      <button class="mark-end">Mark end</button>
+      <button class="mark-start">Loop Start</button>
+      <button class="mark-end">Loop End</button>
       <button class="loop" aria-pressed="false">Play loop</button>
-      <button class="clear">Clear</button>
-      <button class="reroll-section">Reroll section</button>
+      <button class="clear">Loop Clear</button>
+      <button class="reroll-section">Loop Reroll</button>
     </div>
     <div class="passage-row comparison" hidden>
       <button class="a">A · Current</button><button class="b">B · New</button>
@@ -87,10 +87,18 @@ export function passageControls(
     button("loop").textContent = loop ? "End repeat" : "Play loop";
     button("loop").setAttribute("aria-pressed", String(!!loop));
     button("clear").disabled =
-      locked || (start === undefined && end === undefined);
-    button("mark-start").disabled = button("mark-end").disabled = locked;
-    button("reroll-section").hidden = !host.reroll || comparing;
-    button("reroll-section").disabled = !hasRange || blocked;
+      locked || comparing || (start === undefined && end === undefined);
+    button("mark-start").disabled = button("mark-end").disabled = comparing;
+    button("reroll-section").hidden = !host.reroll;
+    button("reroll-section").disabled =
+      !hasRange || blocked || (comparing && !locked);
+    button("reroll-section").title = !hasRange
+      ? "Set both loop marks first."
+      : blocked
+        ? "Use Edit and finish any settings preview first."
+        : comparing && !locked
+          ? "Finish comparing the whole chart first."
+          : "Try another version of this passage.";
     get("comparison").hidden = !comparing;
     alternate.disabled = !loop;
     button("a").setAttribute("aria-pressed", String(!trying));
@@ -147,7 +155,12 @@ export function passageControls(
     message.textContent = "";
     try {
       host.reroll!(selected);
-      if (!loop) setLoop(selected);
+      if (!loop) {
+        const position = host.now();
+        setLoop(selected);
+        if (position >= leadIn(selected) && position < selected.end)
+          host.seek(position);
+      }
       update();
     } catch (e) {
       message.textContent = (e as Error).message;
@@ -265,6 +278,7 @@ export function passageControls(
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
+        panel.inert ||
         panel.closest("[hidden]") ||
         document.querySelector("dialog[open]")
       )
@@ -283,6 +297,16 @@ export function passageControls(
   );
   update();
   return {
+    panel,
+    get range() {
+      const p = range();
+      return p && validPassage(p, host.duration()) ? p : undefined;
+    },
+    repeat(next?: Passage) {
+      setLoop(next);
+      update();
+    },
+    decisions: get("comparison"),
     get loop() {
       return loop;
     },
@@ -306,7 +330,12 @@ export function passageControls(
       locked = section;
       blocked = pending;
       if (!compare) alternate.checked = false;
-      if (!visible && (start !== undefined || end !== undefined)) clear();
+      if (!visible) stop();
+      if (visible && range() && !validPassage(range()!, host.duration())) {
+        clear();
+        message.textContent =
+          "Range cleared because it no longer fits the song.";
+      }
       update();
     },
     onSeek(time: number) {

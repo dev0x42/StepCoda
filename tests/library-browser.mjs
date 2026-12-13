@@ -88,7 +88,7 @@ export async function testLibrary(page) {
     await open();
     await choose("Fixture");
     await el("generated").waitFor();
-    assert.equal(await el("view").innerText(), "Watch · Meter 9");
+    assert.equal(await el("view").innerText(), "Edit · Meter 9");
     await open();
     await choose("Editable");
     await el("pack").waitFor();

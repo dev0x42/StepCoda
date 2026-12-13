@@ -22,7 +22,7 @@ import { varyHolds } from "./holds.ts";
 import { limitStamina, staminaReport } from "./stamina.ts";
 import { customize, randomFor } from "./customize.ts";
 
-export const generatorVersion = "4.3";
+export const generatorVersion = "4.4";
 export interface GeneratedChart extends Chart {
   notes: Step[];
   seed: number;
@@ -481,7 +481,23 @@ function arrange(
         : meter === 6
           ? target.rowsPerSecond * (recovery ? 0.58 : 1.05)
           : target.rowsPerSecond * (recovery ? 0.72 : 1.1);
-    const desired = Math.max(1, Math.round(span * rate));
+    // Short songs were particularly light at 7–9. Spend extra landings
+    // on accented phrases while preserving the scheduled recovery phrases.
+    const compact =
+      duration >= 45 &&
+      duration <= 150 &&
+      meter >= 7 &&
+      meter <= 9 &&
+      !recovery;
+    const vocalAccent =
+      prefs.vocalFocus !== 0 && part.vocals.filter((v) => v >= 0.4).length >= 2;
+    let desired = Math.max(1, Math.round(span * rate));
+    if (compact && vocalAccent && part.energy >= typical * 0.65) {
+      desired++;
+      if (meter < 9) desired++;
+      if (prefs.Streams === undefined && breaks.length === 3)
+        breaks.splice(0, meter === 9 ? 1 : 2);
+    }
     const peak = Math.max(...part.accents) || 1;
     // Require a phrase of voiced accents. A lone pitched drum or isolated
     // instrument should not steer an otherwise beat-led passage.

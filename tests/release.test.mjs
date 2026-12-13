@@ -57,10 +57,15 @@ test("public input and site inventory reject extra recordings and saved projects
   for (const path of [
     "index.html",
     "assets/analysis.worker-1.js",
+    "assets/speed.worker-2.js",
     "assets/index-2.css",
     "assets/index-3.js",
   ])
     writeFileSync(join(folder, path), "");
+  copyFileSync(
+    "node_modules/@breezystack/lamejs/dist/lamejs.js",
+    join(folder, "assets/lamejs-1.js"),
+  );
   checkSite(folder);
   writeFileSync(join(folder, "private.ddrpack.json"), "{}");
   assert.throws(() => checkSite(folder), /unexpected/);

@@ -1,6 +1,14 @@
-import { timeAtBeat, type Chart, type Timing, type Lane } from "./song.ts";
+import {
+  timeAtBeat,
+  type Chart,
+  type Timing,
+  type Lane,
+  type Note,
+} from "./song.ts";
 
+export type Outcome = "hit" | "miss" | "holding" | "dropped";
 interface Target {
+  note: Note;
   lane: Lane;
   time: number;
   until?: number;
@@ -8,9 +16,11 @@ interface Target {
 }
 const windowSeconds = 0.135;
 export class Judge {
+  private rate: number;
   private targets: Target[];
   private cursor = 0;
-  private holds = new Map<Lane, number>();
+  private holds = new Map<Lane, Target>();
+  outcomes = new Map<Note, Outcome>();
   pressed = new Set<Lane>();
   hit = 0;
   missed = 0;
@@ -21,11 +31,14 @@ export class Judge {
     start = 0,
     offsetMs = 0,
     end = Infinity,
+    rate = 1,
   ) {
     // Positive calibration compensates for keys arriving late. Use the
     // original song position to skip notes before a seek.
-    const delay = offsetMs / 1000;
+    this.rate = rate;
+    const delay = (offsetMs * rate) / 1000;
     this.targets = chart.notes.map((n) => ({
+      note: n,
       lane: n.lane,
       time: timeAtBeat(grid, n.beat) + delay,
       until:
@@ -46,7 +59,8 @@ export class Judge {
   }
   advance(now: number) {
     for (const [lane, end] of this.holds) {
-      if (now >= end) {
+      if (now >= end.until!) {
+        this.outcomes.set(end.note, "hit");
         this.hit++;
         this.message = "Held";
         this.holds.delete(lane);
@@ -54,8 +68,11 @@ export class Judge {
     }
     while (this.cursor < this.targets.length) {
       const next = this.targets[this.cursor];
-      if (!next.done && next.time + windowSeconds >= now) break;
-      if (!next.done) this.miss("Miss");
+      if (!next.done && next.time + windowSeconds * this.rate >= now) break;
+      if (!next.done) {
+        this.outcomes.set(next.note, "miss");
+        this.miss("Miss");
+      }
       this.cursor++;
     }
   }
@@ -66,7 +83,7 @@ export class Judge {
     let best: Target | undefined;
     for (let i = this.cursor; i < this.targets.length; i++) {
       const n = this.targets[i];
-      if (n.time > now + windowSeconds) break;
+      if (n.time > now + windowSeconds * this.rate) break;
       if (n.done || n.lane !== lane) continue;
       if (!best || Math.abs(now - n.time) < Math.abs(now - best.time)) best = n;
     }
@@ -75,16 +92,18 @@ export class Judge {
       return;
     }
     best.done = true;
-    const delta = Math.round((now - best.time) * 1000);
+    const delta = Math.round(((now - best.time) * 1000) / this.rate);
     const judgement =
       Math.abs(delta) <= 45
         ? "On time"
         : (delta < 0 ? "Early " : "Late ") + Math.abs(delta) + " ms";
     if (best.until !== undefined) {
-      this.holds.set(lane, best.until);
+      this.holds.set(lane, best);
+      this.outcomes.set(best.note, "holding");
       this.message = "Hold · " + judgement;
     } else {
       this.hit++;
+      this.outcomes.set(best.note, "hit");
       this.message = judgement;
     }
   }
@@ -94,14 +113,18 @@ export class Judge {
     const end = this.holds.get(lane);
     if (end === undefined) return;
     this.holds.delete(lane);
-    if (now < end - 0.09) this.miss("Released early");
-    else {
+    if (now < end.until! - 0.09 * this.rate) {
+      this.outcomes.set(end.note, "dropped");
+      this.miss("Released early");
+    } else {
+      this.outcomes.set(end.note, "hit");
       this.hit++;
       this.message = "Held";
     }
   }
   clearKeys() {
     this.pressed.clear();
+    for (const target of this.holds.values()) this.outcomes.delete(target.note);
     this.holds.clear();
   }
 }

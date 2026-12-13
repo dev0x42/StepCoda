@@ -3,6 +3,9 @@ import { Judge } from "./judge.ts";
 import type { Chart, Timing, Lane } from "./song.ts";
 const keys = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"];
 interface Clock {
+  rate?: () => number;
+  change?: (mode: Mode) => void;
+  redraw?: () => void;
   loop?: () => Passage | undefined;
   now: () => number;
   playing: () => boolean;
@@ -10,12 +13,44 @@ interface Clock {
   seek: (time: number) => void;
   play: () => void;
 }
+export type Mode = "Edit" | "Play" | "Create";
 export function practice(container: HTMLElement, clock: Clock) {
   const controls = document.createElement("div");
   controls.className = "practice";
   controls.innerHTML =
-    '<label><input type="checkbox"> Keyboard practice</label><button type="button">↶ 10 s</button><button type="button">Retry</button><p hidden>Use ← ↓ ↑ → at the targets. Hold long arrows to the end.<label>Keyboard offset (ms) <input type="number" min="-200" max="200" step="5" value="0"></label>Use a positive value for late hits. Only practice scoring changes.</p>';
-  const enabled = controls.querySelector("input")!;
+    '<button type="button">↶ 10 s</button><button type="button">Retry</button><p>Use ← ↓ ↑ → at the targets. Hold long arrows to the end.<label>Keyboard offset (ms) <input type="number" min="-200" max="200" step="5" value="0"></label>Use a positive value for late hits. Only practice scoring changes.</p>';
+  let mode: Mode = "Edit";
+  const modes = document.createElement("div");
+  modes.className = "modes";
+  modes.setAttribute("role", "group");
+  modes.setAttribute("aria-label", "Player mode");
+  const options: Mode[] = clock.change
+    ? ["Edit", "Play", "Create"]
+    : ["Edit", "Play"];
+  const buttons = options.map((value) => {
+    const button = document.createElement("button");
+    button.dataset.mode = value;
+    if (value === "Play") button.setAttribute("aria-label", "Play mode");
+    button.textContent = !clock.change && value === "Edit" ? "Watch" : value;
+    button.onclick = () => {
+      if (value === mode) return;
+      clock.pause();
+      change(value);
+      clock.change?.(value);
+      clock.redraw?.();
+    };
+    modes.append(button);
+    return button;
+  });
+  container.querySelector(".player-head")!.after(modes);
+  function change(value: Mode) {
+    mode = value;
+    for (const b of buttons)
+      b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+    controls.hidden = mode !== "Play";
+    syncOffset();
+    seek(clock.now());
+  }
   const offset = controls.querySelector<HTMLInputElement>(
     'input[type="number"]',
   )!;
@@ -38,7 +73,7 @@ export function practice(container: HTMLElement, clock: Clock) {
     }
     reset();
   };
-  const help = controls.querySelector("p")!;
+
   const [rewind, retry] = controls.querySelectorAll("button");
   const hud = document.createElement("div");
   hud.className = "judgement";
@@ -49,7 +84,7 @@ export function practice(container: HTMLElement, clock: Clock) {
     judge: Judge | undefined,
     passage = 0;
   function paint() {
-    hud.hidden = !enabled.checked || controls.hidden;
+    hud.hidden = controls.hidden;
     if (judge) {
       const text =
         judge.message +
@@ -71,14 +106,10 @@ export function practice(container: HTMLElement, clock: Clock) {
   }
   function active() {
     return (
-      enabled.checked && !container.closest("[hidden]") && !controls.hidden
+      mode === "Play" && !container.closest("[hidden]") && !controls.hidden
     );
   }
-  enabled.onchange = () => {
-    syncOffset();
-    help.hidden = !enabled.checked;
-    reset();
-  };
+  change("Edit");
   rewind.onclick = () => clock.seek(Math.max(0, clock.now() - 10));
   retry.onclick = () => {
     const range = clock.loop?.();
@@ -91,9 +122,8 @@ export function practice(container: HTMLElement, clock: Clock) {
       lane < 0 ||
       (event.type === "keydown" &&
         event.target instanceof Element &&
-        event.target.closest(
-          "input:not([type=checkbox]), select, textarea, [contenteditable]",
-        )) ||
+        event.target.closest("input, select, textarea, [contenteditable]")) ||
+      !!document.querySelector("dialog[open]") ||
       !active() ||
       !clock.playing() ||
       event.metaKey ||
@@ -110,7 +140,7 @@ export function practice(container: HTMLElement, clock: Clock) {
   function blur() {
     if (!active()) return;
     if (clock.playing()) clock.pause();
-    judge?.clearKeys();
+    reset();
   }
   const listeners = new AbortController();
   for (const key of ["keydown", "keyup"] as const)
@@ -124,9 +154,13 @@ export function practice(container: HTMLElement, clock: Clock) {
     { signal: listeners.signal },
   );
   return {
+    change,
+    modes,
     seek,
     frame(chart: Chart | undefined, grid: Timing) {
-      controls.hidden = !chart;
+      modes.hidden = !chart;
+      controls.hidden = !chart || mode !== "Play";
+      hud.hidden = controls.hidden;
       if (chart !== last) {
         reset();
         last = chart;
@@ -141,6 +175,7 @@ export function practice(container: HTMLElement, clock: Clock) {
           Math.max(now, range?.start ?? 0),
           offset.valueAsNumber || 0,
           range?.end,
+          clock.rate?.(),
         );
         judge.advance(now);
       } else if (judge) {
@@ -148,11 +183,12 @@ export function practice(container: HTMLElement, clock: Clock) {
         judge.clearKeys();
       }
       paint();
-      return judge?.pressed;
+      return judge ?? { pressed: new Set<Lane>(), outcomes: new Map() };
     },
     dispose() {
       listeners.abort();
       hud.remove();
+      modes.remove();
       controls.remove();
     },
   };

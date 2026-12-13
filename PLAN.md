@@ -6,17 +6,19 @@ Build an open-source, locally runnable web app that turns full MP3s into playabl
 
 The player experience below reflects the design interview. Algorithms, engineering targets, and build order are proposed starting points to validate during development.
 
+The workflow includes the [Phase 8 player review](./IMPLEMENTATION_PLAN.md#8-editor-play-and-live-chart-creation). See the [README](./README.md) for controls in the current build.
+
 ## Player workflow
 
 | Stage | What the player can do | Behavior |
 | --- | --- | --- |
 | Choose music | Drop or browse for an MP3. Review the title and artist. | Keep the original file on the device. Use available metadata, fall back to the filename, and allow corrections before export. Decode the full track, show progress by stage, and support cancellation. |
 | Choose charts | Select any combination of meters 1–10. | Show the numeric meter and familiar difficulty label. Use the reference collection to calibrate each meter. |
-| Set preferences | Leave **Follow Recommendations** on, or expand individual pattern controls. | Start with shared defaults. Override individual meters for songs and packs. Reuse named styles across both screens. |
-| Generate | Choose Generate. With reliable timing, go straight to Watch. | Analyze the song once and compose each chart against the shared beat grid. If confidence drops in a passage, open the timing check at that passage, let the player audition or correct it, then continue. The click and timing controls are also available on demand. |
-| Review | Switch meter, seek, watch, play, and retry a passage. | Regenerating one meter replaces only that chart. Offer a whole-chart variation for comparison, with Keep and Undo. Use [beat-snapped loops, section rerolls and bookmarks](./README.md#loop-compare-and-bookmark-a-passage) for focused playtests. |
+| Set preferences | Leave **Follow Recommendations** on, or expand individual pattern controls. | Start with shared defaults. Override individual meters for songs and packs. Reuse personal styles and four starting presets across both screens. |
+| Generate | Choose Generate. With reliable timing, open Edit by default. | Analyze the song once and compose each chart against the shared beat grid. If confidence drops in a passage, open the timing check at that passage, let the player audition or correct it, then continue. The click and timing controls are also available on demand. |
+| Review | Switch meter, watch in Edit, practice in Play or record a loop in Create. | Regenerating one meter replaces only that chart. Preview changes to settings before accepting them. Reroll a chart or loop repeatedly against the same original. Keep once, discard or undo. Use [beat-snapped loops, section rerolls and bookmarks](./README.md#loop-compare-and-bookmark-a-passage) for focused playtests. |
 | Build a pack | Name a pack, add songs, and return to any entry to edit, practice or remove it. | Show the meters and review status for each song. Save the whole pack between sessions. |
-| Export | Download a song or the whole pack as one ZIP and extract it into StepMania’s Songs directory. | Include one original MP3 and one multi-chart SSC per song. Export the exact variations and edits the player kept. |
+| Export | Download a song or the whole pack as one ZIP and extract it into StepMania’s Songs directory. | Include one MP3 and one multi-chart SSC per song. Default to original speed. An explicit speed export pairs rendered audio with adjusted timing. Export the exact variations and edits the player kept. |
 | Save and reopen | Save a local project, test the export on a pad, and reopen the project later with the matching MP3. | Restore the accepted steps and timing corrections so the player can revisit the same passage they danced. |
 
 ## Rhythm and timing
@@ -80,11 +82,15 @@ Use a TypeScript web app built with Vite as the starting stack. Keep beat analys
 | Session | Current meter, playhead, previous variation, active job, and reviewed results. Discard obsolete worker responses after a new file, settings change, or cancellation. |
 | Song pack | A name and an ordered list of entries. Each entry has a stable ID, its own song project and a link to the matching local audio. A title change keeps the same entry. |
 
-**Watch** scrolls four lanes against the music. Use the audio clock for note position, click scheduling, and seeking. Reconstruct hold state when starting inside a passage. A delayed animation frame should move arrows to the current song position on the next frame. [Web Audio clock](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/currentTime)
+**Edit** opens on the paused grid. Playing scrolls four lanes against the music. Use the audio clock for note position, click scheduling, and seeking. Reconstruct hold state when starting inside a passage. A delayed animation frame should move arrows to the current song position on the next frame. [Web Audio clock](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/currentTime)
 
 **Open ZIP** loads an existing DDR Song Creator export for muted browser review, using the saved notes and timing.
 
-**Play** adds arrow-key input and early/on time/late/miss feedback. Judge each key press against the closest eligible note on that lane. Ignore OS key repeat, handle two-key jumps within a defined judgment window, and track key release for holds. Pause and release held input when focus leaves the preview. Keep any device-latency correction local to keyboard judgments so it cannot shift the exported song. Support restarting the current passage and switching between meters at the same playhead position.
+**Play** lets missed arrows travel past the targets and offscreen. It adds arrow-key input and early/on time/late/miss feedback. Judge each key press against the closest eligible note on that lane. Ignore OS key repeat, handle two-key jumps within a defined judgment window, and track key release for holds. Pause and release held input when focus leaves the preview. Keep any device-latency correction local to keyboard judgments so it cannot shift the exported song. Support restarting the current passage and switching between meters at the same playhead position.
+
+**Create** records arrow-key taps, jumps and holds for a selected loop of one meter. After a count-in, play one pass and review the snapped take on repeat. Allow corrections before Save. Replay starts a fresh take. Revert restores the original. Preserve crossing holds, other meters and every step outside the loop.
+
+**Song speed** adjusts the whole song from 75% to 125% in 1% increments, with pitch preserved by default and a 100% reset. Keep timing correction independent. Practicing at another speed leaves normal downloads unchanged.
 
 **Resource handling.** Transfer the analysis signal to the worker, release obsolete buffers when replacing a song, and provide a clear recovery message for an unreadable MP3 or insufficient memory. Benchmark a full-length track early. Set supported length and file-size guidance from those measurements. Bundle runtime assets so a local session can generate and export with external network access disabled.
 
@@ -92,11 +98,11 @@ Use a TypeScript web app built with Vite as the starting stack. Keep beat analys
 
 Save a versioned local project file with the source audio fingerprint, title and artist, corrected beat grid and anchors, shared preferences, requested meters, and the exact accepted events for each completed chart. Keep generation seeds and the generator version for subsequent variations. Save the actual events so a change to the generator cannot alter a chart the player already tested.
 
-On open, ask for the MP3 and verify its fingerprint. A renamed copy with identical bytes should work. If a different recording is selected, keep the project intact and prompt for the matching file. Restore the accepted charts directly so Watch, Play, and ZIP export use the saved arrows. The StepMania ZIP is the playable song. The project file carries the editable decisions for a later session.
+On open, ask for the MP3 and verify its fingerprint. A renamed copy with identical bytes should work. If a different recording is selected, keep the project intact and prompt for the matching file. Restore the accepted charts directly so Edit, Play and ZIP export use the saved arrows. The StepMania ZIP is the playable song. The project file carries the editable decisions for a later session.
 
 ### Edit from Watch
 
-After project save and reopen works, add an explicit **Edit** mode to Watch. Pause playback and let the player scrub or scroll the lanes. Keep the same song position when switching between Watch and Edit.
+Phase 8 combines watching and editing in **Edit**. Grabbing the moving grid pauses at that point. Drag either margin to scroll and work inside the lanes to place steps. Keep the same song position when switching modes. Retain bookmarks in a collapsible list beside the loop controls.
 
 - Drag a new arrow from the palette into a lane, click an empty grid position to add a tap, or drag an existing arrow to change its time or direction. Show a snapped ghost before drop. Select an arrow to remove it with Delete or a visible Remove action. Offer keyboard movements by lane and grid step.
 - Select a tap and drag the white handle down to create a hold. Drag the release handle to resize it, or return it to the head to make a tap. Shift+↓ and Shift+↑ adjust the release by a single row.
@@ -110,23 +116,25 @@ After project save and reopen works, add an explicit **Edit** mode to Watch. Pau
 | Green | Other sixteenth note | 2, 6, 10, 14, 18, 22, 26, 30 |
 | Purple | Other 32nd note | All odd slots |
 
-Use this palette across Watch, practice and Edit. Both panels of a jump share a color. A hold keeps the head color along its entire length.
+Use this palette across Edit, Play and Create. Both panels of a jump share a color. A hold keeps the head color along its entire length.
 
 Label the snapped beat and subdivision as well as showing color. Allow up to four simultaneous heads on distinct panels in manual edits. Warn when a row uses three or four panels, including active holds through their release. Keep the edit and show the count of hand steps for that meter. Reject lane collisions and invalid holds, preserve hold duration on moves, and flag awkward footing. Keep edits scoped to one meter, support undo and redo, and protect accepted edits when regenerating. Save, reopen, preview, and export must all use the edited events.
 
 ### Song packs
 
-**Start with one song or several.** Choose **Add to pack** from Watch to put the current project into a new or open pack. Alternatively, choose **New pack**, give it a name such as *Friday Night*, then add saved song projects or select several MP3s. Offer starting meters and pattern preferences for the batch. Each song gets its own copy so changing one song leaves the others alone. The single-song workflow stays available without creating a pack.
+**Start with one song or several.** Choose **Add to pack** from Edit to put the current project into a new or open pack. Alternatively, choose **New pack**, give it a name such as *Friday Night*, then add saved song projects or select several MP3s. Offer starting meters and pattern preferences for the batch. Each song gets its own copy so changing one song leaves the others alone. The single-song workflow stays available without creating a pack.
 
 **Work through the list.** Show title, artist, available meters, progress and the next action for each song. Process new recordings one at a time. If a song needs timing review or generation fails, flag that entry and continue with the next song. Let the player retry just that entry. Warn about matching audio before adding a second version. Distinct recordings with the same title are valid.
 
-**Edit in place.** Open a song in the existing timing, Watch, Play and Edit screens. **Update pack song** applies its metadata, corrected tempo map, meter choices and kept steps to that entry. Resolve any pending comparison first. On leaving with changes, offer to update the entry, discard changes or stay. Return to the same place in the list. Allow renaming the pack, reordering songs for review, and removing an entry with Undo. Removing a song leaves the original MP3 and separately saved projects untouched.
+**Edit in place.** Open a song with the same timing tools and Edit, Play and Create modes as a standalone song. **Update pack song** applies its metadata, corrected tempo map, meter choices and kept steps to that entry. Resolve any pending comparison first. On leaving with changes, offer to update the entry, discard changes or stay. Return to the same place in the list. Allow renaming the pack, reordering songs for review, and removing an entry with Undo. Removing a song leaves the original MP3 and separately saved projects untouched.
 
 **Continue later.** **Save pack project** downloads a versioned `.ddrpack.json` containing the name, entry order, last selection and each song's project data, including drafts and audio fingerprints. Keep MP3s separate, as with single-song projects. **Open pack project** restores the list immediately. Let the player select all matching MP3s together in any order. Match by fingerprint, including renamed files, and show which songs still need audio. A missing file leaves the other songs available to edit.
 
 **Download pack ZIP** shows the final song and chart counts, estimated size and any problems by song. Require a name and at least one song. Each entry needs matching audio and at least one accepted chart. Resolve drafts, incomplete meters and pending reviews by editing, explicitly accepting the available charts or removing the song. Never silently omit an entry. Download the complete pack in one file. The saved pack project remains the editable source for the next revision.
 
 ## StepMania export
+
+For a speed-adjusted export, render one new audio copy for the chosen song and scale its entire timing map. Keep note and hold beats fixed. Verify encoded audio timing and pitch before enabling this option in single songs and packs. Use the source MP3 unchanged at 100%.
 
 Use one pack folder at the ZIP root. Keep the existing `DDR Song Creator` folder for individual downloads. For a named pack, use the chosen name and one subfolder per song. Extracting `Friday Night.zip` into the game's Songs directory should produce this layout.
 
@@ -161,12 +169,13 @@ Use the [implementation plan](./IMPLEMENTATION_PLAN.md) for the task sequence, h
 | 5c. Build song packs | Create and rename a pack, queue MP3s, add existing projects, edit or remove entries, save and reopen the pack, and download one ZIP. | Reopen a pack with renamed audio, recover a missing track and verify every exported song against its accepted project. Check the named group in-game. |
 | 6. Package for contributors | Provide a local run command, production build, test command, original fixture, and optional local reference-profiling instructions. Include a code license chosen by the maintainer and attribution for bundled dependencies. | A fresh checkout builds and exercises the full fixture workflow without the private gallery or a cloud account. Verify the public package contains only intended assets. Optionally serve the same static build on Cloudflare. [Cloudflare static hosting](https://developers.cloudflare.com/workers/static-assets/) |
 | 7. Playtest and refine | Compare against the [baseline](./docs/playtesting.md). Add sliders, saved styles, effort estimates, looped A/B rerolls and bookmarks. | Reopen a saved style on a second recording, verify unchanged steps outside a reroll and check recovery, phrasing and fatigue on the pad. |
+| 8. Refine editing and play | Simplify chart and loop actions, add four built-in styles, calibrate difficulty, combine watching and editing, and add Play, Create and song speed. | Verify the [nine stages](./IMPLEMENTATION_PLAN.md#8-editor-play-and-live-chart-creation), including reroll comparisons, keyboard recording, original-speed preservation and adjusted audio sync. |
 
 Use the bundled original song for reproducible timing and import checks. Use the private reference gallery to calibrate the musical and physical feel. For release, record an actual StepMania import and a pad playtest of a full song alongside automated results. Keyboard play can reveal a misplaced accent; only the pad session can tell whether the dancer comes out of a chorus on a comfortable foot.
 
 ### Listening and pad acceptance
 
-Use a steady dance track, a vocal-led pop song, a syncopated track, and a recording with tempo drift to exercise different musical decisions. The project owner will also choose personal songs they genuinely want to play once the generator is usable. For each, identify a passage worth dancing, try it in Watch or Play, then dance the full chart at the advertised meter. Include a long song so accumulated fatigue is observable.
+Use a steady dance track, a vocal-led pop song, a syncopated track, and a recording with tempo drift to exercise different musical decisions. The project owner will also choose personal songs they genuinely want to play once the generator is usable. For each, identify a passage worth dancing, try it in Edit or Play, then dance the full chart at the advertised meter. Include a long song so accumulated fatigue is observable.
 
 | Ask after dancing | What to record for revision |
 | --- | --- |

@@ -1,3 +1,4 @@
+import { prepareExport } from "./speed.ts";
 import { Zip, ZipPassThrough, ZipDeflate } from "fflate";
 import { localSong, songFiles } from "./export.ts";
 import {
@@ -186,10 +187,12 @@ export function packLayout(pack: Pack) {
     const withArtist = safeFolder(
       title + " - " + (p?.metadata.artist || "Unknown"),
     );
-    let folder = title;
-    if (used.has(folder.toLowerCase())) folder = withArtist;
+    const suffix = p?.exportPercent ? " (" + p.exportPercent + "%)" : "";
+    let folder = title + suffix;
+    if (used.has(folder.toLowerCase())) folder = withArtist + suffix;
     for (let i = 2; used.has(folder.toLowerCase()); i++)
-      folder = Array.from(withArtist).slice(0, 52).join("") + " (" + i + ")";
+      folder =
+        Array.from(withArtist).slice(0, 52).join("") + suffix + " (" + i + ")";
     used.add(folder.toLowerCase());
     return { entry, folder, problem: issue(entry) };
   });
@@ -207,7 +210,8 @@ export function packLayout(pack: Pack) {
   };
 }
 
-// Store MP3s without recompression. Copy each completed chunk into a Blob
+// Store each original or newly rendered MP3 without ZIP recompression.
+// Copy each completed chunk into a Blob
 // so the JS heap need only hold one recording at a time.
 export async function packZip(
   pack: Pack,
@@ -242,7 +246,15 @@ export async function packZip(
       if ((await fingerprint(data)) !== p.source.sha256)
         throw new Error("Reconnect the original MP3 for " + folder + ".");
       signal.throwIfAborted();
-      const song = localSong(p.source.name, set.grid, p.metadata);
+      const { bytes: recording, song } = await prepareExport(
+        data,
+        localSong(p.source.name, set.grid, p.metadata),
+        p.exportPercent,
+        signal,
+      ).catch((error) => {
+        signal.throwIfAborted();
+        throw new Error("Could not render " + folder + ". " + error.message);
+      });
       const { music, score, ssc } = songFiles(
         root + "/" + folder + "/",
         set.charts,
@@ -250,7 +262,7 @@ export async function packZip(
       );
       const audio = new ZipPassThrough(music);
       zip.add(audio);
-      audio.push(new Uint8Array(data), true);
+      audio.push(recording, true);
       const chart = new ZipDeflate(score);
       zip.add(chart);
       chart.push(ssc, true);

@@ -1,3 +1,4 @@
+import { recorder } from "./recorder.ts";
 import { passageControls } from "./passages.ts";
 import type { Passage } from "./passage.ts";
 import { compareDifficulty } from "./difficulty.ts";
@@ -14,6 +15,7 @@ import {
 } from "./project.ts";
 import { decodeTrack } from "./audio.ts";
 import { type Metadata } from "./metadata.ts";
+import { speedControl, previewBuffer, prepareExport } from "./speed.ts";
 import { practice } from "./practice.ts";
 import { Variations } from "./variations.ts";
 import { patternControls } from "./preferences.ts";
@@ -265,9 +267,28 @@ function showTrack(
   };
   mute();
   quiet.addEventListener("change", mute);
+  let workspace: import("./practice.ts").Mode = "Edit";
+  const speed = speedControl(
+    get("editor").querySelector(".player")!,
+    async (rate, signal) => {
+      const audio = await previewBuffer(player.buffer, rate, signal);
+      signal.throwIfAborted();
+      player.setSpeed(rate, audio);
+      lastPass = 0;
+      keyboard.seek(player.position);
+      draw();
+    },
+    project?.exportPercent,
+    draw,
+  );
   const keyboard = practice(
     get("editor").querySelector<HTMLElement>(".player")!,
     {
+      rate: () => player.rate,
+      change(next) {
+        workspace = next;
+        select(chart!);
+      },
       loop: (): Passage | undefined => passages.loop,
       now: () => player.position,
       playing: () => player.playing,
@@ -334,6 +355,7 @@ function showTrack(
     previousSet: SetState | undefined,
     pending = false;
   let selected = 7;
+  let packing: AbortController | undefined;
   let lastPass = 0;
   let section: Passage | undefined;
   const passages = passageControls(
@@ -389,47 +411,134 @@ function showTrack(
     );
   }
   const back = get("back") as HTMLButtonElement;
-  function updateRequest() {
+  function requestPlan() {
     const meters = selectedMeters();
+    const prefs = controls.read();
+    const unchanged = meters.filter(
+      (m) =>
+        sameInputs(prefs, m) &&
+        active?.review.charts.some((c) => c.meter === m),
+    );
+    const changed = meters.filter((m) => !unchanged.includes(m));
+    const added = changed.filter((m) => !active?.meters.includes(m));
+    const removed = active?.meters.filter((m) => !meters.includes(m)) ?? [];
+    const replaced = changed.filter((m) => !added.includes(m));
+    const preview = !!(changed.length || removed.length);
+    const apply =
+      active &&
+      (JSON.stringify(active.prefs) !== JSON.stringify(prefs) ||
+        JSON.stringify(active.settings) !== JSON.stringify(settings));
+    return {
+      meters,
+      prefs,
+      unchanged,
+      changed,
+      added,
+      removed,
+      replaced,
+      preview,
+      apply,
+    };
+  }
+  function updateRequest() {
+    const { meters, added, removed, replaced, preview, apply } = requestPlan();
     build.disabled = !meters.length;
     summary.textContent = build.disabled ? "Select at least one meter." : "";
-    const prefs = controls.read();
-    const affected =
-      active?.review.charts
-        .filter((c) => !sameInputs(prefs, c.meter) || !meters.includes(c.meter))
-        .map((c) => c.meter) ?? [];
-    get("impact").textContent = affected.length
-      ? "Review changes to " +
-        affected.join(", ") +
-        " before replacing your current charts."
-      : "";
-    build.textContent = active ? "Preview charts" : "Generate charts";
+    get("impact").textContent = !active
+      ? ""
+      : [
+          added.length ? "Add " + added.join(", ") + "." : "",
+          removed.length ? "Remove " + removed.join(", ") + "." : "",
+          replaced.length
+            ? "Review changes to " +
+              replaced.join(", ") +
+              " before replacing your current charts."
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+    build.textContent = !active
+      ? "Generate charts"
+      : preview
+        ? "Preview changes"
+        : apply
+          ? "Apply settings"
+          : "Back to chart";
+    get("cancel-settings").hidden = !!chart || !active || (!preview && !apply);
   }
   requested.onchange = updateRequest;
-  const editToggle = get("edit-toggle") as HTMLButtonElement;
-  const editing = arrowEditor(generated, {
+
+  const recording = recorder({
+    player,
+    context,
+    passages,
     current: () => chart!,
+    step: (): import("./edit.ts").GridStep => editing.step,
+    ready: () => !speed.busy && !packing,
+    lock(locked) {
+      for (const el of [
+        passages.panel,
+        speed.panel,
+        keyboard.modes,
+        get("single-actions"),
+        get("song-packs"),
+        get("metadata"),
+        available,
+        get("sections"),
+        get("review"),
+        get("pace-review"),
+        get("difficulty"),
+        get("variations"),
+        get("failed"),
+        get("snap-control"),
+      ])
+        el.inert = locked;
+      save.disabled = back.disabled = locked;
+      projectStatus(locked);
+      if (locked)
+        get("project-help").textContent =
+          "Save or revert your take before leaving.";
+    },
+    refresh() {
+      cancelAnimationFrame(animation);
+      animate();
+    },
+    exit(original, next) {
+      workspace = "Edit";
+      keyboard.change(workspace);
+      if (next) editing.commit(original, next);
+      else select(original);
+    },
+  });
+  passages.panel.before(get("edit-tools"));
+  const editing = arrowEditor(generated, {
+    current: (): GeneratedChart => recording.draft ?? chart!,
+    marks() {
+      const { start, end } = passages.marks;
+      const beat = (s?: number) =>
+        s === undefined ? undefined : beatAtTime(player.grid, s);
+      return { start: beat(start), end: beat(end) };
+    },
+    validate(notes) {
+      recording.validate(notes);
+    },
+    onSnap: draw,
     grid: () => player.grid,
     position: () => player.position,
     duration,
     seek,
     update(next) {
+      if (recording.draft) {
+        recording.correct(next);
+        draw();
+        return;
+      }
       const review = active!.review;
       charts = review.charts = review.charts.map((c) =>
         c.meter === next.meter ? next : c,
       );
       summary.textContent = "";
       select(next);
-    },
-    toggle(on) {
-      if (on) {
-        player.pause();
-        cancelAnimationFrame(animation);
-      }
-      get("variations").hidden = on;
-      get("failed").hidden = on;
-
-      select(chart!);
     },
   });
   function select(next: GeneratedChart) {
@@ -441,12 +550,11 @@ function showTrack(
     const { Holds, Jumps } = chart.counts;
     const hands = chart.edited ? handRows(chart.notes).length : 0;
     get("view").textContent =
-      (editing.editing ? "Edit" : "Watch") +
+      workspace +
       " · Meter " +
       selected +
       (review.candidate ? (chart === review.candidate ? " · B" : " · A") : "");
-    editToggle.hidden = false;
-    editToggle.disabled = !!review.candidate || pending;
+    keyboard.modes.inert = !!review.candidate || pending;
     get("chart-details").textContent =
       slot +
       " · " +
@@ -584,14 +692,22 @@ function showTrack(
     const candidate = review.candidate;
     const trying = chart === candidate;
     if (!candidate) section = undefined;
-    passages.show(!editing.editing, {
+    passages.show(true, {
       compare: !!candidate,
       isNew: trying,
       section: !!section,
-      pending,
+      pending: pending || workspace === "Create",
     });
+    get("variations").hidden = workspace === "Create";
     get("roll-actions").hidden = pending || !!candidate;
-    get("compare").hidden = !candidate;
+    const group = section ? passages.decisions : get("variations");
+    const compare = get("compare");
+    if (compare.parentElement !== group) {
+      if (section) group.append(compare);
+      else get("replace-set").before(compare);
+    }
+    compare.hidden = !candidate;
+    get("again").hidden = get("swap").hidden = !!section;
     get("replace-set").hidden = !pending;
     get("undo-set").hidden = !previousSet || pending || !!candidate;
     get("reroll").textContent = "Reroll " + selected;
@@ -601,10 +717,10 @@ function showTrack(
       : "Undo " + selected;
     const replacing = charts.find((c) => c.meter === selected)?.edited;
     get("keep").textContent = section
-      ? "Keep section"
+      ? "Keep B"
       : replacing
-        ? "Replace edited " + selected
-        : "Keep";
+        ? "Replace edited " + selected + " with B"
+        : "Keep B";
     get("swap").textContent = trying ? "View current" : "View new";
     get("compare-label").textContent =
       (trying ? "New" : "Current") +
@@ -646,7 +762,7 @@ function showTrack(
         messages.join(" ") ||
         "Only the settings changed. All steps are unchanged.";
     }
-    back.disabled = editing.editing || !!candidate || pending;
+    back.disabled = !!candidate || pending;
     save.disabled = !!candidate || pending;
     projectStatus(save.disabled);
     for (const box of available.querySelectorAll("input"))
@@ -676,7 +792,11 @@ function showTrack(
     const hadFocus = get("editor").contains(document.activeElement);
     charts = watch ? active!.review.charts : [];
     chart = charts.find((c) => c.meter === selected) ?? charts[0];
-    editToggle.hidden = !watch;
+    if (!watch) {
+      workspace = "Edit";
+      keyboard.change("Edit");
+      editing.setActive(false);
+    }
     get("failed").hidden = false;
     get("meter-settings").hidden = get("pattern-settings").hidden = watch;
     get("meter-preview").hidden = get("variations").hidden = !watch;
@@ -689,7 +809,7 @@ function showTrack(
       .forEach((button) => (button.hidden = watch));
     wave.hidden = get("adjust").hidden = build.hidden = watch;
     save.hidden = generated.hidden = back.hidden = !watch;
-    get("title").textContent = watch ? "Chart preview" : "Beat timing";
+    get("title").textContent = watch ? "Chart studio" : "Correct timing";
     summary.textContent = "";
     get("failed").replaceChildren();
     if (chart) {
@@ -721,9 +841,9 @@ function showTrack(
   mode();
   function generate() {
     try {
-      const grid = player.grid,
-        prefs = controls.read(),
-        meters = selectedMeters();
+      const grid = player.grid;
+      const { meters, prefs, changed, unchanged, preview, apply } =
+        requestPlan();
       const render = (list: number[], seed = 0) =>
         generateBatch(
           grid,
@@ -734,18 +854,7 @@ function showTrack(
           prefs,
           analysis.vocals,
         );
-      const unchanged = meters.filter(
-        (m) =>
-          sameInputs(prefs, m) &&
-          active?.review.charts.some((c) => c.meter === m),
-      );
-      const changed = meters.filter((m) => !unchanged.includes(m));
-      if (
-        !active ||
-        changed.length ||
-        active.meters.join() !== meters.join() ||
-        JSON.stringify(active.prefs) !== JSON.stringify(prefs)
-      ) {
+      if (!active || preview || apply) {
         const batch = changed.length
           ? render(changed)
           : { charts: [], failed: [] };
@@ -761,8 +870,8 @@ function showTrack(
         if (active) review.carryOver(active.review, unchanged);
         if (changed.length === 1 && !review.failed.length)
           selected = changed[0];
-        previousSet = active;
-        pending = !!active;
+        if (preview) previousSet = active;
+        pending = !!active && preview;
         active = {
           review,
           prefs,
@@ -780,14 +889,15 @@ function showTrack(
   }
   function tryNext(meter: number) {
     const review = active!.review;
-    if (review.candidate) return;
+    if (section || pending) return;
     try {
       const next = review.tryNext(meter);
       summary.textContent = "";
       selected = meter;
       if (review.candidate) {
+        const again = !get("compare").hidden;
         select(next);
-        get("swap").focus();
+        get(again ? "again" : "swap").focus({ preventScroll: true });
       } else mode(true);
     } catch (e) {
       summary.textContent = (e as Error).message;
@@ -828,7 +938,7 @@ function showTrack(
     pending = false;
     mode(true);
   };
-  get("reroll").onclick = () => tryNext(selected);
+  get("again").onclick = get("reroll").onclick = () => tryNext(selected);
   get("swap").onclick = () => {
     const candidate = active!.review.candidate!;
     select(
@@ -860,13 +970,16 @@ function showTrack(
   };
   get("generate").onclick = generate;
   get("back").onclick = () => {
+    player.pause();
+    speed.original();
     mode();
     click.checked = player.click = true;
     syncFields();
     draw();
   };
   snapshot = () => {
-    if (!sha256 || pending || active?.review.candidate) return;
+    if (!sha256 || pending || recording.active || active?.review.candidate)
+      return;
     const accepted = active && {
       settings: active.settings,
       grid: active.grid,
@@ -898,6 +1011,7 @@ function showTrack(
         source: { name: mp3.name, sha256, duration },
         metadata: details(),
         ...passages.snapshot(),
+        ...(speed.exportAt ? { exportPercent: speed.exportAt } : {}),
         detected: { timing: analysis.timing, review: analysis.review },
         position: player.position,
         selected,
@@ -920,21 +1034,48 @@ function showTrack(
     summary.textContent =
       "To reopen, choose Open project and select this recording when prompted.";
   };
+
   save.onclick = async () => {
-    if (!chart || pending || active?.review.candidate) return;
+    if (packing) {
+      packing.abort();
+      return;
+    }
+    if (!chart || recording.active || pending || active?.review.candidate)
+      return;
     const selected = charts;
     const focused = document.activeElement === save;
-    save.disabled = true;
+    const task = (packing = new AbortController());
+    recording.update(workspace === "Create");
+    const label = save.textContent;
+    save.textContent = "Cancel download";
     try {
       const track = songInfo();
+      const percent = speed.exportAt;
+      if (percent)
+        summary.textContent =
+          "Rendering " + track.title + " at " + percent + "%…";
       const audio = await mp3.arrayBuffer();
       if (transport !== player || charts !== selected) return;
-      downloadSong(selected, new Uint8Array(audio), track);
+      const result = await prepareExport(audio, track, percent, task.signal);
+      if (
+        transport !== player ||
+        charts !== selected ||
+        pending ||
+        active?.review.candidate
+      )
+        return;
+      downloadSong(selected, result.bytes, result.song);
       summary.textContent = "Extract the ZIP into your StepMania Songs folder.";
     } catch {
-      summary.textContent = "Could not package this recording. Try again.";
+      if (transport === player)
+        summary.textContent = task.signal.aborted
+          ? "Download cancelled."
+          : "Could not package " + songInfo().title + ". Try original speed.";
     } finally {
+      packing = undefined;
       if (transport === player) {
+        recording.update(workspace === "Create");
+        save.textContent = label;
         save.disabled = pending || !!active?.review.candidate;
         if (focused && document.activeElement === document.body)
           save.focus({ preventScroll: true });
@@ -944,20 +1085,38 @@ function showTrack(
 
   function draw() {
     const now = player.position;
+    speed.draw(
+      recording.draft ?? chart,
+      player.grid,
+      now,
+      duration,
+      player.rate,
+    );
     position.value = String(now);
     get("elapsed").textContent = clock(now) + " / " + clock(duration);
     get("exact").textContent = now.toFixed(3) + " s";
-    get("rate").textContent = number(tempoAtTime(player.grid, now).bpm);
-    get("listen").textContent = player.playing ? "Ⅱ Pause" : "▶ Play";
-    const pressed = keyboard.frame(
-      editing.editing ? undefined : chart,
-      player.grid,
+    get("rate").textContent = number(
+      tempoAtTime(player.grid, now).bpm * player.rate,
     );
+    get("listen").textContent = player.playing ? "Ⅱ Pause" : "▶ Play";
+    const create = workspace === "Create" && !!chart;
+    recording.update(create);
+    position.disabled = recording.recording;
+    if (recording.recording) get("listen").textContent = "Stop take";
+    editing.setActive(
+      !!chart &&
+        (workspace === "Edit" || !!recording.draft) &&
+        !player.playing &&
+        !active?.review.candidate &&
+        !pending,
+    );
+    get("snap-control").hidden = !editing.editing && !create;
+    const pressed = keyboard.frame(chart, player.grid);
     if (editing.editing) return editing.paint();
     if (chart)
       return drawChart(
         generated,
-        chart,
+        recording.preview ?? chart,
         player.grid,
         now,
         pressed,
@@ -1016,6 +1175,7 @@ function showTrack(
     );
   }
   function animate() {
+    if (recording.ended()) return;
     if (player.playing && passages.loop && player.pass !== lastPass) {
       lastPass = player.pass;
       keyboard.seek(player.position);
@@ -1026,6 +1186,12 @@ function showTrack(
     else syncFields();
   }
   function seek(seconds: number, keepCursor = false) {
+    if (recording.recording) return;
+    if (recording.draft && passages.range)
+      seconds = Math.max(
+        passages.range.start,
+        Math.min(passages.range.end - 0.001, seconds),
+      );
     passages.onSeek(seconds);
     lastPass = 0;
     player.seek(seconds);
@@ -1035,14 +1201,11 @@ function showTrack(
     draw();
   }
   get("listen").onclick = async () => {
-    if (editing.editing) {
-      editing.finish();
-      get("listen").focus({ preventScroll: true });
-    }
+    if (recording.recording) return recording.stop();
     if (player.playing) player.pause();
     else {
       await context.resume();
-      if (transport !== player || editing.editing) return;
+      if (transport !== player) return;
       if (player.position >= duration) keyboard.seek(0);
       lastPass = 0;
       player.play();
@@ -1050,6 +1213,29 @@ function showTrack(
     cancelAnimationFrame(animation);
     animate();
   };
+  const events = new AbortController();
+  generated.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (
+        !player.playing ||
+        (workspace !== "Edit" && !recording.draft) ||
+        event.button !== 0
+      )
+        return;
+      const rect = generated.getBoundingClientRect();
+      const lane = Math.min(78, (rect.width - 88) / 4);
+      const inLane =
+        Math.abs(event.clientX - rect.left - rect.width / 2) <= lane * 2;
+      player.pause();
+      draw();
+      if (inLane) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    { capture: true, signal: events.signal },
+  );
   position.oninput = () => seek(position.valueAsNumber);
   wave.onclick = (event) => {
     player.pause();
@@ -1242,7 +1428,12 @@ function showTrack(
   const observer = new ResizeObserver(draw);
   observer.observe(wave.parentElement!);
   dispose = () => {
+    recording.dispose();
+    packing?.abort();
+    speed.dispose();
+    events.abort();
     editing.dispose();
+    get("replace-set").before(get("compare"));
     passages.dispose();
     keyboard.dispose();
     title.oninput = artist.oninput = null;

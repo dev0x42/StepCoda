@@ -81,5 +81,9 @@ export function showDifficulty(
     "Times jump to the passage with a one-second lead-in. The decimal helps compare charts. Pad ratings may differ. Export keeps meter " +
     chart.meter +
     ".";
+  if (estimate < chart.meter - 0.45) {
+    foot.textContent +=
+      " This chart reads light. Check the pace and recovery above. For extra effort, try Stamina or a faster song speed.";
+  }
   panel.append(foot);
 }

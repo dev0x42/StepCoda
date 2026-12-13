@@ -90,6 +90,8 @@ export async function testProject(page, track) {
     await focus("#swap");
     assert.ok(await find("#save-project").isDisabled());
     await press("Tab");
+    await focus("#again");
+    await press("Tab");
     await focus("#keep");
     await press("Enter");
   } else {
@@ -97,7 +99,7 @@ export async function testProject(page, track) {
       await find("#generate").press("Enter");
     await find('#available input[value="9"]').check();
   }
-  assert.equal(await find("#view").innerText(), "Watch · Meter 9");
+  assert.equal(await find("#view").innerText(), "Edit · Meter 9");
   await find("#position").fill(fixture ? "8" : "34");
   const alive = path.endsWith("Alive (Nightmare) - Kid Cudi.mp3");
   const estimate = await find("#difficulty strong").innerText();
@@ -119,7 +121,7 @@ export async function testProject(page, track) {
     assert.equal(project.accepted.charts.find((c) => c.meter === 9).seed, 1);
     assert.equal(project.accepted.prefs.Jumps, 0);
     assert.equal(project.accepted.settings.pins[0].beat, 8);
-    const practice = find("#editor .practice input[type=checkbox]");
+    const practice = find("#editor [data-mode=Play]");
     await practice.press("Space");
     const offset = find("#editor .practice input[type=number]");
     await offset.fill("85");
@@ -149,7 +151,7 @@ export async function testProject(page, track) {
     await find("#match").waitFor();
     await find("#dismiss").press("Enter");
     await focus("#open-project");
-    assert.equal(await find("#view").innerText(), "Watch · Meter 7");
+    assert.equal(await find("#view").innerText(), "Edit · Meter 7");
   }
   await open("#open-project", file);
   await find("#match").waitFor();
@@ -172,7 +174,7 @@ export async function testProject(page, track) {
     await find("#failure:not(:empty)").waitFor();
     assert.match(await find("#failure").innerText(), /doesn’t match/);
     assert.ok(await find("#relink").isVisible());
-    assert.equal(await find("#view").innerText(), "Watch · Meter 7");
+    assert.equal(await find("#view").innerText(), "Edit · Meter 7");
     await focus("#match");
   }
   await open("#match", {
@@ -188,7 +190,7 @@ export async function testProject(page, track) {
     await find("#song-artist").inputValue(),
     project.metadata.artist,
   );
-  assert.equal(await find("#view").innerText(), "Watch · Meter 9");
+  assert.equal(await find("#view").innerText(), "Edit · Meter 9");
   assert.equal(+(await find("#position").inputValue()), project.position);
   assert.equal(await find("#difficulty strong").innerText(), estimate);
   await find("#difficulty summary").click();
@@ -217,7 +219,7 @@ export async function testProject(page, track) {
       (hold.beat + hold.endBeat) / 2,
     );
     await find("#position").fill(time.toFixed(3));
-    await find("#editor .practice input[type=checkbox]").check();
+    await find("#editor [data-mode=Play]").click();
     await find("#listen").press("Enter");
     await page.waitForFunction(
       (t) => +document.querySelector("#position").value > t + 0.05,

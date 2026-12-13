@@ -47,7 +47,7 @@ label:has(:focus-visible) {
   letter-spacing: -0.04em;
 }
 .mark {
-  width: 31px;
+  width: 38px;
   height: 31px;
   background: #213d34;
   color: #d7fa75;
@@ -531,7 +531,7 @@ details p {
   font-weight: 700;
 }
 #editor #back {
-  margin-top: 8px;
+  margin-block: 8px;
   width: 100%;
 }
 #editor #sections > div {
@@ -1041,19 +1041,37 @@ details p {
 #editor .player-head h2 {
   margin-right: auto;
 }
-#editor #edit-toggle {
+:is(#editor, #preview) .modes button:not(#listen) {
   padding: 6px 12px;
   color: #def5b5;
   border-color: #769973;
   background: #243e33;
 }
-#editor #edit-toggle:hover,
-#editor #edit-toggle[aria-pressed="true"] {
+:is(#editor, #preview) .modes button:not(#listen):hover,
+:is(#editor, #preview) .modes button:not(#listen)[aria-pressed="true"] {
   background: #c9ed8c;
   color: #162923;
 }
-#editor .editing .scope:has(#generated) {
+#editor .scope:has(#generated:not([hidden])) {
   min-height: clamp(370px, 46vh, 540px);
+}
+#editor .record-bar strong {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: #dbff9f;
+}
+#editor .record-bar button:not(#listen):first-of-type,
+#editor .record-bar button:nth-of-type(3):not(#listen) {
+  background: #d4fa99;
+  color: #19342b;
+}
+#editor .record-bar button:not(#listen):disabled {
+  opacity: 0.5;
+}
+#editor .record-bar:has(button:first-of-type[hidden]) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
 }
 .editing #generated {
   cursor: crosshair;
@@ -1203,7 +1221,7 @@ details p {
   #editor .editing .player-head h2 {
     font-size: 14px;
   }
-  #editor .editing #edit-toggle {
+  :is(#editor, #preview) .modes button:not(#listen) {
     font-size: 13px;
     padding: 6px;
   }
@@ -1278,4 +1296,59 @@ details p {
   font: inherit;
   font-weight: 650;
   padding: 5px 7px;
+}
+
+.modes {
+  display: flex;
+  gap: 4px;
+  padding: 6px 12px;
+  background: #192e26;
+}
+.modes button {
+  flex: 1;
+  font-size: 14px;
+}
+
+.modes[inert] {
+  opacity: 0.55;
+}
+#generated {
+  touch-action: none;
+}
+.speed,
+.record-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #1b332b;
+  color: #daebdb;
+  font-size: 13px;
+}
+.speed input[type="number"],
+.record-bar input {
+  width: 66px;
+  border-radius: 6px;
+  border: 1px solid #638a78;
+  color: #f5ffe9;
+  background: #11271f;
+  padding: 5px;
+  font: inherit;
+}
+.speed label,
+.record-bar label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.speed output {
+  color: #d4fa99;
+}
+:is(#editor, #preview) :is(.speed, .record-bar) button:not(#listen) {
+  padding: 6px 10px;
+  background: #305343;
+  color: #f3ffe3;
+  font-size: 13px;
+  border: 1px solid #547960;
 }

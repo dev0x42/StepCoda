@@ -1,3 +1,4 @@
+import { testStudio } from "./studio-browser.mjs";
 import { testLibrary } from "./library-browser.mjs";
 import { testPassages } from "./passage-browser.mjs";
 import { testPresets } from "./presets-browser.mjs";
@@ -115,8 +116,8 @@ try {
   assert.equal(await previewEstimate.innerText(), demoEstimate);
   assert.ok(await page.locator("#quiet").isChecked());
   assert.ok(await page.locator("audio").evaluate((a) => a.muted));
-  const practice = page.locator("#preview .practice input[type=checkbox]");
-  await practice.check();
+  const practice = page.locator("#preview [data-mode=Play]");
+  await practice.click();
   await page.locator("#play").click();
   await page.waitForFunction(
     () => document.querySelector("audio").currentTime >= 0.46,
@@ -142,7 +143,7 @@ try {
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   );
-  await practice.uncheck();
+  await page.locator("#preview [data-mode=Edit]").click();
   await page.locator("#demo").click();
   const upload = page.locator("#file");
   const fixture = "app/public/audio/signal-relay.mp3";
@@ -155,12 +156,12 @@ try {
   await upload.setInputFiles(fixture);
   await page.waitForSelector("#editor:not([hidden])");
   assert.ok(await page.locator("#generated").isVisible());
-  await page.locator("#editor .practice input[type=checkbox]").check();
+  await page.locator("#editor [data-mode=Play]").click();
   await page.locator("#listen").click();
   await page.locator("#editor .judgement").waitFor();
   await page.keyboard.press("ArrowRight");
   await page.locator("#listen").click();
-  await page.locator("#editor .practice input[type=checkbox]").uncheck();
+  await page.locator("#editor [data-mode=Edit]").click();
   await page.locator("#back").click();
   const map = page.locator("#sections button:first-child, #sections > button");
   const values = await map.allTextContents();
@@ -231,7 +232,7 @@ try {
         .click();
       assert.equal(
         await page.locator("#view").innerText(),
-        "Watch · Meter " + meter,
+        "Edit · Meter " + meter,
       );
       assert.equal(await page.locator("#position").inputValue(), "6");
       console.log(meter, await page.locator("#chart-details").innerText());
@@ -342,6 +343,8 @@ try {
   await page.locator("#discard").click();
   assert.equal(await exported(), baseline);
   await page.locator("#reroll").click();
+  await page.locator("#again").click();
+  await page.locator("#again").click();
   await page.locator("#keep").click();
   const kept = (await exported()).split("#NOTEDATA:;");
   const original = baseline.split("#NOTEDATA:;");
@@ -459,7 +462,7 @@ try {
     );
     await page.locator("#meters").getByText("9", { exact: true }).click();
     await page.locator("#seek").fill("34");
-    await practice.check();
+    await practice.click();
     await page.locator("#play").click();
     await page.waitForFunction(
       () => document.querySelector("audio").currentTime > 34.45,
@@ -478,6 +481,7 @@ try {
   if (process.env.DDR_TEST_TRACK)
     await testProject(page, process.env.DDR_TEST_TRACK);
   await testEdit(page);
+  await testStudio(page);
   await testPack(page);
   await testPresets(page);
   await testPassages(page);

@@ -13,6 +13,7 @@ import {
   type Chart,
   type Timing,
 } from "./song.ts";
+import { speedControl } from "./speed.ts";
 import { practice } from "./practice.ts";
 import { readZip } from "./readZip.ts";
 let charts: Chart[] = demoCharts;
@@ -35,6 +36,16 @@ const quiet = element<HTMLInputElement>("quiet");
 quiet.addEventListener("change", () => {
   audio.muted = quiet.checked;
 });
+const speed = speedControl(
+  element("preview").querySelector(".player")!,
+  async (rate) => {
+    if (rate !== 1 && !("preservesPitch" in audio)) throw new Error();
+    audio.preservesPitch = true;
+    audio.playbackRate = rate;
+    keyboard.seek(audio.currentTime);
+    draw();
+  },
+);
 const keyboard = practice(
   element("preview").querySelector<HTMLElement>(".player")!,
   {
@@ -42,6 +53,8 @@ const keyboard = practice(
     now: () => audio.currentTime,
     playing: () => !audio.paused,
     pause: () => audio.pause(),
+    redraw: draw,
+    rate: () => audio.playbackRate,
     seek: moveTo,
     play: () => play.click(),
   },
@@ -96,6 +109,7 @@ function draw() {
   const duration = Number.isFinite(audio.duration)
     ? audio.duration
     : demo.duration;
+  speed.draw(selected, timing, now, duration, audio.playbackRate);
   seek.max = String(duration);
   seek.value = String(now);
   element("preview-length").textContent = clock(duration);
@@ -167,6 +181,8 @@ function loadPreview(pack?: ReturnType<typeof readZip>) {
     ? "Playing the saved steps and tempo map from this ZIP. Audio starts muted."
     : "Includes the MP3 and all four test charts.";
   status.textContent = "";
+  speed.reset();
+  keyboard.change("Edit");
   audio.src = objectURL ?? "./audio/signal-relay.mp3";
   draw();
 }

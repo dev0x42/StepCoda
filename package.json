@@ -13,12 +13,13 @@
     "release": "npm run verify && node scripts/release.mjs package"
   },
   "dependencies": {
+    "@breezystack/lamejs": "1.2.7",
     "fflate": "^0.8.2"
   },
   "devDependencies": {
+    "playwright-core": "^1.56.1",
     "typescript": "~5.9.3",
-    "vite": "^8.0.1",
-    "playwright-core": "^1.56.1"
+    "vite": "^8.0.1"
   },
   "license": "MIT",
   "engines": {

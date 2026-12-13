@@ -9,7 +9,13 @@
   <body>
     <header class="mast">
       <div class="brand">
-        <span class="mark" aria-hidden="true">↗</span> DDR Song Creator
+        <span class="mark" aria-hidden="true"
+          ><svg viewBox="0 0 40 30" width="32" height="26" fill="currentColor">
+            <path
+              d="M1 15 10 5l4 4-4 3h8v6h-8l4 3-4 4zM39 15 30 5l-4 4 4 3h-8v6h8l-4 3 4 4z"
+            /></svg
+        ></span>
+        DDR Song Creator
       </div>
       <button id="song-packs">Song Packs</button>
       <label class="quiet"
@@ -237,7 +243,7 @@
             </section>
             <section class="player" aria-label="Watch chart">
               <div class="player-head">
-                <h2><i></i> Watch</h2>
+                <h2><i></i> Preview</h2>
                 <span id="meter-label"></span>
               </div>
               <div class="field">
@@ -336,6 +342,7 @@
                     <p id="compare-label" class="hint"></p>
                     <div class="row">
                       <button id="swap">View current</button>
+                      <button id="again">Reroll</button>
                       <button id="keep">Keep</button>
                       <button id="discard">Discard</button>
                     </div>
@@ -351,12 +358,12 @@
                 </div>
                 <div id="failed" role="status"></div>
                 <button id="generate">Generate charts</button>
-                <button id="save-chart" hidden>Download song ZIP ↓</button>
-                <button id="save-project">Save project</button>
-                <button id="add-to-pack">Add to pack</button>
                 <button id="back" hidden>
                   Change meters, patterns &amp; timing
                 </button>
+                <button id="save-chart" hidden>Download song ZIP ↓</button>
+                <button id="save-project">Save project</button>
+                <button id="add-to-pack">Add to pack</button>
                 <button id="cancel-settings" hidden>
                   Return to current charts
                 </button>
@@ -382,9 +389,7 @@
                     <option value="0.125">1/32</option>
                   </select>
                 </label>
-                <button id="edit-toggle" hidden aria-pressed="false">
-                  Edit arrows
-                </button>
+
                 <label
                   ><input id="click" type="checkbox" checked /> Beat
                   click</label
@@ -511,8 +516,9 @@
             />
           </div>
           <div id="preset-saved">
-            <label for="preset-list">Saved styles</label>
+            <label for="preset-list">Generation style</label>
             <select id="preset-list"></select>
+            <p id="preset-description"></p>
             <div class="preset-tools">
               <button id="preset-export">Export JSON</button>
               <button id="preset-rename">Rename</button>

@@ -2,7 +2,7 @@
 
 **First build target:** open a local webpage, watch four hand-authored charts for one original MP3, download the ZIP, and play each chart in StepMania 5. Using known music and known steps makes an incorrect offset, reversed panel, or missing difficulty diagnosable before automatic generation enters the picture.
 
-Each phase extends the same running app. The [application plan](./PLAN.md) defines the product and the musical intent. Use this document to choose the next piece to build and decide when it works. Phases 1 and 2 are implemented. Phase 3 supports meters 1–10. Phases 4 and 5 are implemented. Phase 5b adds the interactive arrow editor. Phase 5c implements song packs. The in-game checks below remain open before release. Browser and file-format checks pass. The Phase 4 pacing changes await a pad comparison. Direct StepMania 5 gameplay verification remains open.
+Each phase extends the same running app. The [application plan](./PLAN.md) defines the product and the musical intent. Use this document to choose the next piece to build and decide when it works. Phases 1 and 2 are implemented. Phase 3 supports meters 1–10. Phases 4 and 5 are implemented. Phase 5b adds the interactive arrow editor. Phase 5c implements song packs. Phase 6 packages the source and static site for local use. The in-game checks below remain open before release. Browser and file-format checks pass. The Phase 4 pacing changes await a pad comparison. Direct StepMania 5 gameplay verification remains open.
 
 ## 1. Play one song end to end
 
@@ -154,12 +154,14 @@ The [song pack workflow](./PLAN.md#song-packs) reuses the single-song editor, pr
 ## 6. Release a reproducible local build
 
 - [x] Document the local run, test, and production-build commands. Ship the original fixture and compact calibration profiles. Check the public package inventory, dependency attribution, and chosen code license.
-- [ ] From a fresh checkout without the private gallery, run the documented commands and generate a song. After local setup, exercise the production build with external network access disabled.
+- [x] From a fresh checkout without the private gallery, run the documented commands and generate a song. After local setup, exercise the production build with external network access disabled.
 - [ ] Repeat the release walkthrough on desktop StepMania 5 and a physical pad using personal selections. Across the evaluation set, include steady dance music, vocal-driven accents, syncopation, and tempo drift. A static host such as Cloudflare is an optional deployment check.
 
 **Pass when** a fresh checkout produces playable single-song and pack ZIPs with corresponding editable projects, and the owner can reopen a personal song after a pad session and reproduce the passage they want to revisit.
 
 **Release candidate 0.1.0, generator 4.0.** The [release and playtest guide](./docs/release.md) covers the two archives and the remaining in-game checks. The MIT license includes the original Signal Relay demo. The site contains seven files including the license and third-party notices. The source inventory excludes personal audio, the reference gallery and test outputs. Regenerating the ten aggregate profiles from 635 calibration charts reproduced the 2,790-byte file exactly.
+
+**Clean checkout verification.** Revision `f4ec5e6` installed from the npm cache without a gallery or personal MP3. Both local servers served the original demo. All 62 unit tests and the production browser suite passed. The source ZIP (70 files) and static ZIP (seven files) matched the working build by SHA-256. The browser saved and reopened Review - Mix and the two-song demo pack. A separate, muted ITGmania 1.3.0 library loaded the two individual songs with meters 7–10 and both Friday Night entries with meters 7–9. The import check inspected the game cache.
 
 **Personal recording check.** On macOS arm64 with Node 26.7, npm 11.19 and Chrome 159, the isolated build reopened Alive at 0:34 on meter 9, restored an edited step and verified the original charts with 714, 789, 944 and 1,173 arrows. The browser completed the single-song and pack workflows with only the local server allowed. StepMania 5 was unavailable. The full-song pad session and post-session replay remain open.
 

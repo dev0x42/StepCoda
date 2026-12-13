@@ -55,6 +55,23 @@ let snapshot: (() => SongSnapshot | undefined) | undefined;
 export function songSnapshot() {
   return snapshot?.();
 }
+// Seeking and switching meters during a playtest do not change the chart.
+let savedContent: string | undefined;
+function content() {
+  const song = songSnapshot();
+  if (!song) return;
+  const { position, selected, ...data } = song.project;
+  return JSON.stringify(data);
+}
+export function canReplaceSong() {
+  return (
+    get("editor").hidden ||
+    (savedContent !== undefined && savedContent === content()) ||
+    confirm(
+      "Discard your current song changes? Cancel to save the project first.",
+    )
+  );
+}
 export function pauseSong() {
   document.querySelector("audio")!.pause();
   transport?.pause();
@@ -112,20 +129,25 @@ input("project-file").onchange = async () => {
       throw new Error("Choose a project file up to 16 MB.");
     const content = await projectFile.text();
     if (!current()) return;
-    linking = readProject(content);
-    get("project-name").textContent = linking.metadata.title || "Saved project";
-    get("project-prompt").textContent =
-      "Choose " +
-      linking.source.name +
-      " or a renamed copy. Your audio stays on this device.";
-    get("relink").hidden = false;
-    get("match").focus();
+    requestAudio(readProject(content));
   } catch (e) {
     if (!current()) return;
     get("failure").textContent = (e as Error).message;
     get("open-project").focus();
   }
 };
+export function requestAudio(project: Project) {
+  beginFileRead();
+  dismissProject();
+  linking = project;
+  get("project-name").textContent = linking.metadata.title || "Saved project";
+  get("project-prompt").textContent =
+    "Choose " +
+    linking.source.name +
+    " or a renamed copy. Your audio stays on this device.";
+  get("relink").hidden = false;
+  get("match").focus();
+}
 get("match").onclick = () => input("project-audio").click();
 get("dismiss").onclick = () => {
   cancel();
@@ -874,6 +896,7 @@ function showTrack(
       return;
     }
     downloadFile(songInfo().title + ".ddr.json", blob);
+    savedContent = content();
     summary.textContent =
       "To reopen, choose Open project and select this recording when prompted.";
   };
@@ -1193,6 +1216,7 @@ function showTrack(
     refresh();
     if (!analysis.review.length) generate();
   }
+  savedContent = content();
   get("track").focus();
   const observer = new ResizeObserver(draw);
   observer.observe(wave.parentElement!);
@@ -1203,6 +1227,7 @@ function showTrack(
     title.oninput = artist.oninput = null;
     saveProject.onclick = null;
     snapshot = undefined;
+    savedContent = undefined;
     quiet.removeEventListener("change", mute);
     player.dispose();
     observer.disconnect();

@@ -1,3 +1,4 @@
+import { testLibrary } from "./library-browser.mjs";
 import { testPassages } from "./passage-browser.mjs";
 import { testPresets } from "./presets-browser.mjs";
 import { testPack } from "./pack-browser.mjs";
@@ -480,6 +481,7 @@ try {
   await testPack(page);
   await testPresets(page);
   await testPassages(page);
+  await testLibrary(page);
   assert.deepEqual(errors, []);
   console.log(
     "Production app completed with only the local preview server allowed.",

@@ -24,6 +24,21 @@ Open the URL printed by Vite and choose **Open MP3**. The browser analyzes the f
 
 The detector weighs repeated audio attacks and fits tempo segments. Busy percussion, long pauses, and half-time passages can give ambiguous counts. Listen before exporting, especially across transitions. The charts share an eight-beat phrase map. Each meter adjusts step spacing, subdivisions, jumps and breaks to the local tempo. Starting at meter 6, some holds include a tap on a different panel with the free foot. A two-foot check verifies lane and hold availability. Difficulty remains an estimate, especially on very slow songs and at meter 10.
 
+## Browse the local song library
+
+Opening a song reads it where it is. To keep music available between sessions, create a folder named `Songs` beside `package.json` and copy your files there. In the single-song view choose **Library**. Search by name or subfolder. Reopen the library or choose **Refresh** to pick up new files.
+
+| Put in Songs | What you can do |
+| --- | --- |
+| MP3s | Choose **Generate** to analyze a recording and make charts. |
+| A song or pack ZIP exported by DDR Song Creator | Choose **Open ZIP**. For a pack, select a song to watch or practice. Playback starts muted. |
+| An extracted export with an SSC beside its MP3 | Choose **Preview** to play its existing steps or **Generate** on the MP3 for a fresh chart. |
+| A `.ddr.json` or `.ddrpack.json` project and its original MP3s | Choose **Edit song** or **Edit pack** to resume work. Keep the original audio filenames. The app checks matching recordings by fingerprint and prompts for any missing audio. |
+
+The library reads files without changing them. **Save project** and **Save pack project** still download copies. Move a saved copy into `Songs` to reopen it later. For ZIPs over 512 MB, extract the pack into a subfolder and select individual charts. The same format restrictions as the single-song preview apply.
+
+The automatic folder scan runs with `npm run dev` or `npm run preview` on localhost. The local server lists supported filenames and reads files on selection. It skips hidden files and symbolic links. Git and release packages exclude `Songs/`. On a static site, use **Choose folder** to browse a folder from your device for the session. Select it again to see new files.
+
 ## Edit arrows from Watch
 
 Open an MP3 and generate charts, or reopen a saved project. Choose a meter, seek to the passage, then choose **Edit arrows**. Playback pauses at the current time. Resolve any pending variation or chart set comparison before editing. The demo and ZIP preview are read-only.
@@ -56,7 +71,7 @@ Projects store the title and artist, timing map, pins, pattern choices, meter se
 5. **Save pack project** downloads a `.ddrpack.json` snapshot with the name, ordered entries, drafts, settings and exact charts. Save again after making changes. Keep your MP3s. To resume, choose **Song packs → Open pack project**, then **Link MP3s**. You can select the originals together, in any order. Renaming is fine. Re-encoding or changing MP3 tags changes the fingerprint. You can edit linked entries while looking for a missing file.
 6. Check **ZIP contents**, then choose **Download pack ZIP** when every song is ready. Duplicate folder names receive an artist or number suffix. Extract the ZIP directly into the game's `Songs` directory. For example, `Songs/Friday Night/Signal Relay/` should contain the MP3 and SSC. Reload songs in the game. To update an installed pack, first move the previous group folder outside `Songs` as a backup so removed or renamed songs do not linger.
 
-The pack ZIP includes the music. The editable pack project keeps just the song data and fingerprints. The browser's **Open ZIP** preview accepts single-song exports. Use **Open pack project** to revisit a collection. Large packs are subject to browser memory and standard ZIP size limits. Split a large collection if the browser runs short of memory.
+The pack ZIP includes the music. The editable pack project keeps just the song data and fingerprints. Use **Open ZIP** for a single song or **Library** for a pack ZIP. Use **Open pack project** to revisit a collection. Large packs are subject to browser memory and standard ZIP size limits. Split a large collection if the browser runs short of memory.
 
 ## Practice without ITG
 
@@ -139,7 +154,7 @@ Run `npm run preview` after building to try the production site on localhost. Us
 
 The browser check uses installed Google Chrome, starts a temporary loopback server, and exercises the production build. It checks project saving, relinking, keyboard navigation and exact SSC event and timing recovery. It saves the actual browser download to `test-results/Signal Relay.zip`. The deployable site is in `dist/`. Only the app's own assets are bundled. To exercise the full-length upload, cancellation and generated ZIP checks, run `DDR_TEST_TRACK="Title - Artist.mp3" npm run test:browser` with your local path. This saves a second ZIP under `test-results/`. Add `DDR_TEST_ZIP` with the path to a full-length Alive test ZIP to exercise muted playback of its meter 9.
 
-The pack test also checks cancelled jobs, corrupt MP3s, isolated edits, renamed recordings and the contents of the downloaded ZIP. By default it uses two versions of the bundled demo. With `DDR_TEST_TRACK="Alive (Nightmare) - Kid Cudi.mp3"`, it saves `Friday Night.ddrpack.json` and `Friday Night.zip` under `test-results/`. Reopen that example with the original Alive MP3 and `app/public/audio/signal-relay.mp3`. Keep personal packs outside the test output folder because the test overwrites its examples.
+The pack test also checks cancelled jobs, corrupt MP3s, isolated edits, renamed recordings and the contents of the downloaded ZIP. By default it uses two versions of the bundled demo. With `DDR_TEST_TRACK="Songs/Phase 7/Editable/Alive (Nightmare) - Kid Cudi.mp3"` or another path to the same filename, it saves `Friday Night.ddrpack.json` and `Friday Night.zip` under `test-results/`. Reopen that example with the original Alive MP3 and `app/public/audio/signal-relay.mp3`. Keep personal packs outside the test output folder because the test overwrites its examples.
 
 ### Listening and lane checks
 

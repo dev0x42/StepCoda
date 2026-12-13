@@ -39,24 +39,56 @@ function readNotes(body: string) {
   if (held.size || !notes.length) reject();
   return notes;
 }
-export function readZip(data: Uint8Array) {
+const directory = (name: string) => name.slice(0, name.lastIndexOf("/") + 1);
+
+// List the central directory without inflating a pack's recordings.
+export function zipSongs(data: Uint8Array) {
+  const names: string[] = [];
+  unzipSync(data, {
+    filter({ name }) {
+      if (
+        /\.ssc$/i.test(name) &&
+        !name.split("/").some((n) => n.startsWith(".") || n === "__MACOSX")
+      )
+        names.push(name);
+      return false;
+    },
+  });
+  if (!names.length || new Set(names).size !== names.length) reject();
+  return names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+export function readZip(data: Uint8Array, selected?: string) {
   // Only process the two formats our exporter writes, in memory.
   let count = 0;
   const files = unzipSync(data, {
     filter(entry) {
       const score = /\.ssc$/i.test(entry.name);
+      if (
+        selected &&
+        (score
+          ? entry.name !== selected
+          : directory(entry.name) !== directory(selected))
+      )
+        return false;
       if (!score && !/\.mp3$/i.test(entry.name)) return false;
       if (++count > 2 || entry.originalSize > (score ? 4 : 100) * 1024 * 1024)
         reject();
       return true;
     },
   });
-  const name = Object.keys(files).find((n) => n.endsWith(".ssc"));
+  const name = Object.keys(files).find((n) => /\.ssc$/i.test(n));
   if (!name) reject();
-  const [header, ...blocks] = strFromU8(files[name]).split("#NOTEDATA:;");
+  const { music, ...song } = readScore(strFromU8(files[name]));
+  const audio = files[directory(name) + music];
+  if (!audio) reject();
+  return { ...song, audio };
+}
+
+export function readScore(text: string) {
+  const [header, ...blocks] = text.split("#NOTEDATA:;");
   const music = field(header, "MUSIC");
-  const audio = files[name.slice(0, name.lastIndexOf("/") + 1) + music];
-  if (!audio || !music.endsWith(".mp3") || !blocks.length || blocks.length > 10)
+  if (!/^[^/\\]+\.mp3$/i.test(music) || !blocks.length || blocks.length > 10)
     reject();
   if (/#(?:STOPS|WARPS|DELAYS|TIMESIGNATURES):/.test(header)) reject();
   const timing: Timing = {
@@ -98,7 +130,7 @@ export function readZip(data: Uint8Array) {
   return {
     title: field(header, "TITLE"),
     artist: field(header, "ARTIST"),
-    audio,
+    music,
     timing,
     charts,
   };

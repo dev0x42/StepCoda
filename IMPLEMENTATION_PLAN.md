@@ -235,6 +235,12 @@ On Alive, 237 of 245 eight-beat selections across the original 7–10 and the sl
 
 **Pass when** the player can reproduce a style on another song, compare two versions of a difficult passage, recover an earlier chart, and describe the effect of a change after dancing it. Record improvements and regressions separately. Keep the earlier recommendation when listening and pad evidence do not support the change.
 
+### 7g. Browse local songs and test packs
+
+- [x] Scan the private [Songs folder](./README.md#browse-the-local-song-library) on demand, including subfolders. Search by name, refresh after copying files, and offer a folder picker for static hosting.
+- [x] Open an MP3 for generation, preview one song from an exported ZIP or extracted pack, and match editable song and pack projects to the correct audio. Keep saved projects and recordings unchanged on disk.
+- [x] Check library browsing at phone width, missing and mismatched audio, protected edits, and the local Phase 7 comparison files. Keep personal library contents out of source and static site builds.
+
 ## Working practices
 
 | When | What to do |

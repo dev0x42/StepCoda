@@ -2,6 +2,7 @@ import { passageControls } from "./passages.ts";
 import { leadIn, type Passage } from "./passage.ts";
 import { showDifficulty } from "./difficultyView.ts";
 import "./style.css";
+import { initLibrary } from "./library.ts";
 import { initPacks } from "./packManager.ts";
 import { downloadSong } from "./export.ts";
 import { drawChart } from "./watch.ts";
@@ -172,6 +173,11 @@ function loadPreview(pack?: ReturnType<typeof readZip>) {
 element("demo").addEventListener("click", () => {
   if (objectURL) loadPreview();
 });
+function showPreview(song: ReturnType<typeof readZip>) {
+  element("demo").click();
+  loadPreview(song);
+  element("preview-title").focus();
+}
 const zip = element<HTMLInputElement>("zip");
 element("open-zip").onclick = () => zip.click();
 zip.onchange = async () => {
@@ -184,9 +190,7 @@ zip.onchange = async () => {
     const data = await file.arrayBuffer();
     if (!current()) return;
     const pack = readZip(new Uint8Array(data));
-    element("demo").click();
-    loadPreview(pack);
-    element("preview-title").focus();
+    showPreview(pack);
   } catch {
     if (!current()) return;
     element("failure").textContent =
@@ -244,4 +248,4 @@ download.addEventListener("click", async () => {
   }
 });
 draw();
-initPacks();
+initLibrary(showPreview, initPacks());

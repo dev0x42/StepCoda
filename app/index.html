@@ -126,12 +126,43 @@
           <button value="update" id="confirm-update">Update pack song</button>
         </form>
       </dialog>
+      <dialog id="library" aria-labelledby="library-title">
+        <div class="library-bar">
+          <h2 id="library-title">Song library</h2>
+          <button id="library-close" aria-label="Close library">Close</button>
+        </div>
+        <p class="hint" id="library-help"></p>
+        <div class="library-bar">
+          <input
+            type="search"
+            id="library-search"
+            aria-label="Search library"
+            placeholder="Search songs, packs or folders"
+            autofocus
+          />
+          <button id="library-refresh">Refresh</button>
+          <button id="library-pick">Choose folder</button>
+          <input
+            type="file"
+            id="library-folder"
+            webkitdirectory
+            multiple
+            hidden
+          />
+        </div>
+        <div class="library-bar">
+          <button id="library-back" hidden>← Library</button>
+          <p id="library-status" role="status"></p>
+        </div>
+        <ul id="library-list" aria-label="Songs and packs"></ul>
+      </dialog>
       <div id="single-workspace">
         <div class="heading">
           <h1 id="title">Chart preview</h1>
           <span id="in-pack" hidden></span>
           <div class="actions" id="single-actions">
             <button id="demo" hidden>Back to demo</button>
+            <button id="open-library">Library</button>
             <button id="open-project">Open project</button>
             <input
               type="file"

@@ -21,6 +21,8 @@ app/src/effort.ts
 app/src/export.ts
 app/src/generate.ts
 app/src/judge.ts
+app/src/library.css
+app/src/library.ts
 app/src/main.ts
 app/src/metadata.ts
 app/src/pack.ts
@@ -60,6 +62,7 @@ package-lock.json
 package.json
 scripts/analyze-mp3.mjs
 scripts/compare.mjs
+scripts/library.mjs
 scripts/make_fixture.py
 scripts/playtest.mjs
 scripts/profile.mjs
@@ -73,6 +76,8 @@ tests/difficulty.test.mjs
 tests/edit-browser.mjs
 tests/edit.test.mjs
 tests/generate.test.mjs
+tests/library-browser.mjs
+tests/library.test.mjs
 tests/pack-browser.mjs
 tests/pack.test.mjs
 tests/passage-browser.mjs

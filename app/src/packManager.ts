@@ -405,6 +405,7 @@ export function initPacks() {
       )
     )
       return;
+    if (panel.hidden) enter();
     pack = next;
     dirty = false;
     removed = [];
@@ -627,4 +628,5 @@ export function initPacks() {
         "Extract the ZIP into Songs. When updating, move the old pack outside Songs first to avoid leftover entries.",
       );
     });
+  return replace;
 }

@@ -15,7 +15,13 @@ export class Judge {
   hit = 0;
   missed = 0;
   message = "Ready";
-  constructor(chart: Chart, grid: Timing, start = 0, offsetMs = 0) {
+  constructor(
+    chart: Chart,
+    grid: Timing,
+    start = 0,
+    offsetMs = 0,
+    end = Infinity,
+  ) {
     // Positive calibration compensates for keys arriving late. Use the
     // original song position to skip notes before a seek.
     const delay = offsetMs / 1000;
@@ -28,6 +34,8 @@ export class Judge {
           : timeAtBeat(grid, n.endBeat) + delay,
       done: false,
     }));
+    if (Number.isFinite(end))
+      this.targets = this.targets.filter((t) => t.time - delay < end - 1e-7);
     // Seeking into a hold shows the tail without charging for a skipped head.
     while (this.targets[this.cursor]?.time < start + delay - 0.001)
       this.cursor++;

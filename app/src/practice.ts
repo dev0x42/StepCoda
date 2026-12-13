@@ -1,7 +1,9 @@
+import { leadIn, type Passage } from "./passage.ts";
 import { Judge } from "./judge.ts";
 import type { Chart, Timing, Lane } from "./song.ts";
 const keys = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"];
 interface Clock {
+  loop?: () => Passage | undefined;
   now: () => number;
   playing: () => boolean;
   pause: () => void;
@@ -79,7 +81,8 @@ export function practice(container: HTMLElement, clock: Clock) {
   };
   rewind.onclick = () => clock.seek(Math.max(0, clock.now() - 10));
   retry.onclick = () => {
-    clock.seek(passage);
+    const range = clock.loop?.();
+    clock.seek(range ? leadIn(range) : passage);
     if (!clock.playing()) clock.play();
   };
   function onKey(event: KeyboardEvent) {
@@ -131,7 +134,14 @@ export function practice(container: HTMLElement, clock: Clock) {
       if (!chart || !active()) return;
       const now = clock.now();
       if (clock.playing()) {
-        judge ??= new Judge(chart, grid, now, offset.valueAsNumber || 0);
+        const range = clock.loop?.();
+        judge ??= new Judge(
+          chart,
+          grid,
+          Math.max(now, range?.start ?? 0),
+          offset.valueAsNumber || 0,
+          range?.end,
+        );
         judge.advance(now);
       } else if (judge) {
         judge.advance(now);

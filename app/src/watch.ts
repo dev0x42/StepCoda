@@ -46,6 +46,7 @@ export function drawChart(
   grid: Timing,
   now: number,
   pressed?: ReadonlySet<number>,
+  marks?: { start?: number; end?: number },
 ) {
   const ctx = canvas.getContext("2d")!;
   const { width, height } = canvas.getBoundingClientRect();
@@ -82,6 +83,26 @@ export function drawChart(
     if (y < 0 || y > height) continue;
     ctx.fillStyle = beat % 2 === 0 ? "#7b99844d" : "#7b998421";
     ctx.fillRect(left, y, 4 * laneWidth, 1);
+  }
+  for (const [name, time, color] of [
+    ["IN", marks?.start, "#d4fa99"],
+    ["OUT", marks?.end, "#ffbd87"],
+  ] as const) {
+    if (time === undefined) continue;
+    const y = target + (time - now) * speed;
+    if (y < 0 || y > height) continue;
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(left, y);
+    ctx.lineTo(width - left, y);
+    ctx.stroke();
+    ctx.font = "bold 11px system-ui";
+    ctx.textAlign = "right";
+    ctx.fillText(name, left - 5, y + 4);
+    ctx.restore();
   }
   for (let lane = 0; lane < 4; lane++)
     arrow(

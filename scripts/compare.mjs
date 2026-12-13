@@ -1,6 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { analyzeMP3 } from "./analyze-mp3.mjs";
 import { readReference } from "./reference.mjs";
-import { analyze } from "../app/src/analyze.ts";
 import { generateCharts } from "../app/src/generate.ts";
 import { effort } from "../app/src/effort.ts";
 import { timeAtBeat } from "../app/src/song.ts";
@@ -9,33 +8,8 @@ const [, , mp3, simfile, rating = "7"] = process.argv;
 const meter = Number(rating);
 if (!mp3 || !simfile)
   throw new Error("Supply the MP3 path, SM path and optional meter.");
-const rate = 12000;
-const bytes = execFileSync(
-  process.env.FFMPEG ?? "ffmpeg",
-  [
-    "-loglevel",
-    "error",
-    "-i",
-    mp3,
-    "-ar",
-    String(rate),
-    "-ac",
-    "1",
-    "-f",
-    "f32le",
-    "-",
-  ],
-  { maxBuffer: 128 * 1024 * 1024 },
-);
-const samples = new Float32Array(
-  bytes.buffer,
-  bytes.byteOffset,
-  bytes.byteLength / 4,
-);
-const { timing, attacks } = analyze(samples, rate);
-const [generated] = generateCharts(timing, attacks, samples.length / rate, [
-  meter,
-]);
+const { timing, attacks, duration } = analyzeMP3(mp3);
+const [generated] = generateCharts(timing, attacks, duration, [meter]);
 
 // Only open the authored steps after generation.
 const ref = readReference(simfile);

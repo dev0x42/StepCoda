@@ -194,6 +194,7 @@
                   <legend>Preview meter</legend>
                   <div id="meters"></div>
                 </fieldset>
+                <details class="difficulty" id="preview-difficulty"></details>
                 <button type="button" id="download">
                   Download song ZIP <span aria-hidden="true">↓</span>
                 </button>
@@ -228,7 +229,7 @@
               </div>
             </section>
           </div>
-          <details>
+          <details id="install">
             <summary>Install in StepMania</summary>
             <p>
               Extract the ZIP into your StepMania <code>Songs</code> directory.
@@ -278,10 +279,6 @@
                     Recommendations</label
                   >
                   <div id="custom" hidden>
-                    <p class="hint">
-                      Applies to every selected meter. None excludes a move.
-                      Other settings depend on the music and your difficulty.
-                    </p>
                     <div id="pattern-list"></div>
                   </div>
                   <p class="hint" id="impact"></p>
@@ -290,10 +287,12 @@
                   <legend>Preview meter</legend>
                   <div class="meter-list" id="available"></div>
                   <p id="chart-details" class="hint"></p>
+                  <details class="difficulty" id="difficulty"></details>
                   <details id="pattern-report">
                     <summary>Pattern counts</summary>
                     <div id="counts"></div>
                     <p id="pace" class="hint"></p>
+                    <div id="pace-review"></div>
                   </details>
                   <p id="edit-hint" class="hint" hidden></p>
                 </fieldset>
@@ -461,6 +460,80 @@
         </div>
       </div>
     </main>
+    <template id="style-library">
+      <dialog class="presets" aria-labelledby="preset-title">
+        <div class="preset-row">
+          <h2 id="preset-title">Generation styles</h2>
+          <button id="preset-close" aria-label="Close styles">✕</button>
+        </div>
+        <p id="preset-storage"></p>
+        <section id="preset-library">
+          <div class="preset-row">
+            <button id="preset-new">Save current settings</button>
+            <button id="preset-import">Import JSON</button>
+            <input
+              hidden
+              id="preset-file"
+              type="file"
+              accept=".json,application/json"
+            />
+          </div>
+          <div id="preset-saved">
+            <label for="preset-list">Saved styles</label>
+            <select id="preset-list"></select>
+            <div class="preset-tools">
+              <button id="preset-export">Export JSON</button>
+              <button id="preset-rename">Rename</button>
+              <button id="preset-copy">Duplicate</button>
+              <button id="preset-update">Update</button>
+              <button id="preset-delete">Delete</button>
+            </div>
+          </div>
+          <p id="preset-empty">
+            Save your current pattern and stamina settings to reuse them on
+            another song or pack.
+          </p>
+        </section>
+        <form id="preset-form" hidden>
+          <h3 id="preset-action"></h3>
+          <div id="preset-field">
+            <label for="preset-name">Style name</label>
+            <input
+              id="preset-name"
+              maxlength="64"
+              autocomplete="off"
+              placeholder="e.g. Relaxed with freezes"
+            />
+          </div>
+          <label id="preset-option"
+            ><input type="checkbox" id="preset-overrides" checked /> Include
+            meter overrides</label
+          >
+          <p id="preset-info"></p>
+        </form>
+        <section id="preset-preview">
+          <h3 id="preset-summary"></h3>
+          <div
+            id="preset-changes"
+            tabindex="0"
+            aria-label="Setting changes"
+          ></div>
+          <p id="preset-impact"></p>
+        </section>
+        <p id="preset-error" role="alert"></p>
+        <p id="preset-status" role="status"></p>
+        <div class="preset-row">
+          <button id="preset-cancel">Cancel</button>
+          <button
+            id="preset-confirm"
+            type="submit"
+            form="preset-form"
+            class="primary"
+          ></button>
+          <button id="preset-apply" class="primary">Apply style</button>
+        </div>
+      </dialog>
+    </template>
     <audio id="audio" preload="auto" src="./audio/signal-relay.mp3"></audio>
     <script type="module" src="./src/main.ts"></script>
   </body>

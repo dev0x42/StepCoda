@@ -1,3 +1,4 @@
+import { measure, overlap, summarize } from "../scripts/playtest.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
@@ -35,4 +36,105 @@ test("profiling keeps an entire song out of calibration and handles stops and mu
   assert.deepEqual(Object.keys(profiles), ["3"]);
   assert.equal(profiles[3].rowsPerSecond, 0.667);
   assert.equal(profiles[3].jumpsPerMinute, 20);
+});
+
+test("paired audit counts distinct landings, measures stops and matches an accent only once", () => {
+  const grid = {
+    beatZero: 0.5,
+    tempos: [
+      { beat: 0, bpm: 120 },
+      { beat: 2, bpm: 150 },
+    ],
+  };
+  const chart = {
+    meter: 8,
+    notes: [
+      { beat: 0, lane: 0, endBeat: 1 },
+      { beat: 0, lane: 1 },
+      { beat: 1, lane: 2 },
+      { beat: 2, lane: 1 },
+      { beat: 2.5, lane: 0 },
+      { beat: 3, lane: 1 },
+    ],
+  };
+  const { times, stats } = measure(chart, grid, [{ beat: 1, seconds: 1 }]);
+  assert.deepEqual(times, [0.5, 1, 2.5, 2.7, 2.9]);
+  assert.equal(stats.rows, 5);
+  assert.equal(stats.arrows, 6);
+  assert.equal(stats.jumps, 1);
+  assert.equal(stats.holds, 1);
+  assert.equal(stats.longestStart, 2.5);
+  assert(Math.abs(stats.runSeconds - 0.4) < 1e-8);
+  assert.deepEqual(overlap([1, 1.05, 2], [1.02, 2.05, 3]), {
+    matched: 2,
+    extra: 1,
+    missed: 1,
+  });
+});
+
+test("a second chart at the same meter does not double a recording's weight", () => {
+  const row = (n) => ({
+    rowsPerSecond: n,
+    runSeconds: n,
+    fastRowShare: 0,
+    recovery: 0,
+    jumps: n,
+    holds: 0,
+  });
+  const pair = (n) => ({
+    meter: 9,
+    original: row(n),
+    auto: row(4),
+    referenceTiming: null,
+  });
+  const results = [
+    { song: "one", pairs: [pair(2), pair(4)] },
+    { song: "two", pairs: [pair(7)] },
+  ];
+  const stats = summarize(results, 9);
+  assert.equal(stats.songs, 2);
+  assert.equal(stats.charts, 3);
+  assert.deepEqual(stats.auto.medians.jumps, { original: 5, generated: 4 });
+  assert.equal(stats.referenceTiming.compared, 0);
+  assert.equal(summarize(results, 10).auto.medians.holds.generated, null);
+  results[0].pairs[0].auto = { failed: "no valid chart" };
+  assert.equal(summarize(results, 9).auto.compared, 1);
+});
+
+test("a style trial compares Auto and custom on the same successful recordings", () => {
+  const row = (n) => ({
+    rowsPerSecond: n,
+    runSeconds: n,
+    fastRowShare: 0,
+    recovery: 0,
+    jumps: n,
+    holds: 0,
+  });
+  const failed = { failed: "No valid chart" };
+  const pair = (auto, trial) => ({ meter: 9, original: row(12), auto, trial });
+  const results = [
+    { song: "one", pairs: [pair(row(4), row(3)), pair(row(4), row(3))] },
+    { song: "two", pairs: [pair(row(8), row(7))] },
+    { song: "three", pairs: [pair(row(11), failed)] },
+    { song: "four", pairs: [pair(failed, row(2))] },
+  ];
+  const summary = summarize(results, 9, true);
+  assert.equal(summary.auto.compared, 3);
+  assert.equal(summary.trial.compared, 2);
+  assert.deepEqual(summary.trial.medians.jumps, { auto: 6, trial: 5 });
+  assert.equal(summarize(results, 10, true).trial.medians.jumps.auto, null);
+  assert.equal(summarize(results, 9).trial, undefined);
+});
+
+test("the timestamp and duration of a fast run use the same 350 ms tolerance", () => {
+  const chart = {
+    meter: 9,
+    notes: [0, 1, 2, 3].map((lane, beat) => ({ beat, lane })),
+  };
+  const { stats } = measure(chart, {
+    beatZero: 1,
+    tempos: [{ beat: 0, bpm: 60 / 0.3500001 }],
+  });
+  assert.equal(stats.longestStart, 1);
+  assert(stats.runSeconds > 1);
 });

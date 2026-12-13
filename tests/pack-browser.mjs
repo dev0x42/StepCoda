@@ -63,11 +63,35 @@ export async function testPack(page) {
       });
       observer.observe(jobs, { childList: true, subtree: true });
     }, selector);
+  await el("batch-options").locator("summary").click();
+  await el("pack-follow").uncheck();
+  await el("pack-pattern-scope").selectOption("8");
+  await el("pack-pattern-Jumps").press("Home");
+  await el("pack-pattern-list")
+    .getByRole("button", { name: /Stamina/ })
+    .click();
+  await el("pack-pattern-maxRun").fill("4.25");
+  await el("batch-options").locator("summary").click();
   await duringProcessing("#pack-cancel");
   await upload("pack-mp3s", fixture);
   assert.match(await el("pack-status").innerText(), /Cancelled/);
   assert.ok(await el("download-pack").isDisabled());
   const cancelled = await download("save-pack");
+  const queuedPrefs = { overrides: { 8: { Jumps: 0, maxRun: 4.25 } } };
+  assert.deepEqual(
+    readPack(cancelled.buffer.toString()).entries[0].job.prefs,
+    queuedPrefs,
+  );
+  await el("batch-options").locator("summary").click();
+  await el("pack-pattern-list")
+    .getByRole("button", { name: "Reset meter" })
+    .click();
+  await el("pack-pattern-scope").selectOption("0");
+  await el("pack-pattern-list")
+    .getByRole("button", { name: "Patterns", exact: true })
+    .click();
+  await el("pack-follow").check();
+  await el("batch-options").locator("summary").click();
   await upload("pack-file", cancelled);
   await upload("pack-links", fixture);
   await duringProcessing("#pack-list .remove");
@@ -80,6 +104,13 @@ export async function testPack(page) {
   await action(0, "Retry");
   await el("pack-cancel").waitFor({ state: "hidden" });
   assert.match(await rows.first().innerText(), /Ready/);
+  await action(0, "Edit");
+  await click("back");
+  await el("pattern-scope").selectOption("8");
+  assert.equal(await el("pattern-Jumps").inputValue(), "0");
+  assert.equal(await el("pattern-maxRun").inputValue(), "4.25");
+  await click("song-packs");
+  await page.locator("button[value=discard]").click();
   page.once("dialog", (d) => d.dismiss());
   await click("new-pack");
   assert.equal(await rows.count(), 1);
@@ -90,7 +121,7 @@ export async function testPack(page) {
   await el("batch-options").locator("summary").click();
   await page.locator("#pack-meters input").last().uncheck();
   await el("pack-follow").uncheck();
-  await el("pack-pattern-Jumps").selectOption("None");
+  await el("pack-pattern-Jumps").fill("0");
   await el("batch-options").locator("summary").click();
   const first = track ?? fixture;
   const asFile = async (path, name) => ({
@@ -120,7 +151,7 @@ export async function testPack(page) {
   await action(1, /Remove/);
   const initial = await project();
   assert.deepEqual(initial.entries[1].project.accepted.meters, [7, 8, 9]);
-  assert.equal(initial.entries[1].project.accepted.prefs.Jumps, "None");
+  assert.equal(initial.entries[1].project.accepted.prefs.Jumps, 0);
   if (track) {
     assert.match(await rows.first().innerText(), /Check timing/);
     await action(0, "Review");
@@ -155,6 +186,9 @@ export async function testPack(page) {
   for (let i = 0; i < note.lane; i++) await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Delete");
+  await click("edit-toggle");
+  await page.locator("#editor .bookmark").click();
+  await page.locator("#editor .mark-entry input").fill("Private playtest note");
   await click("song-packs");
   await click("confirm-update");
   await el("pack").waitFor();
@@ -167,6 +201,7 @@ export async function testPack(page) {
   assert.deepEqual(pack.entries[1].project, before.entries[1].project);
   const after = pack.entries[0].project;
   assert.equal(after.metadata.title, "Signal Relay");
+  assert.equal(after.bookmarks[0].note, "Private playtest note");
   for (const c of after.accepted.charts) {
     const old = before.entries[0].project.accepted.charts.find(
       (n) => n.meter === c.meter,
@@ -182,6 +217,7 @@ export async function testPack(page) {
   await page.reload();
   await click("song-packs");
   await upload("pack-file", saved);
+  assert.match(await rows.first().innerText(), /1 bookmark/);
   assert.equal(await rows.count(), 2);
   assert.ok(await el("download-pack").isDisabled());
   await upload("pack-links", [fake, await asFile(first, "renamed.mp3")]);
@@ -232,6 +268,13 @@ export async function testPack(page) {
     const prefix = root + "/" + folder + "/";
     const subset = Object.fromEntries(
       Object.entries(files).filter(([k]) => k.startsWith(prefix)),
+    );
+    assert(
+      !Object.entries(subset).some(
+        ([key, value]) =>
+          key.endsWith(".ssc") &&
+          Buffer.from(value).includes("Private playtest note"),
+      ),
     );
     const loaded = readZip(zipSync(subset));
     assert.equal(await fingerprint(loaded.audio), source(entry).sha256);

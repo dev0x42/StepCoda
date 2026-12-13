@@ -2,7 +2,7 @@
 
 **First build target:** open a local webpage, watch four hand-authored charts for one original MP3, download the ZIP, and play each chart in StepMania 5. Using known music and known steps makes an incorrect offset, reversed panel, or missing difficulty diagnosable before automatic generation enters the picture.
 
-Each phase extends the same running app. The [application plan](./PLAN.md) defines the product and the musical intent. Use this document to choose the next piece to build and decide when it works. Phases 1 and 2 are implemented. Phase 3 supports meters 1–10. Phases 4 and 5 are implemented. Phase 5b adds the interactive arrow editor. Phase 5c implements song packs. Phase 6 packages the source and static site for local use. The in-game checks below remain open before release. Browser and file-format checks pass. The Phase 4 pacing changes await a pad comparison. Direct StepMania 5 gameplay verification remains open.
+Each phase extends the same running app. The [application plan](./PLAN.md) defines the product and the musical intent. Use this document to choose the next piece to build and decide when it works. Phases 1 and 2 are implemented. Phase 3 supports meters 1–10. Phases 4 and 5 are implemented. Phase 5b adds the interactive arrow editor. Phase 5c implements song packs. Phase 6 packages the source and static site for local use. Phase 7 has a measured baseline and customizable pattern and stamina settings. Phase 7c adds reusable styles. Phase 7d adds provisional effort estimates. Phase 7e adds passage loops, section rerolls, A/B comparisons and bookmarks. Phase 7f has a controlled recovery trial ready for pad testing. The in-game checks below remain open before release. Browser and file-format checks pass. The Phase 4 pacing changes await a pad comparison. Direct StepMania 5 gameplay verification remains open.
 
 ## 1. Play one song end to end
 
@@ -164,6 +164,76 @@ The [song pack workflow](./PLAN.md#song-packs) reuses the single-song editor, pr
 **Clean checkout verification.** Revision `f4ec5e6` installed from the npm cache without a gallery or personal MP3. Both local servers served the original demo. All 62 unit tests and the production browser suite passed. The source ZIP (70 files) and static ZIP (seven files) matched the working build by SHA-256. The browser saved and reopened Review - Mix and the two-song demo pack. A separate, muted ITGmania 1.3.0 library loaded the two individual songs with meters 7–10 and both Friday Night entries with meters 7–9. The import check inspected the game cache.
 
 **Personal recording check.** On macOS arm64 with Node 26.7, npm 11.19 and Chrome 159, the isolated build reopened Alive at 0:34 on meter 9, restored an edited step and verified the original charts with 714, 789, 944 and 1,173 arrows. The browser completed the single-song and pack workflows with only the local server allowed. StepMania 5 was unavailable. The full-song pad session and post-session replay remain open.
+
+## 7. Playtesting and refinement
+
+The first comparison, pattern controls, reusable styles, provisional effort estimates and passage review are implemented. Keep generator 4.0, seed 0 and the Phase 6 Alive project as baselines. Validate timing, physical effort and musical choices separately. The [playtest report](./docs/playtesting.md) records the method, results and first three passages.
+
+### 7a. Establish a baseline and choose passages
+
+- [x] Run the full held-out comparison on 33 recordings at meters 7–9. Generate from audio alone, then rerun with the original tempo map to isolate timing effects. Compare 42 generated song and meter combinations against 43 authored charts. Preserve both DYNAMITE RAVE 9s and give each recording equal weight per meter.
+- [x] Measure landings per second, longest fast run, sustained workload, recovery, jumps, holds and one-to-one timing matches. Flag unexpected tempo changes, half-time interpretations and passages that need listening. Keep the calibration songs separate. No independent reference 10 is available in this collection.
+- [x] Prepare three private pairs for Watch and game import. Reopen BUMBLE BEE 7 at 0:17, LUV TO ME (AMD MIX) 8 at 0:26 and MY FIRE (UKS Remix) 9 at 0:51. Chrome played both versions of each and restored the generated projects at those positions. ITGmania 1.3.0 loaded all six entries in a muted test library.
+- [ ] Listen to the same passage on each version, alternating which version goes first. Record the cue, the incoming foot, the transition out and where a natural break belongs. Investigate the tempo choices on Let the beat hit em!, L'amour et la liberte and NONSTOP I before drawing conclusions about their steps.
+
+**First experiment.** Seven of eight generated 9s had less recovery than the original, even with a median longest run of 3.55 seconds against 9.26 seconds. Try giving the dancer a distinct break after a demanding phrase. Compare that with cutting the run shorter. Keep the meter, song, timing and random seed fixed. Check whether late-song fatigue improves without losing the hook.
+
+### 7b. Give players independent control over pattern frequency and stamina
+
+- [x] Keep **Follow Recommendations** as the default in single-song and pack generation. Give each of the nine [patterns](./docs/patterns.md) an **Auto** option and an accessible integer slider from 0 to 10. Include Jumps, Holds (freezes), Streams, Staircases, Triples, Gallops, Jacks, Drills and Crossovers. Show a short example, current value and reset action. Support keyboard and touch.
+- [x] Use the slider to control how often generation tries a pattern at suitable musical opportunities. **0** forbids the pattern, **5** is a moderate preference and **10** seeks frequent use. Auto follows the meter and phrase. It can behave differently from 5. Never convert a slider level to a difficulty. A 7 with Holds at 10 should feature many freezes while targeting a 7. Show achieved counts, rate per active minute and reasons a request could not be met.
+- [x] Apply shared preferences first, then explicit per-meter overrides. Distinguish inheriting a shared choice from choosing Auto for just this meter. Show what is overridden, allow reset and snapshot the effective settings for each queued song. Changing only the 9 must preserve the 7, 8 and 10, including manual edits and variation seeds.
+- [x] Separate **Holds** (freeze starts) from **Steps during freezes** (free-foot activity). Reserve the held foot through release. With activity at zero, keep the other foot resting during the hold. At higher levels, allow suitable taps on other panels. Never synthesize a third contact. Retain manual hand steps and their warning.
+- [x] Separate **Streams** frequency from **Maximum fast run** and **Minimum recovery after a sustained run**. Each time control accepts Auto or seconds. Use elapsed time across BPM changes. Count all landings including jumps and freeze starts toward run length. Start a free recovery gap only once both feet are available. Display the achieved longest run and gap, and locate violations in Watch. Use the existing eight-landing and 350 ms definitions for initial testing.
+- [x] Resolve overlapping patterns and exclusions on the final chart, including phrase boundaries. If constraints are incompatible, identify the affected meter and offer a targeted change. Preserve accepted steps and other successful meters. Keep distinct values for zero, Auto and inheritance throughout serialization. Read legacy named settings, projects, pack entries and pending jobs without regenerating saved notes.
+
+**Verification with generator 4.1.** Replaying the 33 recordings on Auto reproduced the notes in all 42 generator 4.0 charts. The slider test covered 5,280 chart requests across four tempos, four meters, three seeds and all eleven levels of nine patterns plus free-foot activity. Each successive level increased aggregate use. No accepted chart contained a forbidden match. Twelve requests with Streams at 0 failed the minimum density check. A separate test checks jumps, holds and recovery through a tempo change.
+
+The production build and Chrome suites passed with the demo and Alive. Checks covered keyboard controls, meter-specific regeneration, preserving manual edits and variation counters, reopening projects, and restoring queued pack settings. On Alive, only meter 9 changed. A 3.5 s maximum and 1 s minimum yielded a 3.39 s longest run and 1.03 s shortest recovery. Meters 7, 8 and 10 matched the saved project exactly. Check fatigue and musical phrasing on the pad before using these values as recommendations.
+
+### 7c. Save and load generation styles
+
+- [x] Offer named local presets in the song editor and pack defaults. Save, load, rename, duplicate, update and delete a style. Provide versioned JSON import and export for backup, moving browsers and sharing. Handle unavailable browser storage with file-based save and load.
+- [x] Store recommendation mode, nine pattern preferences, free-foot activity, run and recovery settings and optional per-meter overrides. Exclude music, filenames, fingerprints, chart events, selected meters, random seeds, personal notes and timing. Store a copy of the effective settings in each project so a later preset change cannot alter an earlier song.
+- [x] Preview changed settings and affected meters before applying a preset. Leave charts in place until explicit generation and review. For packs, apply defaults to future additions. Validate unknown versions, out-of-range values and name conflicts before changing the library. Offer a way back to the previous settings.
+
+**Verification.** Saved a style from Signal Relay with Holds 10, Jumps 0 and a custom 9. Reloaded, exported from pack settings and imported it into a fresh Chrome session with Alive. Applying it changed only the draft preferences. Selected meters, timing and accepted charts matched the original, and Undo restored the previous draft. Exporting the earlier Alive slider settings and applying them to Signal Relay proposed new steps for meter 9 alone.
+
+The browser checks cover renaming, duplicating, updating, deleting, omitting overrides, pack isolation, a narrow screen, malformed files, duplicate names, blocked reads and failed writes. Unit checks cover the versioned format, excluded song data, invalid ranges, Auto, inheritance and reactivating custom settings. See [how to save and reuse a style](./README.md#save-and-reuse-a-style).
+
+### 7d. Explain the effort of a finished chart
+
+- [x] Show **Target 7 · Estimated 7.3** as the display format. The selected integer remains the SSC meter unless the player explicitly changes it. Estimate effort from the actual chart after generation, rerolls and manual edits. Explain the main contributors with timestamps, such as repeated long runs, few breaks, a jump cluster or steps during holds.
+- [x] Use reference profiles and pad ratings to assess the effects of tempo, peak speed, sustained effort, recovery, coordination and total duration. Keep the estimate provisional. Show one decimal for comparing versions. Pad tests still need to establish how accurate the estimates are. Show uncertainty when evidence is sparse, especially at 10.
+- [x] Evaluate on whole recordings excluded from tuning. Compare estimate errors by meter and duration with simply predicting the target. Preserve the selected export slot and chart number independently of the estimate.
+- [ ] Compare each version's estimate and unchanged target with independent paired dancer ratings. Record agreement on the direction of change. Use the [paired test command](./docs/difficulty.md#check-two-versions-on-the-pad) after dancing both versions.
+
+**Verification.** The [held-out check](./docs/difficulty.md#reference-check) covered 153 singles on 41 recordings. Mean absolute difference from the published rating was 0.64 meters. The earlier Alive 9 estimated 8.6 and the version with extra breaks estimated 7.8. Each retained meter 9. Earlier pad impressions informed the workload measures. The current pair still needs pad feedback.
+
+Tests compare freeze activity at 7 and two 9s with equal density and different breaks. They cover tempo changes, slider independence, manual edits and undo, switching reroll previews, project reload, ZIP playback and unchanged SSC slots. Chrome reopened both Alive projects at desktop and mobile widths and checked the timestamp links.
+
+### 7e. Loop, compare, reroll and bookmark a passage
+
+- [x] Mark a start and end in Watch, snap to musical beats, preview a short lead-in and repeat in Watch or keyboard practice. Use one clock for A/B playback. Switching versions at the same song time keeps the meter, zoom and loop. Reset judgments cleanly at each pass.
+- [x] Regenerate only the selected interval of the selected meter. Keep notes outside it and holds crossing either edge intact. Validate incoming and outgoing feet, held lanes, pattern exclusions and recovery across both joins. If no valid transition fits, keep the original and explain why. Offer **Keep**, **Discard** and **Undo**. Include manual edits in the comparison before replacing them.
+- [x] Bookmark the current moment with a button or shortcut outside text fields. Capture the song time, meter, variation, loop bounds and a quick tag such as “too tiring”, “awkward feet” or “missed accent”. Include optional notes. Persist bookmarks in editable song and pack projects. Reopen the referenced passage or tell the player if the chart has changed. Keep annotations out of playable SSCs and style presets.
+
+**Implementation.** The [passage controls](./README.md#loop-compare-and-bookmark-a-passage) use song seconds and snap through the active BPM map. The editable player loops on the audio clock. Practice skips lead-in heads. A/B switching keeps the playhead fixed. The generator uses song context for up to eight candidate variations of the chosen meter. It takes only complete events inside the marked interval, keeps the original boundary holds and validates the joins before showing B.
+
+**Verification.** Chrome repeated the Signal Relay tempo change and song ending, checked practice resets, blur and seeking, switched A/B during a loop, and exercised Keep, Discard, Undo and saved project reopening. Pack checks verified that a private note survived project reload and stayed out of SSC. Tests cover both crossing holds, incoming and outgoing contacts, exclusions, recovery gaps and older projects.
+
+On Alive, 237 of 245 eight-beat selections across the original 7–10 and the slider-adjusted 9 produced a different valid chart. Eight returned no proposal. Every accepted proposal preserved outside events. A separate local project, `test-results/Alive - Passage review.ddr.json`, keeps the original charts and marks two meter 9 passages at 2:10.7–2:24.9 and 3:40.3–3:49.7. Both reopened and produced playable previews in Chrome. These checks establish event preservation and browser behavior. Pad feedback is still needed.
+
+### 7f. Refine recommendations through pad tests
+
+- [x] Prepare a [pad session and feedback template](./docs/playtesting.md#first-pad-session). The private pack contains Signal Relay, two versions of Alive and three reference pairs. A muted portable ITGmania import loaded all nine entries and all 18 expected charts. This checks discovery and meter visibility in the cache. Gameplay, audio sync and physical effort still need a dancer.
+- [x] Compare a saved style with Auto on the same analysis and seed. The [recovery trial](./docs/playtesting.md#controlled-recovery-trial) changed only the meter 9 minimum gap. It removed 25 landings in Alive and left 7, 8 and 10 identical. All eight evaluation 9s gained recovery, with fewer jumps overall. Keep Auto as the baseline.
+
+- [ ] Dance both versions of the three comparison passages and then the full charts. Use [the pad log](./docs/release.md#check-the-game-and-pad) or a saved bookmark. Rate musical fit, comfortable transitions, recovery, perceived meter and desire to play again. Check the first and last chorus of Alive at 7–10, especially the late 9. Do not raise the 10 based on density alone.
+- [ ] Include a steady track, vocal-led track, syncopation, a tempo change and a long song. Add fresh meter 10 examples outside calibration. Keep a final set of recordings out of tuning. Record the game, theme and pad, and finish the outstanding StepMania 5 and ITGmania checks.
+- [ ] Turn each reproducible issue into a small regression case. Change one timing or choreography rule at a time. Rerun the paired measurements, test unchanged settings and exclusions, and compare old and new results at the bookmarked time and over a full playthrough.
+
+**Pass when** the player can reproduce a style on another song, compare two versions of a difficult passage, recover an earlier chart, and describe the effect of a change after dancing it. Record improvements and regressions separately. Keep the earlier recommendation when listening and pad evidence do not support the change.
 
 ## Working practices
 

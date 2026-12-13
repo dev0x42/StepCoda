@@ -3,27 +3,33 @@ import {
   scan,
   single,
   type Pattern,
-  type Preferences,
+  type Style,
+  type Frequency,
   type Row,
   type Step,
 } from "./patterns.ts";
 import { timeAtBeat, type Timing, type Lane } from "./song.ts";
 
 // Seeded choices are local to one meter. No dependence on generation order.
-function randomFor(seed: number, meter: number) {
+export function randomFor(seed: number, meter: number) {
   let state = (seed * 65537 + meter * 7919) >>> 0;
   return () => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0;
     return state / 4294967296;
   };
 }
-const chance = {
+const legacyChance = {
   Recommended: 0,
   None: 0,
   Rare: 0.09,
   Sometimes: 0.4,
   Often: 0.9,
 };
+function chance(level?: Frequency) {
+  return typeof level === "number"
+    ? level / 10
+    : legacyChance[level ?? "Recommended"];
+}
 const shapes: Pattern[] = [
   "Staircases",
   "Drills",
@@ -36,7 +42,7 @@ const shapes: Pattern[] = [
 // Before adding motifs, thin existing patterns. Remove two taps when
 // breaking a run so the remaining steps still alternate. Changing the
 // center lane of a drill or a staircase preserves its rhythm.
-function thin(rows: Row[], prefs: Preferences, random: () => number) {
+function thin(rows: Row[], prefs: Style, random: () => number) {
   const skip = new Set<Step>();
   const adjusted = new Set<Step>();
   for (;;) {
@@ -50,6 +56,7 @@ function thin(rows: Row[], prefs: Preferences, random: () => number) {
         !level ||
         level === "Recommended" ||
         level === "Often" ||
+        level === 10 ||
         kind === "Jumps" ||
         kind === "Holds"
       )
@@ -61,7 +68,7 @@ function thin(rows: Row[], prefs: Preferences, random: () => number) {
           continue;
         }
         skip.add(head);
-        if (random() < chance[level]) {
+        if (random() < chance(level)) {
           through = end;
           continue;
         }
@@ -168,11 +175,11 @@ export function customize(
   grid: Timing,
   meter: number,
   seed: number,
-  prefs: Preferences,
+  prefs: Style,
 ) {
   const random = randomFor(seed, meter);
   thin(rows, prefs, random);
-  const choices = shapes.filter((k) => chance[prefs[k] ?? "Recommended"] > 0);
+  const choices = shapes.filter((k) => chance(prefs[k]) > 0);
   // Only touch consecutive free taps inside an active eight-beat phrase.
   // Leave both edges of the phrase alone, including the entry to any hold.
   if (meter < 4 || !choices.length) return;
@@ -184,7 +191,7 @@ export function customize(
     const first = Math.floor(random() * choices.length);
     for (let j = 0; j < choices.length; j++) {
       const kind = choices[(first + j) % choices.length] as keyof typeof sizes;
-      if (random() >= chance[prefs[kind]!]) continue;
+      if (random() >= chance(prefs[kind])) continue;
       const size = sizes[kind];
       let placed = false;
       for (

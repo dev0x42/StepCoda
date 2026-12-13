@@ -1,3 +1,7 @@
+import { joinSection } from "./section.ts";
+import type { Timing } from "./song.ts";
+import type { Passage } from "./passage.ts";
+import type { Preferences } from "./patterns.ts";
 import type { Batch, GeneratedChart } from "./generate.ts";
 
 // Only accepted charts are exported. A comparison is a separate preview
@@ -22,6 +26,37 @@ export class Variations {
     this.render = render;
     for (const item of [...this.charts, ...this.failed])
       this.seeds.set(item.meter, seeds?.[item.meter] ?? item.seed);
+  }
+  // Reuse untouched meters, including discarded seed counters and undo
+  // stacks. Copy the stacks so undo in a preview cannot change the old set.
+  carryOver(previous: Variations, meters: number[]) {
+    for (const meter of meters) {
+      const old = previous.charts.find((c) => c.meter === meter);
+      if (!old) continue;
+      this.charts.push(old);
+      this.seeds.set(meter, previous.seeds.get(meter) ?? old.seed);
+      this.history.set(meter, [...(previous.history.get(meter) ?? [])]);
+    }
+    this.charts.sort((a, b) => a.meter - b.meter);
+  }
+  trySection(meter: number, grid: Timing, range: Passage, prefs: Preferences) {
+    const current = this.charts.find((c) => c.meter === meter)!;
+    const base = this.seeds.get(meter) ?? current.seed;
+    // Use the original song context to choose motifs, but take only the
+    // selected interval. Failed joins never replace accepted notes.
+    for (let i = 1; i <= 8; i++) {
+      const proposal = this.render(meter, base + i).charts[0];
+      if (!proposal) continue;
+      const next = joinSection(current, proposal, grid, range, prefs);
+      if (next) {
+        this.seeds.set(meter, next.seed);
+        this.candidate = next;
+        return next;
+      }
+    }
+    throw new Error(
+      "No different steps fit both ends of this passage. Try a longer range or move a boundary away from a hold.",
+    );
   }
   tryNext(meter: number) {
     const seed = (this.seeds.get(meter) ?? 0) + 1;

@@ -1,3 +1,4 @@
+import { leadIn, type Passage } from "./passage.ts";
 import { timeAtBeat, type Timing } from "./song.ts";
 import { beatAtTime } from "./timing.ts";
 
@@ -8,6 +9,22 @@ export class Transport {
   private clicks?: GainNode;
   private timer?: number;
   private start = 0;
+  private loop?: Passage;
+  setLoop(range?: Passage) {
+    const resume = this.playing;
+    this.pause();
+    this.loop = range;
+    if (range) this.stoppedAt = leadIn(range);
+    if (resume) this.play();
+  }
+  get pass() {
+    const r = this.loop;
+    if (!r || !this.playing) return 0;
+    const elapsed = this.context.currentTime - this.start;
+    return elapsed < r.end
+      ? 0
+      : 1 + Math.floor((elapsed - r.end) / (r.end - leadIn(r)));
+  }
   private stoppedAt = 0;
   private enabled = true;
   private output: GainNode;
@@ -31,6 +48,12 @@ export class Transport {
   }
   get position() {
     if (!this.playing) return this.stoppedAt;
+    const r = this.loop;
+    if (r && this.pass)
+      return (
+        leadIn(r) +
+        ((this.context.currentTime - this.start - r.end) % (r.end - leadIn(r)))
+      );
     return Math.min(
       this.buffer.duration,
       Math.max(this.stoppedAt, this.context.currentTime - this.start),
@@ -64,6 +87,12 @@ export class Transport {
     const source = ctx.createBufferSource();
     this.source = source;
     source.buffer = this.buffer;
+    const range = this.loop;
+    if (range) {
+      source.loop = true;
+      source.loopStart = leadIn(range);
+      source.loopEnd = range.end;
+    }
     source.connect(this.output);
     const clicks = ctx.createGain();
     this.clicks = clicks;
@@ -77,13 +106,31 @@ export class Transport {
       0,
       Math.ceil(beatAtTime(this.grid, this.stoppedAt) - 1e-6),
     );
+    let origin = this.start;
     const schedule = () => {
+      // Rebase future clicks at each audio wrap, including tempo changes.
+      if (range && origin + range.end < ctx.currentTime) {
+        origin = this.start + this.pass * (range.end - leadIn(range));
+        beat = Math.max(
+          0,
+          Math.ceil(beatAtTime(this.grid, leadIn(range)) - 1e-6),
+        );
+      }
       while (true) {
         const t = timeAtBeat(this.grid, beat);
-        if (t >= this.buffer.duration || t + this.start > ctx.currentTime + 0.2)
+        if (range && t >= range.end - 1e-7) {
+          if (origin + range.end > ctx.currentTime + 0.2) return;
+          origin += range.end - leadIn(range);
+          beat = Math.max(
+            0,
+            Math.ceil(beatAtTime(this.grid, leadIn(range)) - 1e-6),
+          );
+          continue;
+        }
+        if (t >= this.buffer.duration || t + origin > ctx.currentTime + 0.2)
           return;
         beat++;
-        const at = t + this.start;
+        const at = t + origin;
         if (at < ctx.currentTime) continue;
         const oscillator = ctx.createOscillator();
         const envelope = ctx.createGain();

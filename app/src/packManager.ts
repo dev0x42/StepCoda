@@ -146,6 +146,10 @@ export function initPacks() {
           p?.metadata.artist,
           meters.length ? "Meters " + meters.join(", ") : "Choose meters",
           p?.accepted?.charts.some((c) => c.edited) ? "Edited" : "",
+          p?.bookmarks?.length
+            ? p.bookmarks.length +
+              (p.bookmarks.length === 1 ? " bookmark" : " bookmarks")
+            : "",
         ]
           .filter(Boolean)
           .join(" · ");
@@ -535,6 +539,7 @@ export function initPacks() {
     label.append(box, String(meter));
     meters.append(label);
   }
+  patterns.syncMeters();
   meters.onchange = optionsChanged;
   optionsChanged();
   async function generate(queue: Entry[], signal: AbortSignal) {

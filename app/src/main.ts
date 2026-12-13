@@ -1,3 +1,6 @@
+import { passageControls } from "./passages.ts";
+import { leadIn, type Passage } from "./passage.ts";
+import { showDifficulty } from "./difficultyView.ts";
 import "./style.css";
 import { initPacks } from "./packManager.ts";
 import { downloadSong } from "./export.ts";
@@ -34,23 +37,61 @@ quiet.addEventListener("change", () => {
 const keyboard = practice(
   element("preview").querySelector<HTMLElement>(".player")!,
   {
+    loop: (): Passage | undefined => passages.loop,
     now: () => audio.currentTime,
     playing: () => !audio.paused,
     pause: () => audio.pause(),
-    seek: (at) => {
-      audio.currentTime = at;
-      keyboard.seek(at);
-    },
+    seek: moveTo,
     play: () => play.click(),
   },
 );
 const clock = (s: number) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 let objectURL: string | undefined;
+function moveTo(at: number) {
+  passages.onSeek(at);
+  audio.currentTime = at;
+  keyboard.seek(at);
+  draw();
+}
+const passages = passageControls(
+  element("preview").querySelector<HTMLElement>(".player")!,
+  {
+    grid: () => timing,
+    draw,
+    chart: () => selected,
+    now: () => audio.currentTime,
+    duration: () =>
+      Number.isFinite(audio.duration) ? audio.duration : demo.duration,
+    seek: moveTo,
+    play: () => {
+      if (audio.paused) play.click();
+    },
+    setLoop(range) {
+      if (range) audio.currentTime = leadIn(range);
+      keyboard.seek(audio.currentTime);
+      draw();
+    },
+    open(mark) {
+      const chart = charts.find((c) => c.meter === mark.meter);
+      if (!chart) return false;
+      selected = chart;
+      renderMeters();
+      return true;
+    },
+  },
+);
 
 function draw() {
   const now = audio.currentTime;
-  drawChart(canvas, selected, timing, now, keyboard.frame(selected, timing));
+  drawChart(
+    canvas,
+    selected,
+    timing,
+    now,
+    keyboard.frame(selected, timing),
+    passages.marks,
+  );
   const duration = Number.isFinite(audio.duration)
     ? audio.duration
     : demo.duration;
@@ -61,10 +102,16 @@ function draw() {
 }
 
 function animate() {
+  const loop = passages.loop;
+  if (loop && audio.currentTime >= loop.end) moveTo(leadIn(loop));
   draw();
   if (!audio.paused && !audio.ended) frame = requestAnimationFrame(animate);
 }
 
+function showMeter() {
+  element("meter-label").textContent = "Meter " + selected.meter;
+  showDifficulty(element("preview-difficulty"), selected, timing, moveTo);
+}
 function renderMeters() {
   element("meters").replaceChildren();
   for (const chart of charts) {
@@ -76,17 +123,18 @@ function renderMeters() {
     input.checked = chart === selected;
     input.addEventListener("change", () => {
       selected = chart;
-      element("meter-label").textContent = "Meter " + chart.meter;
+      showMeter();
       draw();
     });
     label.append(input, String(chart.meter));
     element("meters").append(label);
   }
-  element("meter-label").textContent = "Meter " + selected.meter;
+  showMeter();
 }
 renderMeters();
 function loadPreview(pack?: ReturnType<typeof readZip>) {
   audio.pause();
+  passages.reset();
   if (objectURL) URL.revokeObjectURL(objectURL);
   objectURL = pack
     ? URL.createObjectURL(
@@ -110,7 +158,7 @@ function loadPreview(pack?: ReturnType<typeof readZip>) {
     (low === high ? fmt(low) : fmt(low) + "–" + fmt(high)) + " BPM";
   const preview = element("preview");
   preview.querySelector<HTMLElement>(".cover")!.hidden = !!pack;
-  preview.querySelector<HTMLElement>("details")!.hidden = !!pack;
+  element("install").hidden = !!pack;
   element("title").textContent = pack ? "ZIP preview" : "Chart preview";
   element("demo").hidden = !pack;
   download.hidden = !!pack;
@@ -166,15 +214,19 @@ audio.addEventListener("pause", () => {
   cancelAnimationFrame(frame);
   draw();
 });
+audio.addEventListener("ended", () => {
+  if (passages.loop && !element("preview").hidden) {
+    moveTo(leadIn(passages.loop));
+    play.click();
+  }
+});
 for (const event of ["loadedmetadata", "seeked", "ended"])
   audio.addEventListener(event, draw);
 audio.addEventListener("error", () => {
   status.textContent = "The MP3 could not be loaded.";
 });
 seek.addEventListener("input", () => {
-  audio.currentTime = Number(seek.value);
-  keyboard.seek(audio.currentTime);
-  draw();
+  moveTo(Number(seek.value));
 });
 new ResizeObserver(draw).observe(canvas);
 download.addEventListener("click", async () => {

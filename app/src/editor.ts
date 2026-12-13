@@ -1,3 +1,7 @@
+import { passageControls } from "./passages.ts";
+import type { Passage } from "./passage.ts";
+import { compareDifficulty } from "./difficulty.ts";
+import { showDifficulty } from "./difficultyView.ts";
 import { arrowEditor } from "./arrowEditor.ts";
 import {
   maxProjectBytes,
@@ -13,7 +17,14 @@ import { type Metadata } from "./metadata.ts";
 import { practice } from "./practice.ts";
 import { Variations } from "./variations.ts";
 import { patternControls } from "./preferences.ts";
-import { patterns, handRows, type Preferences } from "./patterns.ts";
+import { staminaReport } from "./stamina.ts";
+import {
+  patterns,
+  handRows,
+  rowsOf,
+  styleFor,
+  type Preferences,
+} from "./patterns.ts";
 import { generateBatch, type GeneratedChart } from "./generate.ts";
 import { chartSlots, downloadFile, downloadSong, localSong } from "./export.ts";
 import { drawChart } from "./watch.ts";
@@ -234,6 +245,7 @@ function showTrack(
   const keyboard = practice(
     get("editor").querySelector<HTMLElement>(".player")!,
     {
+      loop: (): Passage | undefined => passages.loop,
       now: () => player.position,
       playing: () => player.playing,
       pause: () => {
@@ -299,11 +311,57 @@ function showTrack(
     previousSet: SetState | undefined,
     pending = false;
   let selected = 7;
+  let lastPass = 0;
+  let section: Passage | undefined;
+  const passages = passageControls(
+    get("editor").querySelector<HTMLElement>(".player")!,
+    {
+      grid: () => player.grid,
+      draw,
+      chart: () => chart,
+      duration: () => duration,
+      now: () => player.position,
+      seek,
+      play: () => {
+        if (!player.playing) get("listen").click();
+      },
+      setLoop(range) {
+        player.setLoop(range);
+        lastPass = 0;
+        keyboard.seek(player.position);
+        if (chart) draw();
+      },
+      reroll(range) {
+        const next = active!.review.trySection(
+          selected,
+          player.grid,
+          range,
+          active!.prefs,
+        );
+        section = range;
+        summary.textContent = "";
+        select(next);
+      },
+      swap: () => get("swap").click(),
+      open(mark) {
+        if (active?.review.candidate || pending) return false;
+        const target = charts.find((c) => c.meter === mark.meter);
+        if (!target) return false;
+        select(target);
+        available.querySelector<HTMLInputElement>(
+          'input[value="' + mark.meter + '"]',
+        )!.checked = true;
+        return true;
+      },
+    },
+    project?.bookmarks,
+  );
   const controls = patternControls(updateRequest);
-  function sameInputs(prefs: Preferences) {
+  function sameInputs(prefs: Preferences, meter: number) {
     return (
       active &&
-      JSON.stringify(active.prefs) === JSON.stringify(prefs) &&
+      JSON.stringify(styleFor(active.prefs, meter)) ===
+        JSON.stringify(styleFor(prefs, meter)) &&
       JSON.stringify(active.grid) === JSON.stringify(player.grid)
     );
   }
@@ -312,10 +370,10 @@ function showTrack(
     const meters = selectedMeters();
     build.disabled = !meters.length;
     summary.textContent = build.disabled ? "Select at least one meter." : "";
-    const same = sameInputs(controls.read());
+    const prefs = controls.read();
     const affected =
       active?.review.charts
-        .filter((c) => !same || !meters.includes(c.meter))
+        .filter((c) => !sameInputs(prefs, c.meter) || !meters.includes(c.meter))
         .map((c) => c.meter) ?? [];
     get("impact").textContent = affected.length
       ? "Review changes to " +
@@ -360,7 +418,10 @@ function showTrack(
     const { Holds, Jumps } = chart.counts;
     const hands = chart.edited ? handRows(chart.notes).length : 0;
     get("view").textContent =
-      (editing.editing ? "Edit" : "Watch") + " · Meter " + selected;
+      (editing.editing ? "Edit" : "Watch") +
+      " · Meter " +
+      selected +
+      (review.candidate ? (chart === review.candidate ? " · B" : " · A") : "");
     editToggle.hidden = false;
     editToggle.disabled = !!review.candidate || pending;
     get("chart-details").textContent =
@@ -378,25 +439,123 @@ function showTrack(
         ? " · " + hands + (hands === 1 ? " hand step" : " hand steps")
         : "") +
       (chart.edited ? " · Edited" : "");
+    const current = (pending ? previousSet : active)?.review.charts.find(
+      (c) => c.meter === selected,
+    );
+    const proposal = review.candidate ?? (pending ? chart : undefined);
+    showDifficulty(
+      get("difficulty"),
+      chart,
+      player.grid,
+      seek,
+      current && proposal && current !== proposal
+        ? compareDifficulty(current.stats, proposal.stats)
+        : undefined,
+    );
+    const style = styleFor(active!.prefs, selected);
+    const rows = rowsOf(chart.notes, player.grid);
+    const span = Math.max(1, rows.at(-1)!.time - rows[0].time);
+    const stamina = staminaReport(rows, player.grid, style);
+    const cautions: string[] = [];
     get("counts").replaceChildren(
       ...patterns.map((k) => {
         const row = document.createElement("div"),
-          count = document.createElement("strong");
+          count = document.createElement("strong"),
+          rate = document.createElement("small");
         count.textContent = String(next.counts[k]);
-        row.append(k, count);
-        row.title = active!.prefs[k] ?? "Recommended";
+        rate.textContent = ((next.counts[k] * 60) / span).toFixed(1) + "/min";
+        const request = style[k] === "None" ? 0 : (style[k] ?? "Auto");
+        row.append(k + " · " + request, count, rate);
+        if (
+          typeof request === "number" &&
+          request > 0 &&
+          !next.counts[k] &&
+          !next.edited
+        ) {
+          const minimum =
+            (
+              { Crossovers: 7, Jacks: 6, Holds: 3, Jumps: 2 } as Partial<
+                Record<string, number>
+              >
+            )[k] ?? 4;
+          const why =
+            selected < minimum
+              ? "start at meter " + minimum
+              : k === "Streams" && style.maxRun !== undefined
+                ? "try a longer run limit"
+                : "no suitable placement with this rhythm and settings";
+          cautions.push(k + " · " + why + ".");
+        }
         return row;
       }),
     );
+    const layered = rows.filter((r, i) =>
+      r.steps.some(
+        (s) => s.endBeat !== undefined && rows[i + 1]?.beat < s.endBeat,
+      ),
+    ).length;
+    if (
+      typeof style.freeFoot === "number" &&
+      style.freeFoot > 0 &&
+      !layered &&
+      !chart.edited
+    )
+      cautions.push(
+        !Holds
+          ? "Steps during freezes need holds."
+          : selected < 6
+            ? "Steps during freezes start at meter 6."
+            : "No free-foot tap fit before release.",
+      );
     get("pace").textContent =
-      "Longest fast run " +
-      chart.stats.runSeconds.toFixed(1) +
-      " s · " +
+      layered +
+      " of " +
+      Holds +
+      " holds have a free-foot step. " +
       Math.round(chart.stats.fastRowShare * 100) +
       "% of rows in runs of 8+ · Variation " +
       (chart.seed + 1);
+    const { longest, shortest, violations } = stamina;
+    const panel = get("pace-review");
+    panel.replaceChildren(
+      jump(
+        "Longest fast run · " +
+          longest.length.toFixed(2) +
+          " s at " +
+          clock(longest.start),
+        longest.start,
+      ),
+      ...(shortest
+        ? [
+            jump(
+              "Shortest recovery · " +
+                shortest.gap!.toFixed(2) +
+                " s at " +
+                clock(shortest.start + shortest.length),
+              shortest.start + shortest.length,
+            ),
+          ]
+        : ["No recovery gap to measure after 8+ fast landings."]),
+      ...violations.map((r) =>
+        jump("Check stamina limit at " + clock(r.start), r.start),
+      ),
+    );
+    for (const text of cautions) {
+      const hint = document.createElement("p");
+      hint.textContent = text;
+      panel.append(hint);
+    }
+    get("pattern-report").querySelector("summary")!.textContent =
+      "Pattern counts & stamina" + (violations.length ? " · Check limits" : "");
     const candidate = review.candidate;
     const trying = chart === candidate;
+    if (!candidate) section = undefined;
+    passages.show(!editing.editing, {
+      compare: !!candidate,
+      isNew: trying,
+      section: !!section,
+      pending,
+    });
     get("roll-actions").hidden = pending || !!candidate;
     get("compare").hidden = !candidate;
     get("replace-set").hidden = !pending;
@@ -407,7 +566,11 @@ function showTrack(
       ? "Restore previous " + selected
       : "Undo " + selected;
     const replacing = charts.find((c) => c.meter === selected)?.edited;
-    get("keep").textContent = replacing ? "Replace edited " + selected : "Keep";
+    get("keep").textContent = section
+      ? "Keep section"
+      : replacing
+        ? "Replace edited " + selected
+        : "Keep";
     get("swap").textContent = trying ? "View current" : "View new";
     get("compare-label").textContent =
       (trying ? "New" : "Current") +
@@ -415,9 +578,12 @@ function showTrack(
       selected +
       " · Variation " +
       (chart.seed + 1) +
-      (replacing
-        ? ". Replacing this meter will remove your manual edits."
-        : ". Keep to use the new steps.");
+      (section
+        ? ". Only steps inside the marked section will be replaced. Crossing holds stay." +
+          (replacing ? " Check your manual edits in that section." : "")
+        : replacing
+          ? ". Replacing this meter will remove your manual edits."
+          : ". Keep to use the new steps.");
     const lostEdits =
       previousSet?.review.charts
         .filter((old) => old.edited && !charts.includes(old))
@@ -425,16 +591,27 @@ function showTrack(
     get("keep-set").textContent = lostEdits.length
       ? "Replace edited charts"
       : "Keep new set";
-    if (previousSet)
+    if (previousSet) {
+      const old = previousSet.review.charts;
+      const changed = charts
+        .filter((c) => !old.includes(c))
+        .map((c) => c.meter);
+      const removed = old
+        .filter((c) => !charts.some((next) => next.meter === c.meter))
+        .map((c) => c.meter);
+      const messages = [];
+      if (changed.length)
+        messages.push("Review new steps for " + changed.join(", ") + ".");
+      if (removed.length)
+        messages.push("Keeping this set removes " + removed.join(", ") + ".");
+      if (lostEdits.length)
+        messages.push(
+          "This removes manual edits on " + lostEdits.join(", ") + ".",
+        );
       get("set-label").textContent =
-        "Review the new meters " +
-        charts.map((c) => c.meter).join(", ") +
-        ". Keep this set to replace " +
-        previousSet.review.charts.map((c) => c.meter).join(", ") +
-        "." +
-        (lostEdits.length
-          ? " This removes manual edits on " + lostEdits.join(", ") + "."
-          : "");
+        messages.join(" ") ||
+        "Only the settings changed. All steps are unchanged.";
+    }
     back.disabled = editing.editing || !!candidate || pending;
     save.disabled = !!candidate || pending;
     projectStatus(save.disabled);
@@ -496,6 +673,7 @@ function showTrack(
       showFailures(active!.review);
       select(chart);
     } else {
+      passages.show(false);
       get("view").textContent = "Beat preview";
       projectStatus();
       updateRequest();
@@ -514,25 +692,33 @@ function showTrack(
         meters = selectedMeters();
       const render = (list: number[], seed = 0) =>
         generateBatch(grid, analysis.attacks, duration, list, seed, prefs);
-      const same = sameInputs(prefs);
-      if (!same || active!.meters.join() !== meters.join()) {
-        const batch = render(meters);
-        if (!batch.charts.length) {
+      const unchanged = meters.filter(
+        (m) =>
+          sameInputs(prefs, m) &&
+          active?.review.charts.some((c) => c.meter === m),
+      );
+      const changed = meters.filter((m) => !unchanged.includes(m));
+      if (
+        !active ||
+        changed.length ||
+        active.meters.join() !== meters.join() ||
+        JSON.stringify(active.prefs) !== JSON.stringify(prefs)
+      ) {
+        const batch = changed.length
+          ? render(changed)
+          : { charts: [], failed: [] };
+        if (!batch.charts.length && !unchanged.length) {
           summary.textContent = batch.failed
             .map((f) => "Meter " + f.meter + " · " + f.reason)
             .join(" ");
           return;
         }
-        if (same)
-          batch.charts = batch.charts.map(
-            (c) =>
-              active!.review.charts.find((old) => old.meter === c.meter) ?? c,
-          );
-        const review = new Variations(
-          batch,
-          (meter, seed) => render([meter], seed),
-          same ? active!.review.seedState() : undefined,
+        const review = new Variations(batch, (meter, seed) =>
+          render([meter], seed),
         );
+        if (active) review.carryOver(active.review, unchanged);
+        if (changed.length === 1 && !review.failed.length)
+          selected = changed[0];
         previousSet = active;
         pending = !!active;
         active = {
@@ -569,9 +755,9 @@ function showTrack(
     settings = set.settings;
     player.grid = set.grid;
     player.seek(player.position);
-    controls.set(set.prefs);
     for (const box of requested.querySelectorAll("input"))
       box.checked = set.meters.includes(Number(box.value));
+    controls.set(set.prefs);
     refresh();
   }
   function restore(set: SetState) {
@@ -669,6 +855,7 @@ function showTrack(
       project: structuredClone({
         source: { name: mp3.name, sha256, duration },
         metadata: details(),
+        ...passages.snapshot(),
         detected: { timing: analysis.timing, review: analysis.review },
         position: player.position,
         selected,
@@ -724,7 +911,15 @@ function showTrack(
       player.grid,
     );
     if (editing.editing) return editing.paint();
-    if (chart) return drawChart(generated, chart, player.grid, now, pressed);
+    if (chart)
+      return drawChart(
+        generated,
+        chart,
+        player.grid,
+        now,
+        pressed,
+        passages.marks,
+      );
     const width = wave.clientWidth,
       height = wave.clientHeight;
     const ratio = window.devicePixelRatio || 1;
@@ -778,11 +973,18 @@ function showTrack(
     );
   }
   function animate() {
+    if (player.playing && passages.loop && player.pass !== lastPass) {
+      lastPass = player.pass;
+      keyboard.seek(player.position);
+      passages.onPass();
+    }
     draw();
     if (player.playing) animation = requestAnimationFrame(animate);
     else syncFields();
   }
   function seek(seconds: number, keepCursor = false) {
+    passages.onSeek(seconds);
+    lastPass = 0;
     player.seek(seconds);
     if (!keepCursor) editing.seek();
     keyboard.seek(player.position);
@@ -799,6 +1001,7 @@ function showTrack(
       await context.resume();
       if (transport !== player || editing.editing) return;
       if (player.position >= duration) keyboard.seek(0);
+      lastPass = 0;
       player.play();
     }
     cancelAnimationFrame(animation);
@@ -995,6 +1198,7 @@ function showTrack(
   observer.observe(wave.parentElement!);
   dispose = () => {
     editing.dispose();
+    passages.dispose();
     keyboard.dispose();
     title.oninput = artist.oninput = null;
     saveProject.onclick = null;
@@ -1003,6 +1207,7 @@ function showTrack(
     player.dispose();
     observer.disconnect();
     controls.dispose();
+    get("difficulty").replaceChildren();
     get("failed").replaceChildren();
     for (const id of [
       "cancel-settings",

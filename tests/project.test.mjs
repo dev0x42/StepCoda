@@ -197,3 +197,70 @@ test("keyboard calibration compensates early and late hits and preserves skipped
     assert.equal(seeking.missed, 0);
   }
 });
+
+test("song and draft settings preserve numeric zero and Auto and reject invalid override data", () => {
+  const p = example();
+  const prefs = {
+    Streams: 0,
+    freeFoot: 0,
+    Holds: "Often",
+    maxRun: 3.25,
+    minRecovery: 1,
+    overrides: {
+      9: { Streams: "Recommended", freeFoot: 10, minRecovery: "Recommended" },
+    },
+  };
+  p.accepted.prefs = prefs;
+  const { grid, meters, settings } = p.accepted;
+  p.draft = { grid, meters, settings, prefs };
+  const saved = readProject(serializeProject(p));
+  assert.deepEqual(saved.draft.prefs, prefs);
+  assert.deepEqual(saved.accepted.prefs, prefs);
+  for (const bad of [
+    { Jumps: -1 },
+    { Crossovers: 11 },
+    { freeFoot: 1.5 },
+    { minRecovery: 0 },
+    { maxRun: 0.125 },
+    { overrides: { 0: {} } },
+    { overrides: { 8: { overrides: {} } } },
+    { overrides: { 7: { Holds: "10" } } },
+  ]) {
+    p.accepted.prefs = bad;
+    assert.throws(() => readProject(serializeProject(p)), /Cannot open/);
+  }
+});
+
+test("optional playtest bookmarks survive old project and pack round trips and reject invalid bounds", async () => {
+  const { readPack, savePack } = await import("../app/src/pack.ts");
+  const original = example();
+  assert.equal(readProject(serializeProject(original)).bookmarks, undefined);
+  const mark = {
+    time: 6,
+    range: { start: 5, end: 12 },
+    tag: "Too tiring",
+    note: "Late chorus",
+    meter: 9,
+    seed: 3,
+    signature: "abcdef00",
+  };
+  original.bookmarks = [mark];
+  assert.deepEqual(readProject(serializeProject(original)).bookmarks, [mark]);
+  const pack = readPack(
+    savePack({ name: "Original", entries: [{ id: "1", project: original }] }),
+  );
+  assert.deepEqual(pack.entries[0].project.bookmarks, [mark]);
+  for (const patch of [
+    { meter: 11 },
+    { seed: -1 },
+    { signature: 42 },
+    { tag: "?" },
+    { time: 18 },
+    { note: "x".repeat(501) },
+    { range: { start: 4, end: 30 } },
+    { range: { start: 9, end: 5 } },
+  ]) {
+    original.bookmarks = [{ ...mark, ...patch }];
+    assert.throws(() => readProject(serializeProject(original)));
+  }
+});

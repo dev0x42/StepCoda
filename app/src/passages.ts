@@ -1,0 +1,323 @@
+import {
+  leadIn,
+  signature,
+  snapTime,
+  tags,
+  validPassage,
+  type Bookmark,
+  type Passage,
+} from "./passage.ts";
+import type { Chart, Timing } from "./song.ts";
+import "./passages.css";
+
+interface Host {
+  grid: () => Timing;
+  chart: () => (Chart & { seed?: number }) | undefined;
+  duration: () => number;
+  now: () => number;
+  draw: () => void;
+  seek: (time: number) => void;
+  play: () => void;
+  setLoop: (range?: Passage) => void;
+  open: (mark: Bookmark) => boolean;
+  reroll?: (range: Passage) => void;
+  swap?: () => void;
+}
+function stamp(seconds: number) {
+  const tenths = Math.round(seconds * 10);
+  return (
+    Math.floor(tenths / 600) +
+    ":" +
+    String(Math.floor(tenths / 10) % 60).padStart(2, "0") +
+    "." +
+    (tenths % 10)
+  );
+}
+
+export function passageControls(
+  container: HTMLElement,
+  host: Host,
+  initial: Bookmark[] = [],
+) {
+  const panel = document.createElement("div");
+  panel.className = "passages";
+  panel.innerHTML = `
+    <div class="passage-row">
+      <button class="mark-start">Mark start</button>
+      <button class="mark-end">Mark end</button>
+      <button class="loop" aria-pressed="false">Play loop</button>
+      <button class="clear">Clear</button>
+      <button class="reroll-section">Reroll section</button>
+    </div>
+    <div class="passage-row comparison" hidden>
+      <button class="a">A · Current</button><button class="b">B · New</button>
+      <label><input type="checkbox" class="alternate"> Alternate each pass</label>
+    </div>
+    <p class="bounds"></p>
+    <div class="passage-row">
+      <button class="bookmark" aria-keyshortcuts="b">+ Bookmark · B</button>
+      <button class="notes" aria-expanded="false"></button>
+    </div>
+    <p class="feedback" role="status"></p>
+    <div class="marks" hidden></div>`;
+  container.querySelector(".transport")!.after(panel);
+  const get = (name: string) => panel.querySelector<HTMLElement>("." + name)!;
+  const button = (name: string) => get(name) as HTMLButtonElement;
+  const alternate = get("alternate") as HTMLInputElement;
+  const marks = get("marks");
+  const message = get("feedback");
+  const saved = structuredClone(initial);
+  let start: number | undefined,
+    end: number | undefined,
+    loop: Passage | undefined;
+  let comparing = false,
+    trying = false,
+    locked = false,
+    blocked = false;
+  const range = () =>
+    start !== undefined && end !== undefined ? { start, end } : undefined;
+  const setLoop = (next?: Passage) => {
+    loop = next;
+    host.setLoop(next);
+  };
+  function update() {
+    const selected = range();
+    const hasRange = !!selected && validPassage(selected, host.duration());
+    button("loop").disabled = !hasRange;
+    button("loop").textContent = loop ? "End repeat" : "Play loop";
+    button("loop").setAttribute("aria-pressed", String(!!loop));
+    button("clear").disabled =
+      locked || (start === undefined && end === undefined);
+    button("mark-start").disabled = button("mark-end").disabled = locked;
+    button("reroll-section").hidden = !host.reroll || comparing;
+    button("reroll-section").disabled = !hasRange || blocked;
+    get("comparison").hidden = !comparing;
+    alternate.disabled = !loop;
+    button("a").setAttribute("aria-pressed", String(!trying));
+    button("b").setAttribute("aria-pressed", String(trying));
+    const point = (time?: number) => (time === undefined ? "—" : stamp(time));
+    get("bounds").textContent =
+      start === undefined && end === undefined
+        ? "Mark two positions to loop on the beat."
+        : point(start) +
+          " – " +
+          point(end) +
+          (hasRange
+            ? " · " +
+              (end! - start!).toFixed(2) +
+              " s · " +
+              (start! - leadIn(selected!)).toFixed(1) +
+              " s lead-in"
+            : selected
+              ? " · Mark an end after the start."
+              : " · Mark the other boundary.");
+    button("notes").textContent = "Bookmarks (" + saved.length + ")";
+    button("notes").setAttribute("aria-expanded", String(!marks.hidden));
+  }
+  function stop() {
+    if (loop) setLoop();
+    update();
+  }
+  function boundary(first: boolean) {
+    const time = snapTime(host.grid(), host.now(), host.duration());
+    if (first) start = time;
+    else end = time;
+    message.textContent = "";
+    stop();
+    host.draw();
+  }
+  button("mark-start").onclick = () => boundary(true);
+  button("mark-end").onclick = () => boundary(false);
+  function clear() {
+    start = end = undefined;
+    message.textContent = "";
+    stop();
+    host.draw();
+  }
+  button("clear").onclick = clear;
+  button("loop").onclick = () => {
+    if (loop) return stop();
+    setLoop(range());
+    update();
+    host.play();
+  };
+  button("reroll-section").onclick = () => {
+    const selected = range();
+    if (!selected) return;
+    message.textContent = "";
+    try {
+      host.reroll!(selected);
+      if (!loop) setLoop(selected);
+      update();
+    } catch (e) {
+      message.textContent = (e as Error).message;
+    }
+  };
+  button("a").onclick = () => {
+    if (trying) host.swap?.();
+  };
+  button("b").onclick = () => {
+    if (!trying) host.swap?.();
+  };
+
+  function reopen(mark: Bookmark) {
+    if (!host.open(mark)) {
+      message.textContent =
+        "Finish the comparison or restore this meter to open its bookmark.";
+      return;
+    }
+    const chart = host.chart()!;
+    const changed =
+      mark.seed !== (chart.seed ?? 0) ||
+      signature(chart, host.grid()) !== mark.signature;
+    stop();
+    start = mark.range?.start;
+    end = mark.range?.end;
+    if (mark.range && !changed) setLoop(mark.range);
+    if (changed) {
+      start = end = undefined;
+    }
+    // A user can bookmark immediately after setting the end mark. Reopen
+    // that loop at its lead-in instead of seeking past the exclusive end.
+    const outside = loop && (mark.time < leadIn(loop) || mark.time >= loop.end);
+    host.seek(outside ? leadIn(loop!) : mark.time);
+    message.textContent = changed
+      ? "This chart or its timing has changed. Showing the saved time on the current version."
+      : loop
+        ? "Loop restored."
+        : "Bookmark restored.";
+    update();
+  }
+  function renderMarks() {
+    marks.replaceChildren();
+    const help = document.createElement("p");
+    help.textContent = host.reroll
+      ? "Save the project to keep bookmarks."
+      : "Preview bookmarks last until you switch songs or reload.";
+    marks.append(help);
+    for (const mark of saved) {
+      const row = document.createElement("div");
+      row.className = "mark-entry";
+      const open = document.createElement("button");
+      open.textContent =
+        stamp(mark.time) +
+        " · Meter " +
+        mark.meter +
+        " · V" +
+        (mark.seed + 1) +
+        (mark.range ? " · Loop" : "");
+      open.onclick = () => reopen(mark);
+      const tag = document.createElement("select");
+      tag.setAttribute("aria-label", "Bookmark tag");
+      tag.append(...tags.map((t) => new Option(t, t)));
+      tag.value = mark.tag;
+      tag.onchange = () => (mark.tag = tag.value as Bookmark["tag"]);
+      const note = document.createElement("input");
+      note.setAttribute("aria-label", "Bookmark note");
+      note.placeholder = "Optional note";
+      note.maxLength = 500;
+      note.value = mark.note;
+      note.oninput = () => (mark.note = note.value);
+      const remove = document.createElement("button");
+      remove.textContent = "Remove";
+      remove.onclick = () => {
+        saved.splice(saved.indexOf(mark), 1);
+        renderMarks();
+        button("notes").focus();
+      };
+      row.append(open, tag, note, remove);
+      marks.append(row);
+    }
+    update();
+  }
+  function bookmark() {
+    const chart = host.chart();
+    if (!chart) return;
+    const time = host.now(),
+      selected = range();
+    saved.unshift({
+      time,
+      meter: chart.meter,
+      seed: chart.seed ?? 0,
+      signature: signature(chart, host.grid()),
+      tag: "Review",
+      note: "",
+      ...(selected && validPassage(selected, host.duration())
+        ? { range: selected }
+        : {}),
+    });
+    marks.hidden = false;
+    message.textContent = "Bookmarked " + stamp(time) + ".";
+    renderMarks();
+  }
+  button("bookmark").onclick = bookmark;
+  button("notes").onclick = () => {
+    marks.hidden = !marks.hidden;
+    renderMarks();
+  };
+  const events = new AbortController();
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (
+        e.key.toLowerCase() !== "b" ||
+        e.repeat ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        panel.closest("[hidden]") ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest(
+          "textarea,select,input:not([type=range]):not([type=checkbox]),[contenteditable]",
+        )
+      )
+        return;
+      e.preventDefault();
+      bookmark();
+    },
+    { signal: events.signal },
+  );
+  update();
+  return {
+    get loop() {
+      return loop;
+    },
+    get marks() {
+      return { start, end };
+    },
+    snapshot: () => (saved.length ? { bookmarks: structuredClone(saved) } : {}),
+    reset() {
+      clear();
+      marks.hidden = true;
+      saved.length = 0;
+      renderMarks();
+    },
+    show(
+      visible: boolean,
+      { compare = false, isNew = false, section = false, pending = false } = {},
+    ) {
+      panel.hidden = !visible;
+      comparing = compare;
+      trying = isNew;
+      locked = section;
+      blocked = pending;
+      if (!compare) alternate.checked = false;
+      if (!visible && (start !== undefined || end !== undefined)) clear();
+      update();
+    },
+    onSeek(time: number) {
+      if (loop && (time < leadIn(loop) || time >= loop.end)) stop();
+    },
+    onPass() {
+      if (comparing && alternate.checked) host.swap?.();
+    },
+    dispose() {
+      events.abort();
+      panel.remove();
+    },
+  };
+}

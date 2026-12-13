@@ -12,11 +12,15 @@ import {
   patterns,
   type Step,
   type Preferences,
+  styleFor,
+  validStyle,
+  type Style,
   type Frequency,
 } from "./patterns.ts";
-import { customize } from "./customize.ts";
+import { limitStamina, staminaReport } from "./stamina.ts";
+import { customize, randomFor } from "./customize.ts";
 
-export const generatorVersion = "4.0";
+export const generatorVersion = "4.1";
 export interface GeneratedChart extends Chart {
   notes: Step[];
   seed: number;
@@ -220,7 +224,7 @@ export function generateBatch(
   duration: number,
   meters: number[],
   seed = 0,
-  prefs: Preferences = {},
+  preferences: Preferences = {},
 ): Batch {
   if (!Number.isSafeInteger(seed) || seed < 0)
     throw new Error("Invalid variation seed.");
@@ -229,6 +233,8 @@ export function generateBatch(
     meters.some((m) => !Number.isInteger(m) || m < 1 || m > 10)
   )
     throw new Error("Choose at least one meter from 1 to 10.");
+  if (!validStyle(preferences))
+    throw new Error("Invalid pattern or stamina setting.");
   const parts = phrases(grid, attacks, duration);
   const energy = parts.map((p) => p.energy).sort((a, b) => a - b);
   const typical = energy[Math.floor(energy.length * 0.7)];
@@ -250,33 +256,67 @@ export function generateBatch(
   const batch: Batch = { charts: [], failed: [] };
   for (const meter of [...new Set(meters)].sort((a, b) => a - b)) {
     try {
-      const raw = arrange(grid, attacks, duration, plan, typical, meter, prefs);
+      const prefs = styleFor(preferences, meter);
+      const raw = arrange(
+        grid,
+        attacks,
+        duration,
+        plan,
+        typical,
+        meter,
+        prefs,
+        seed,
+      );
       const rows = rowsOf(raw, grid);
       const original = rows.length;
       customize(rows, grid, meter, seed, prefs);
+      const limited =
+        prefs.maxRun !== undefined || prefs.minRecovery !== undefined;
+      const beforeLimits = rows.length;
+      limitStamina(rows, grid, prefs);
+      const trimmed = rows.length < beforeLimits;
       const notes = rows.flatMap((r) => r.steps);
       const totals = counts(scan(rows));
       const banned = patterns.filter((k) => prefs[k] === "None");
       const violations = banned.filter((k) => totals[k] > 0);
       if (violations.length)
-        throw new Error("Could not exclude " + violations.join(", ") + ".");
-      const allowCrossovers = ["Rare", "Sometimes", "Often"].includes(
-        prefs.Crossovers ?? "",
-      );
+        throw new Error(
+          "Could not exclude " +
+            violations.join(", ") +
+            ". Try another variation or relax an exclusion.",
+        );
+      if (limited && rows.length) {
+        const issue = staminaReport(rows, grid, prefs).violations[0];
+        if (issue)
+          throw new Error(
+            "Stamina limit exceeded at " +
+              issue.start.toFixed(1) +
+              " s. Increase the run limit or shorten recovery.",
+          );
+      }
+      const allowCrossovers =
+        prefs.Crossovers !== undefined && prefs.Crossovers !== "None";
       validateFootwork(notes, allowCrossovers);
       // A heavily trimmed chart cannot honestly carry the requested meter.
       // Compare against this song's playable rhythm before exclusions.
       const floor = meter === 10 ? 0.85 : 0.7;
       if (
         !rows.length ||
-        (banned.length && original >= 32 && rows.length < original * floor)
+        ((banned.length || trimmed) &&
+          original >= 32 &&
+          rows.length < original * floor)
       )
         throw new Error(
           "Too few steps remain (" +
             rows.length +
             " of " +
             original +
-            " rows). Try a lower meter or relax the pattern settings.",
+            " rows). " +
+            (trimmed
+              ? "Increase the run limit or shorten recovery."
+              : "Try a lower meter or relax the exclusions for " +
+                banned.join(", ") +
+                "."),
         );
       batch.charts.push({
         meter,
@@ -298,6 +338,7 @@ function cooldown(
   normal: number,
   fast: number,
 ) {
+  if (typeof setting === "number") return fast * (10 / setting);
   switch (setting) {
     case "None":
       return Infinity;
@@ -351,15 +392,23 @@ function arrange(
   plan: (Phrase & { motif: string; recovery: boolean })[],
   typical: number,
   meter: number,
-  prefs: Preferences,
+  prefs: Style,
+  seed: number,
 ) {
   const target = profiles[String(meter) as keyof typeof profiles];
-  const jumpDelay = cooldown(
+  const chance = randomFor(seed + 41, meter);
+  const jumpSpacing = cooldown(
     prefs.Jumps,
     meter === 7 ? 3.2 : 60 / target.jumpsPerMinute,
     1.8,
   );
+  const nextDelay = () =>
+    typeof prefs.Jumps === "number"
+      ? Math.max(1.8, jumpSpacing * (0.75 + 0.5 * chance()))
+      : jumpSpacing;
+  let jumpDelay = nextDelay();
   const holdDelay = cooldown(prefs.Holds, 12, 4);
+  const numericHolds = typeof prefs.Holds === "number";
   const notes: Step[] = [];
   const feet = new Footwork();
   let previous = -Infinity,
@@ -382,12 +431,16 @@ function arrange(
     const from = timeAtBeat(grid, part.start);
     const span = timeAtBeat(grid, part.start + 8) - from;
     const { motif, recovery } = part;
+    const openStream =
+      typeof prefs.Streams === "number" && prefs.Streams > 5
+        ? chance() < (prefs.Streams - 5) / 5
+        : prefs.Streams === "Often";
     const breaks = relief(
       meter,
       part.start,
       recovery,
       duration > 150,
-      prefs.Streams,
+      openStream ? "Often" : prefs.Streams,
     );
     const rate =
       meter === 7
@@ -405,7 +458,7 @@ function arrange(
     const fast = timeAtBeat(grid, part.start + 1) - from <= 0.35;
     const phase = part.start % 32;
     const clearBeat = (slot: number) => {
-      if (!fast || meter < 7 || prefs.Streams === "Often") return false;
+      if (!fast || meter < 7 || openStream) return false;
       const middle = Math.abs(slot - 6) <= 1;
       const ending = slot >= 13;
       if (recovery) return middle;
@@ -553,12 +606,14 @@ function arrange(
       if (jump) {
         notes.push(...feet.jump(beat, gap));
         lastJump = seconds;
+        jumpDelay = nextDelay();
       } else {
         const note = feet.step(beat, motif[i % motif.length]);
         // A second, shorter freeze can frame the start of a quiet phrase.
         // Release halfway between the free-foot tap and the next step.
         if (
           prefs.Holds === "Often" &&
+          prefs.freeFoot !== 0 &&
           meter >= 6 &&
           recovery &&
           i === 0 &&
@@ -575,6 +630,7 @@ function arrange(
             note.endBeat = release;
         }
         if (
+          !numericHolds &&
           meter >= 3 &&
           recovery &&
           i === chosen.length - 1 &&
@@ -588,7 +644,11 @@ function arrange(
           const entry = notes.at(-1);
           const release = beat + 1;
           const cycle = meter >= 8 ? 3 : 2;
-          const layered = meter >= 6 && (holds + 1) % cycle !== 0;
+          const layered =
+            meter >= 6 &&
+            (typeof prefs.freeFoot === "number"
+              ? chance() < prefs.freeFoot / 10
+              : (holds + 1) % cycle !== 0);
           const canSustain =
             layered &&
             entry &&
@@ -612,5 +672,64 @@ function arrange(
   }
   if (!notes.length)
     throw new Error("No playable steps found. Check the first beat and tempo.");
+  if (numericHolds && meter >= 3)
+    placeHolds(notes, grid, duration, meter, holdDelay, prefs, seed);
   return notes;
+}
+
+// A freeze ends on the grid before the following landing. Reserve a
+// single optional tap for the other foot, never a jump inside a hold.
+function placeHolds(
+  notes: Step[],
+  grid: Timing,
+  duration: number,
+  meter: number,
+  delay: number,
+  prefs: Style,
+  seed: number,
+) {
+  const rows = rowsOf(notes, grid);
+  const random = randomFor(seed + 73, meter);
+  const activity =
+    typeof prefs.freeFoot === "number"
+      ? prefs.freeFoot / 10
+      : meter >= 8
+        ? 2 / 3
+        : 0.5;
+  let after = rows[0].time + random() * delay;
+  for (let i = 0; i < rows.length - 1; i++) {
+    const row = rows[i],
+      next = rows[i + 1],
+      following = rows[i + 2];
+    if (row.time < after || row.steps.length !== 1 || row.beat % 0.5 !== 0)
+      continue;
+    const head = row.steps[0];
+    const layered =
+      meter >= 6 &&
+      random() < activity &&
+      following &&
+      next.steps.length === 1 &&
+      next.steps[0].foot !== head.foot &&
+      next.steps[0].lane !== head.lane &&
+      next.time - row.time >= 0.2 &&
+      next.time - row.time <= 0.75 &&
+      following.time - next.time >= 0.26;
+    const last = layered ? next : row;
+    const exit = layered ? following : next;
+    // Favor a full beat when the phrase has air, then try shorter tails.
+    for (const length of [1, 0.75, 0.5, 0.25]) {
+      const end = last.beat + length,
+        time = timeAtBeat(grid, end);
+      if (
+        time > duration - 0.25 ||
+        time > exit.time - 0.13 ||
+        time - row.time > 1.6 ||
+        time - last.time < (layered ? 0.13 : 0.23)
+      )
+        continue;
+      head.endBeat = end;
+      after = row.time + delay * (0.75 + random() * 0.5);
+      break;
+    }
+  }
 }

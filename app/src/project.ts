@@ -1,3 +1,4 @@
+import { validBookmark, type Bookmark } from "./passage.ts";
 import {
   validateFootwork,
   validateEditedSteps,
@@ -9,10 +10,8 @@ import {
   counts,
   scan,
   rowsOf,
-  patterns,
-  frequencies,
+  validStyle,
   type Preferences,
-  type Pattern,
 } from "./patterns.ts";
 import { timeAtBeat, type Timing } from "./song.ts";
 import { withAnchors, type Anchor } from "./timing.ts";
@@ -39,6 +38,7 @@ export interface SavedSet extends Configuration {
   seeds: Record<number, number>;
 }
 export interface Project {
+  bookmarks?: Bookmark[];
   source: { name: string; sha256: string; duration: number };
   metadata: { title: string; artist: string };
   detected: Pick<Analysis, "timing" | "review">;
@@ -130,10 +130,7 @@ export function checkChoices(c: Pick<Configuration, "meters" | "prefs">) {
       c.meters.length <= 10 &&
       c.meters.every((m, i) => validMeter(m) && (!i || m > c.meters[i - 1])),
   );
-  check(c.prefs && typeof c.prefs === "object" && !Array.isArray(c.prefs));
-  for (const [key, value] of Object.entries(c.prefs)) {
-    check(patterns.includes(key as Pattern) && frequencies.includes(value));
-  }
+  check(validStyle(c.prefs));
 }
 
 // Manual edits and reopened projects use the same event-derived statistics.
@@ -187,6 +184,11 @@ export function readProject(text: string): Project {
           (t) => Number.isFinite(t) && t >= 0 && t <= duration,
         ),
     );
+    if (p.bookmarks !== undefined)
+      check(
+        Array.isArray(p.bookmarks) &&
+          p.bookmarks.every((b) => validBookmark(b, duration)),
+      );
     if (p.draft !== undefined) config(p.draft, duration);
     const set = p.accepted;
     check(set || p.draft);

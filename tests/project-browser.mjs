@@ -76,9 +76,9 @@ export async function testProject(page, track) {
     await find("#pin").press("Enter");
     await find("#follow").press("Space");
     await press("Tab");
-    await focus("#pattern-Jumps");
-    await press("n");
-    assert.equal(await find("#pattern-Jumps").inputValue(), "None");
+    await focus("#pattern-scope");
+    await find("#pattern-Jumps").press("Home");
+    assert.equal(await find("#pattern-Jumps").inputValue(), "0");
     await find("#generate").press("Enter");
     await focus("#keep-set");
     assert.ok(await find("#save-project").isDisabled());
@@ -100,6 +100,7 @@ export async function testProject(page, track) {
   assert.equal(await find("#view").innerText(), "Watch · Meter 9");
   await find("#position").fill(fixture ? "8" : "34");
   const alive = path.endsWith("Alive (Nightmare) - Kid Cudi.mp3");
+  const estimate = await find("#difficulty strong").innerText();
   const file = await save(
     fixture
       ? "test-results/Review - Mix.ddr.json"
@@ -116,7 +117,7 @@ export async function testProject(page, track) {
     assert.equal(file.name, "Review - Mix.ddr.json");
     assert.match(expected, /#TITLE:Review - Mix;\n#ARTIST:Artist 1;/);
     assert.equal(project.accepted.charts.find((c) => c.meter === 9).seed, 1);
-    assert.equal(project.accepted.prefs.Jumps, "None");
+    assert.equal(project.accepted.prefs.Jumps, 0);
     assert.equal(project.accepted.settings.pins[0].beat, 8);
     const practice = find("#editor .practice input[type=checkbox]");
     await practice.press("Space");
@@ -189,6 +190,19 @@ export async function testProject(page, track) {
   );
   assert.equal(await find("#view").innerText(), "Watch · Meter 9");
   assert.equal(+(await find("#position").inputValue()), project.position);
+  assert.equal(await find("#difficulty strong").innerText(), estimate);
+  await find("#difficulty summary").click();
+  const passage = find("#difficulty button").first();
+  const [minutes, seconds] = (await passage.innerText()).split(":").map(Number);
+  await passage.click();
+  assert.ok(
+    Math.abs(
+      +(await find("#position").inputValue()) -
+        Math.max(0, minutes * 60 + seconds - 1),
+    ) < 1,
+  );
+  await find("#difficulty summary").click();
+  await find("#position").fill(String(project.position));
   assert.deepEqual(
     readProject((await save()).buffer.toString()).accepted,
     project.accepted,
@@ -214,7 +228,7 @@ export async function testProject(page, track) {
   }
   if (fixture) {
     await find("#back").press("Enter");
-    assert.equal(await find("#pattern-Jumps").inputValue(), "None");
+    assert.equal(await find("#pattern-Jumps").inputValue(), "0");
     assert.match(await find("#sections").innerText(), /Pinned 8/);
     await find("#later").press("Enter");
     await find("#requested input").first().press("Space");

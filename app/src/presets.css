@@ -1,0 +1,161 @@
+.presets {
+  width: min(490px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  border: 1px solid #bbcabb;
+  border-radius: 18px;
+  padding: clamp(16px, 4vw, 24px);
+  background: #fafbf6;
+  color: #213e32;
+  box-shadow: 0 16px 70px #11241c40;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.presets::backdrop {
+  background: #10241b88;
+}
+.presets h2 {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+.presets h3 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+.presets p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #4d6356;
+  margin: 10px 0;
+}
+.presets p:empty {
+  display: none;
+}
+.preset-row,
+.preset-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.preset-row:first-child {
+  justify-content: space-between;
+}
+.preset-row:last-child {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.presets button,
+.presets select,
+#preset-name {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  border: 1px solid #b6c6b7;
+  font: inherit;
+  font-weight: 600;
+}
+.presets button:hover {
+  box-shadow: 0 0 0 1px #47705b;
+}
+.presets .primary,
+#preset-new {
+  background: #244536;
+  color: white;
+  border-color: #244536;
+}
+#preset-library .preset-row button {
+  flex: auto;
+}
+#preset-close {
+  border: 0;
+  background: transparent;
+}
+#preset-saved,
+#preset-preview,
+#preset-form,
+#preset-empty {
+  border-top: 1px solid #d0dace;
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.presets label {
+  font-size: 13px;
+  font-weight: 650;
+}
+.presets select,
+#preset-name {
+  display: block;
+  width: 100%;
+  margin: 6px 0 10px;
+  font-size: 16px;
+}
+#preset-name {
+  font-weight: 400;
+}
+#preset-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#preset-option input {
+  accent-color: #244536;
+  width: 17px;
+  height: 17px;
+}
+.preset-tools {
+  gap: 4px;
+  justify-content: space-between;
+}
+.preset-tools button {
+  padding: 6px 4px;
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+}
+#preset-delete,
+#preset-error,
+.presets .warning {
+  color: #9c3527;
+}
+.presets .danger {
+  background: #9c3527;
+  border-color: #9c3527;
+}
+#preset-changes {
+  background: #edf2e8;
+  padding: 7px 13px;
+  border-radius: 10px;
+  font-size: 13px;
+  max-height: min(30dvh, 235px);
+  overflow: auto;
+}
+#preset-changes div {
+  display: flex;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 6px 0;
+}
+#preset-changes div + div {
+  border-top: 1px solid #d3dece;
+}
+#preset-changes strong {
+  text-align: right;
+}
+#preset-status {
+  font-weight: 650;
+  color: #28633d;
+}
+
+@media (max-width: 420px) {
+  .preset-tools {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #preset-export {
+    grid-column: span 2;
+    background: #edf2e8;
+  }
+}

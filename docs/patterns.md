@@ -1,6 +1,15 @@
 # Pattern controls and counts
 
-Clear **Follow Recommendations** to adjust any of nine patterns for the selected meters. Leave individual controls on Recommended to follow the generator. None forbids a match anywhere in the accepted chart, even at a phrase boundary. Rare, Sometimes and Often steer how frequently eligible passages are used. The song, meter, free feet and other exclusions limit what fits. Requested patterns can overlap.
+Choose **Customize** for a song or in the pack defaults. With **Follow Recommendations** enabled, every pattern follows the song and meter.
+
+- **0** excludes a pattern everywhere in a generated chart, including across phrase boundaries.
+- **1–10** control how often the generator tries a move where it fits. **5** is moderate. **10** looks for frequent opportunities. The same value can produce different counts on different songs. Meter, tempo, free feet and overlapping patterns all affect placement.
+- **Auto** follows the meter and phrase. It can give a different result from 5. Earlier projects that used named frequencies retain their settings and saved steps.
+- **Shared** inherits the current shared value. For example, set Jumps to 0 under **Shared settings**, then select meter 9 and choose **Auto** for Jumps. Only the 9 can have jumps. **Reset meter** makes it inherit the shared choices again.
+
+Set **Holds** to control freeze starts. At meters 6 and up, **Steps during freezes** controls how often the free foot taps another panel while the hold continues. Set activity to 0 for resting freezes or 10 to favor a tap whenever one fits. A hold still requires time to release safely before the next landing.
+
+In Watch, open **Pattern counts & stamina**. Each row shows the requested setting, the number of matches and the rate per minute between the first and last landings. The same passage may count toward more than one pattern. Manual edits update the counts and can exceed generation limits.
 
 ## What the app counts
 
@@ -18,10 +27,17 @@ A row is one landing time. A single tap is a row with one ordinary tap. A hold h
 | Drills | Six close, alternating single taps on two panels with equal beat spacing. Eight such taps also form a stream. |
 | Crossovers | An intended left foot on Right or right foot on Left. The generator stores the intended foot internally. The player can choose different footing on the pad. |
 
-For example, at 120 BPM, Left–Right repeated four times on consecutive eighths matches both Drills and Streams. With Streams set to None, any drill that would extend into an eight-step alternating stream is ineligible. The checks run on candidate patterns and on the final combined chart. See [pattern tests](../tests/patterns.test.mjs).
+For example, at 120 BPM, Left–Right repeated four times on consecutive eighths matches both Drills and Streams. With Streams set to 0, any drill that would extend into an eight-step alternating stream is ineligible. The checks run on candidate patterns and on the final combined chart. See [pattern tests](../tests/patterns.test.mjs).
 
 ## Reading effort
 
-The fast-run display measures physical workload across all landings, including jumps and hold heads. It uses the 350 ms threshold regardless of beat division or intended foot. This is why a chart can show zero Streams while still having a sustained fast passage.
+**Streams** controls the frequency of alternating tap sequences. **Stamina** measures elapsed time between landings across tempo changes. Jumps and freeze starts count as landings. This is why a chart can show zero Streams and still have a sustained fast passage.
 
-The current difficulty safeguard is provisional. For a chart with at least 32 rows before thinning and one or more exclusions, the generator flags a result that retains less than 85% of the initial rows on meter 10 or 70% on lower meters. Retry changes the seed under the same rules. If a meter keeps failing, change the shared preferences or choose a lower meter. Successful meters remain available.
+| Control | Range | How it works |
+| --- | --- | --- |
+| Maximum fast run | Auto or 0.5–30 s | Measure from first to last landing while successive gaps stay at or below 350 ms. |
+| Minimum recovery | Auto or 0.25–5 s | After at least eight fast landings, allow this much time with both feet free before the next landing. A continuing hold delays the start of recovery. |
+
+Both sliders move in quarter-second steps. Auto leaves that limit unconstrained. Use the arrow keys for small changes and Enter to select the displayed slider position. In Watch, select a run, recovery or flagged violation to jump to the passage with a short lead-in. A chart with no sustained run followed by another landing has no recovery gap to measure.
+
+The current difficulty safeguard is provisional. For a chart with at least 32 rows before thinning and exclusions or cuts for stamina, the generator flags a result that retains less than 85% of the initial rows on meter 10 or 70% on lower meters. Retry changes the seed under the same rules. If a meter keeps failing, try a longer run, shorter recovery or fewer exclusions on that meter. Successful meters remain available.

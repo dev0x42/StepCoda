@@ -1,9 +1,22 @@
 import { timeAtBeat, type Chart, type Timing, type Note } from "./song.ts";
 
+// Use the same microsecond tolerance as the pattern detectors so rounding
+// at exactly 350 ms cannot split a run.
+export const fastGap = 0.350001;
+
 // Count simultaneous arrows once for speed and separately for coordination.
 // A run continues while successive steps are at most 350 ms apart.
 // Recovery counts only the portion of a free gap beyond half a second.
 export function effort(
+  chart: Chart,
+  grid: Timing,
+  stops: { beat: number; seconds: number }[] = [],
+) {
+  return measureEffort(chart, grid, stops).stats;
+}
+
+// Keep passage locations separate from the numeric profile used for calibration.
+export function measureEffort(
   chart: Chart,
   grid: Timing,
   stops: { beat: number; seconds: number }[] = [],
@@ -21,7 +34,28 @@ export function effort(
   }
   const beats = [...rows.keys()];
   const times = beats.map(seconds);
-  const span = Math.max(1, times.at(-1)! - times[0]);
+  const activeSeconds = times.at(-1)! - times[0];
+  const span = Math.max(1, activeSeconds);
+  const jumpTimes: number[] = [];
+  let jumpLeft = 0,
+    jumpPeak = 0,
+    heldSteps = 0,
+    quickRepeats = 0;
+  let longestGap = 0,
+    longestGapStart = times[0],
+    busyStart = times[0],
+    longestBusy = 0;
+  const moments = {
+    peak: times[0],
+    run: times[0],
+    jumps: times[0],
+    hold: times[0],
+    heldStep: times[0],
+    repeat: times[0],
+    busy: times[0],
+  };
+  let longestHold = 0;
+  const lastPanel = [-Infinity, -Infinity, -Infinity, -Infinity];
   let left = 0,
     peak = 0,
     run = 0,
@@ -36,19 +70,55 @@ export function effort(
   for (const [i, beat] of beats.entries()) {
     const now = times[i];
     while (now - times[left] >= 2) left++;
-    peak = Math.max(peak, i - left + 1);
-    if (i && now - times[i - 1] > 0.35) run = i;
+    if (i - left + 1 > peak) {
+      peak = i - left + 1;
+      moments.peak = times[left];
+    }
+    if (i && now - times[i - 1] > fastGap) run = i;
     // Count every row in a sustained run once, including its first seven.
     // Jumps and hold heads still cost effort even when a tap stream ends.
     if (i - run === 7) fastRows += 8;
     else if (i - run > 7) fastRows++;
-    longest = Math.max(longest, now - times[run]);
+    if (now - times[run] > longest) {
+      longest = now - times[run];
+      moments.run = times[run];
+    }
+    if (now - freeAt > longestGap) {
+      longestGap = now - freeAt;
+      longestGapStart = freeAt;
+    }
+    if (now - freeAt > 0.5) busyStart = now;
+    if (now - busyStart > longestBusy) {
+      longestBusy = now - busyStart;
+      moments.busy = busyStart;
+    }
+    if (now < freeAt) {
+      if (!heldSteps) moments.heldStep = now;
+      heldSteps++;
+    }
     rest += Math.max(0, now - freeAt - 0.5);
     const lanes = rows.get(beat)!;
-    for (const note of lanes)
-      freeAt = Math.max(freeAt, seconds(note.endBeat ?? beat));
+    for (const note of lanes) {
+      const end = note.endBeat === undefined ? now : seconds(note.endBeat);
+      if (end - now > longestHold) {
+        longestHold = end - now;
+        moments.hold = now;
+      }
+      freeAt = Math.max(freeAt, end);
+      if (now - lastPanel[note.lane] <= fastGap) {
+        if (!quickRepeats) moments.repeat = lastPanel[note.lane];
+        quickRepeats++;
+      }
+      lastPanel[note.lane] = now;
+    }
     if (lanes.length > 1) {
       jumps++;
+      jumpTimes.push(now);
+      while (now - jumpTimes[jumpLeft] >= 4) jumpLeft++;
+      if (jumps - jumpLeft > jumpPeak) {
+        jumpPeak = jumps - jumpLeft;
+        moments.jumps = jumpTimes[jumpLeft];
+      }
       leftFoot = rightFoot = Math.min(leftFoot, rightFoot);
     } else {
       [leftFoot, rightFoot] = [
@@ -57,7 +127,11 @@ export function effort(
       ];
     }
   }
-  return {
+  const stats = {
+    activeSeconds,
+    jumpPeak,
+    heldStepsPerMinute: (heldSteps * 60) / span,
+    quickRepeatsPerMinute: (quickRepeats * 60) / span,
     rowsPerSecond: beats.length / span,
     peakTwoSeconds: peak,
     runSeconds: longest,
@@ -68,5 +142,13 @@ export function effort(
     offbeat: beats.filter((b) => !Number.isInteger(b)).length / beats.length,
     fine: beats.filter((b) => !Number.isInteger(b * 2)).length / beats.length,
     repeatsPerMinute: (Math.min(leftFoot, rightFoot) * 60) / span,
+  };
+  return {
+    stats,
+    moments,
+    rows: beats.length,
+    longestBusy,
+    longestGap,
+    longestGapStart,
   };
 }

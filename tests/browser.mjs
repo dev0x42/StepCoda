@@ -1,3 +1,5 @@
+import { testPassages } from "./passage-browser.mjs";
+import { testPresets } from "./presets-browser.mjs";
 import { testPack } from "./pack-browser.mjs";
 import { testEdit } from "./edit-browser.mjs";
 import { testProject } from "./project-browser.mjs";
@@ -40,6 +42,9 @@ try {
   );
   const duration = await page.locator("audio").evaluate((a) => a.duration);
   assert.ok(Math.abs(duration - 16) < 0.08);
+  const previewEstimate = page.locator("#preview-difficulty strong");
+  const demoEstimate = await previewEstimate.innerText();
+  assert.match(demoEstimate, /^Target 7 · Estimated \d+\.\d$/);
   const count = await page.getByRole("radio").count();
   assert.equal(count, 4);
   for (const meter of [7, 8, 9, 10]) {
@@ -52,7 +57,11 @@ try {
       "Meter " + meter,
     );
   }
-  await page.getByRole("button", { name: "Play", exact: false }).click();
+  assert.match(
+    await page.locator("#preview-difficulty summary").innerText(),
+    /Only 6 reference 10s/,
+  );
+  await page.locator("#play").click();
   await page.waitForFunction(
     () => document.querySelector("audio").currentTime > 0.25,
   );
@@ -102,6 +111,7 @@ try {
   await page.waitForFunction(
     () => document.querySelector("audio").readyState >= 2,
   );
+  assert.equal(await previewEstimate.innerText(), demoEstimate);
   assert.ok(await page.locator("#quiet").isChecked());
   assert.ok(await page.locator("audio").evaluate((a) => a.muted));
   const practice = page.locator("#preview .practice input[type=checkbox]");
@@ -293,16 +303,19 @@ try {
     ),
   );
   await page.setViewportSize({ width: 1120, height: 850 });
-  assert.equal(await page.locator("#pattern-list select").count(), 9);
-  await page.locator("#pattern-Jumps").selectOption("None");
-  await page.locator("#pattern-Holds").selectOption("Often");
+  assert.equal(
+    await page.locator("#pattern-list input[type=range]").count(),
+    12,
+  );
+  await page.locator("#pattern-Jumps").fill("0");
+  await page.locator("#pattern-Holds").fill("10");
   await page.locator("#generate").click();
   assert.ok(await page.locator("#save-chart").isDisabled());
   await page.locator("#revert").click();
   await page.locator("#back").click();
   assert.ok(await page.locator("#follow").isChecked());
   await page.locator("#follow").uncheck();
-  await page.locator("#pattern-Jumps").selectOption("None");
+  await page.locator("#pattern-Jumps").fill("0");
   await page.locator("#generate").click();
   await page.locator("#keep-set").click();
   await page.locator("#available").getByText("9", { exact: true }).click();
@@ -402,7 +415,7 @@ try {
   if (process.env.DDR_TEST_TRACK) {
     await generate(process.env.DDR_TEST_TRACK);
     await page.locator("#follow").uncheck();
-    await page.locator("#pattern-Streams").selectOption("None");
+    await page.locator("#pattern-Streams").fill("0");
     await page.screenshot({ path: "test-results/custom.png", fullPage: true });
     await page.locator("#generate").click();
     await page.locator("#keep-set").click();
@@ -465,6 +478,8 @@ try {
     await testProject(page, process.env.DDR_TEST_TRACK);
   await testEdit(page);
   await testPack(page);
+  await testPresets(page);
+  await testPassages(page);
   assert.deepEqual(errors, []);
   console.log(
     "Production app completed with only the local preview server allowed.",

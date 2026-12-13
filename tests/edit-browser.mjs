@@ -29,6 +29,7 @@ export async function testEdit(page) {
     await el("#generated").waitFor();
   }
   const selected = (p) => p.accepted.charts.find((c) => c.meter === p.selected);
+  const estimate = () => el("#difficulty strong").innerText();
   const details = () => el("#chart-details").innerText();
   const readout = () => el("#edit-readout").innerText();
   async function point(p, beat, lane) {
@@ -73,9 +74,13 @@ export async function testEdit(page) {
   await el("#position").fill("8.5");
   await el("#edit-tools").scrollIntoViewIfNeeded();
   assert.match(await details(), /2 arrows/);
+  const originalEstimate = await estimate();
+  assert.match(originalEstimate, /^Target 9 · Estimated \d+\.\d$/);
   await el("#palette button").nth(2).click();
   assert.match(await details(), /3 arrows/);
+  assert.notEqual(await estimate(), originalEstimate);
   await press("Control+z");
+  assert.equal(await estimate(), originalEstimate);
   await canvas.focus();
   await press("ArrowLeft");
   await press("Enter");
@@ -246,10 +251,23 @@ export async function testEdit(page) {
   await click("edit-toggle");
   assert.equal(await el("#snap-step").inputValue(), "0.125");
   await click("edit-toggle");
+  const editedEstimate = await estimate();
   await click("reroll");
+  const alternative = await estimate();
+  assert.match(
+    await el("#difficulty .effort-change").innerText(),
+    /Current .* → New /,
+  );
+  assert.notEqual(alternative, editedEstimate);
+  await click("swap");
+  assert.equal(await estimate(), editedEstimate);
+  await click("swap");
+  assert.equal(await estimate(), alternative);
   assert.match(await el("#keep").innerText(), /Replace edited 9/);
   assert.ok(await el("#edit-toggle").isDisabled());
   await click("discard");
+  assert.equal(await estimate(), editedEstimate);
+  assert.equal(await el("#difficulty .effort-change").count(), 0);
   assert.deepEqual(selected(await snapshot()), data);
   await click("back");
   await click("later");
@@ -257,6 +275,81 @@ export async function testEdit(page) {
   assert.match(await el("#set-label").innerText(), /manual edits on 9/);
   await click("revert");
   assert.deepEqual(selected(await snapshot()), data);
+  // Only meter 8 changes. The edited hand step and the seed of 9 must survive.
+  const beforeStyle = await snapshot();
+  assert.equal(beforeStyle.accepted.seeds[9], edited.accepted.seeds[9] + 1);
+  await click("back");
+  await el("#pattern-settings")
+    .getByRole("button", { name: "Customize" })
+    .click();
+  await el("#pattern-Jumps").fill("0");
+  await el("#pattern-scope").selectOption("8");
+  await el("#pattern-list")
+    .getByRole("button", { name: "Auto for Jumps" })
+    .click();
+  assert.equal(
+    await el("#pattern-Jumps").getAttribute("aria-valuetext"),
+    "Auto",
+  );
+  await el("#pattern-list")
+    .getByRole("button", { name: "Use shared setting for Jumps" })
+    .click();
+  assert.equal(
+    await el("#pattern-Jumps").getAttribute("aria-valuetext"),
+    "Shared, 0",
+  );
+  await el("#pattern-scope").selectOption("0");
+  await el("#pattern-list")
+    .getByRole("button", { name: "Auto for Jumps" })
+    .click();
+  await el("#pattern-scope").selectOption("8");
+  await el("#pattern-Holds").press("End");
+  await el("#pattern-freeFoot").press("Home");
+  await el("#pattern-list")
+    .getByRole("button", { name: /Stamina/ })
+    .click();
+  await el("#pattern-maxRun").fill("3.5");
+  await el("#pattern-minRecovery").press("Enter");
+  assert.match(await el("#impact").innerText(), /changes to 8 before/);
+  await click("generate");
+  assert.equal(await el("#set-label").innerText(), "Review new steps for 8.");
+  await click("keep-set");
+  const revised = await snapshot();
+  assert.equal(revised.selected, 8);
+  for (const c of edited.accepted.charts.filter((c) => c.meter !== 8)) {
+    assert.deepEqual(
+      revised.accepted.charts.find((n) => n.meter === c.meter),
+      c,
+    );
+    assert.equal(
+      revised.accepted.seeds[c.meter],
+      beforeStyle.accepted.seeds[c.meter],
+    );
+  }
+  assert.deepEqual(revised.accepted.prefs, {
+    overrides: { 8: { Holds: 10, freeFoot: 0, maxRun: 3.5, minRecovery: 1 } },
+  });
+  await open(revised);
+  await el("#pattern-report summary").click();
+  assert.match(await el("#counts").innerText(), /Holds · 10/);
+  assert.match(await el("#pace-review").innerText(), /Longest fast run/);
+  await el("#pace-review button").first().click();
+  await click("back");
+  await el("#pattern-scope").selectOption("8");
+  assert.equal(await el("#pattern-Holds").inputValue(), "10");
+  await el("#pattern-list")
+    .getByRole("button", { name: /Stamina/ })
+    .click();
+  assert.equal(await el("#pattern-maxRun").inputValue(), "3.5");
+  await el("#pattern-list")
+    .getByRole("button", { name: "Reset meter" })
+    .click();
+  assert.match(
+    await el("#pattern-maxRun").getAttribute("aria-valuetext"),
+    /Shared, Auto/,
+  );
+  await click("cancel-settings");
+  assert.deepEqual((await snapshot()).accepted, revised.accepted);
   console.log(
     "Edit passed: 16ths, 32nds, matching four-panel colors, hand warnings, hold creation and resizing, collisions, undo, per-meter save, regeneration review and SSC.",
   );

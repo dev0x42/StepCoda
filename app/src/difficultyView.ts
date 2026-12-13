@@ -1,0 +1,85 @@
+import { estimateDifficulty } from "./difficulty.ts";
+import type { Chart, Timing } from "./song.ts";
+
+export function showDifficulty(
+  panel: HTMLElement,
+  chart: Chart,
+  grid: Timing,
+  seek: (seconds: number) => void,
+  comparison?: string,
+) {
+  const { estimate, reasons, referenceCount, topCount, stats, rows } =
+    estimateDifficulty(chart, grid);
+  const summary = document.createElement("summary");
+  const reading = document.createElement("strong");
+  reading.textContent =
+    "Target " + chart.meter + " · Estimated " + (estimate?.toFixed(1) ?? "—");
+  const note = document.createElement("span");
+  const warnings = ["Provisional"];
+  if (chart.meter === 10 || (estimate ?? 0) >= 9.5)
+    warnings.push("Only " + topCount + " reference 10s");
+  if (stats.activeSeconds < 45 || rows < 16) warnings.push("Short sample");
+  else if (stats.activeSeconds > 150) warnings.push("Long song");
+  note.textContent = warnings.join(" · ");
+  summary.append(reading, note);
+  if (comparison) {
+    const line = document.createElement("span");
+    line.className = "effort-change";
+    line.textContent = comparison;
+    summary.append(line);
+  }
+  panel.replaceChildren(summary);
+  const basis = document.createElement("p");
+  panel.append(basis);
+  if (estimate === undefined) {
+    basis.textContent =
+      "Add steps at two or more different times to estimate effort.";
+    return;
+  }
+  basis.textContent =
+    "Compared with " +
+    referenceCount +
+    " reference charts at meter " +
+    chart.meter +
+    ".";
+  const factors = document.createElement("div");
+  factors.className = "effort-factors";
+  panel.append(factors);
+  const top = reasons.slice(0, 4);
+  if (!top.some((r) => r.time !== undefined)) {
+    const passage = reasons.find((r) => r.time !== undefined);
+    if (passage) top[3] = passage;
+  }
+  for (const { time, difference, detail } of top) {
+    const row = document.createElement("div");
+    const impact = document.createElement("b");
+    impact.textContent =
+      Math.abs(difference) < 0.005
+        ? "Similar"
+        : difference > 0
+          ? "Harder"
+          : "Easier";
+    impact.className = difference > 0.005 ? "higher" : "";
+    row.append(impact, document.createTextNode(detail));
+    if (time !== undefined) {
+      const button = document.createElement("button");
+      const t = Math.max(0, Math.floor(time));
+      button.type = "button";
+      button.textContent =
+        Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+      button.setAttribute(
+        "aria-label",
+        "Watch at " + button.textContent + " · " + detail,
+      );
+      button.onclick = () => seek(Math.max(0, time - 1));
+      row.append(button);
+    }
+    factors.append(row);
+  }
+  const foot = document.createElement("p");
+  foot.textContent =
+    "Times jump to the passage with a one-second lead-in. The decimal helps compare charts. Pad ratings may differ. Export keeps meter " +
+    chart.meter +
+    ".";
+  panel.append(foot);
+}

@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { timeAtBeat } from "../app/src/song.ts";
+import { readProject } from "../app/src/project.ts";
+
+export async function testPassages(page) {
+  const fixture = "app/public/audio/signal-relay.mp3";
+  const el = (id) => page.locator("#" + id);
+  const tool = (name) => page.locator("#editor .passages ." + name);
+  const click = (id) => el(id).click();
+  const pos = async () => Number(await el("position").inputValue());
+  async function save() {
+    const ready = page.waitForEvent("download");
+    await click("save-project");
+    return readProject((await readFile(await (await ready).path())).toString());
+  }
+  await page.reload();
+  await page.setViewportSize({ width: 1120, height: 850 });
+  await el("quiet").check();
+  const demo = (name) => page.locator("#preview .passages ." + name);
+  await page.waitForFunction(
+    () => document.querySelector("audio").readyState >= 2,
+  );
+  await el("seek").fill("15.3");
+  await demo("mark-start").click();
+  await el("seek").fill("16");
+  await demo("mark-end").click();
+  await demo("bookmark").click();
+  await demo("mark-entry button").first().click();
+  assert.equal(await demo("loop").getAttribute("aria-pressed"), "true");
+  await click("play");
+  await page.waitForFunction(
+    () => document.querySelector("audio").currentTime > 15.7,
+  );
+  await page.waitForFunction(
+    () => document.querySelector("audio").currentTime < 15,
+  );
+  assert.equal(await page.locator("audio").evaluate((a) => a.paused), false);
+  await click("play");
+  await demo("clear").click();
+  await el("file").setInputFiles(fixture);
+  await el("generated").waitFor();
+  await el("available").locator('input[value="9"]').check();
+  const original = await save();
+  async function mark(start, end) {
+    await el("position").fill(String(start));
+    await tool("mark-start").click();
+    await el("position").fill(String(end));
+    await tool("mark-end").click();
+  }
+  await mark(6.04, 10.14);
+  assert.match(await tool("bounds").innerText(), /0:06.0.*0:10.1/);
+  await el("position").fill("8.4");
+  await page.keyboard.press("b");
+  await tool("mark-entry select").selectOption("Too tiring");
+  await tool("mark-entry input").fill("Check the ");
+  await page.keyboard.type("break");
+  assert.equal(await tool("mark-entry").count(), 1);
+  const marked = await save();
+  assert.equal(marked.bookmarks.length, 1);
+  assert.equal(marked.bookmarks[0].tag, "Too tiring");
+  assert.equal(marked.bookmarks[0].time, 8.4);
+  assert.deepEqual(marked.accepted, original.accepted);
+  await tool("notes").click();
+  await tool("reroll-section").click();
+  assert(await el("keep").isVisible(), await tool("feedback").innerText());
+  assert(await el("save-project").isDisabled());
+  assert.equal(await tool("b").getAttribute("aria-pressed"), "true");
+  await el("position").fill("8.5");
+  await tool("a").click();
+  assert.equal(await pos(), 8.5);
+  await tool("b").click();
+  assert.equal(await pos(), 8.5);
+  await click("discard");
+  assert.deepEqual((await save()).accepted.charts, original.accepted.charts);
+  await tool("reroll-section").click();
+  assert(await el("keep").isVisible(), await tool("feedback").innerText());
+  await tool("alternate").check();
+  await el("position").fill("9.9");
+  await click("listen");
+  await page
+    .locator('#editor .passages .a[aria-pressed="true"]')
+    .waitFor({ timeout: 3000 });
+  assert((await pos()) < 7);
+  await click("listen");
+  await page
+    .locator("#editor .passages")
+    .screenshot({ path: "test-results/section-review.png" });
+  await tool("b").click();
+  await click("keep");
+  const changed = await save();
+  const target = (p) => p.accepted.charts.find((c) => c.meter === 9);
+  const untouched = (p) => p.accepted.charts.filter((c) => c.meter !== 9);
+  assert.deepEqual(untouched(changed), untouched(original));
+  assert.notDeepEqual(target(changed).notes, target(original).notes);
+  const outside = (p) =>
+    target(p).notes.filter((n) => {
+      const grid = p.accepted.grid;
+      return (
+        timeAtBeat(grid, n.beat) < 6 ||
+        timeAtBeat(grid, n.endBeat ?? n.beat) >= 10.1
+      );
+    });
+  assert.deepEqual(outside(changed), outside(original));
+  await tool("notes").click();
+  await tool("mark-entry button").first().click();
+  assert.match(await tool("feedback").innerText(), /changed/);
+  await click("undo-chart");
+  assert.deepEqual((await save()).accepted.charts, original.accepted.charts);
+  await page.reload();
+  await el("quiet").check();
+  await el("project-file").setInputFiles({
+    name: "saved.ddr.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(marked)),
+  });
+  await el("match").waitFor();
+  await el("project-audio").setInputFiles(fixture);
+  await el("generated").waitFor();
+  await el("available").locator('input[value="7"]').check();
+  await tool("notes").click();
+  await tool("mark-entry button").first().click();
+  assert.equal(await el("view").innerText(), "Watch · Meter 9");
+  assert.equal(await pos(), 8.4);
+  assert.equal(await tool("loop").getAttribute("aria-pressed"), "true");
+  assert.equal(await tool("mark-entry input").inputValue(), "Check the break");
+  await page.setViewportSize({ width: 375, height: 820 });
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  );
+  await page
+    .locator("#editor .passages")
+    .screenshot({ path: "test-results/bookmarks-mobile.png" });
+  await tool("mark-entry button").last().click();
+  assert.equal((await save()).bookmarks, undefined);
+  await page.setViewportSize({ width: 1120, height: 850 });
+  await tool("clear").click();
+  await mark(8, 8.9);
+  await page.locator("#editor .practice input[type=checkbox]").check();
+  await tool("loop").click();
+  await page.waitForFunction(
+    () => Number(document.querySelector("#position").value) > 8.6,
+  );
+  await page.waitForFunction(
+    () => Number(document.querySelector("#position").value) < 7.8,
+  );
+  assert.match(
+    await page.locator("#editor .judgement").innerText(),
+    /0 hit.*0 missed/,
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  assert.match(await el("listen").innerText(), /Play/);
+  await el("position").fill("2");
+  assert.equal(await tool("loop").getAttribute("aria-pressed"), "false");
+  await mark(15.3, 16);
+  await tool("loop").click();
+  await page.waitForFunction(
+    () => Number(document.querySelector("#position").value) > 15.7,
+  );
+  await page.waitForFunction(
+    () => Number(document.querySelector("#position").value) < 15,
+  );
+  assert.match(await el("listen").innerText(), /Pause/);
+  await click("listen");
+  console.log(
+    "Passages passed across the tempo change and song end, including practice, A/B, keep/discard/undo, and bookmarks.",
+  );
+}

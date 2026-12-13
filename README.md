@@ -68,13 +68,49 @@ If hits are consistently late by 70 ms, try **Keyboard offset (ms)** at `70`. Us
 
 Drag the playhead to set a practice start. **Retry** returns to that position. **↶ 10 s** moves the start back ten seconds. Changing meter keeps the position and resets practice scoring. Practice pauses on focus loss. **Mute audio** silences music and the beat click for this page. Practice is also available on the demo and generated previews.
 
+## Loop, compare and bookmark a passage
+
+1. In Watch, move the playhead to the beginning of a phrase and choose **Mark start**. Move to the first beat after the phrase and choose **Mark end**. The marks snap to the beat or song edge. **IN** and **OUT** appear on the scrolling grid.
+2. Choose **Play loop**. Each pass includes up to one second of lead-in. Keyboard practice resets each pass and scores only heads inside the marks. **Retry** restarts from the lead-in. **End repeat** lets playback continue. Seeking outside the loop also ends repetition. **Clear** removes the marks.
+3. In an editable song, choose **Reroll section**. Switch between **A · Current** and **B · New** at the same song time or select **Alternate each pass**. Press Play if paused. **Keep section** accepts B, **Discard** keeps A and **Undo** restores the previous chart after a Keep. The whole-meter reroll remains available separately.
+
+A section includes the start beat and excludes the end beat. Only that meter can change. Holds that reach across either mark stay intact. Check manual edits inside the section before accepting. If no valid alternative fits, try a longer passage or move a mark away from a hold. Switching to timing or arrow editing clears the active selection.
+
+**Press B** outside text fields or choose **+ Bookmark** while watching or practicing. Pick a tag and add an optional note. Open **Bookmarks** and select its timestamp to return to the meter, moment and loop. If the steps or timing changed, the app warns you before you rely on the old passage. A bookmark references a variation and does not store a separate copy of its steps.
+
+**Save project** keeps bookmarks with the editable song. In a pack, update the song and save the pack project. The playable ZIP and exported styles omit all annotations. On the demo and ZIP previews, bookmarks last only for the session and section generation is unavailable.
+
 ## Patterns and variations
 
-Clear **Follow Recommendations** to set individual [pattern frequencies](./docs/patterns.md). Open **Pattern counts** in a generated preview to check the result and longest fast run. **Reroll** proposes a new variation of one meter. Use **View current** and **View new** to compare them at the same point. **Keep** adopts it, **Discard** leaves the earlier steps intact and **Undo** restores the previous variation. Resolve a pending comparison before downloading.
+Leave **Follow Recommendations** on for automatic generation. To customize a song, choose **Change meters, patterns & timing** → **Customize**. For pack defaults, expand **New MP3s**. Each queued song keeps the settings it had when added.
 
-Changing shared settings starts a set review. **Restore previous** returns to the earlier charts, settings and timing. **Keep new set** accepts the new versions and enables download. **Undo set change** restores the previous set. If a meter fails, retry it or download the meters listed on the ZIP button. Save a project to keep accepted variations across sessions.
+1. Start with **Shared settings** or select a meter. **Shared** follows future changes to the shared value. **Auto** lets the generator choose for that meter even when the shared slider has a number. **Reset meter** removes all its overrides.
+2. Under **Patterns**, set any of the [nine frequencies](./docs/patterns.md) from **0** (exclude) through **5** (moderate) to **10** (try often). Set **Holds** for freeze starts and **Steps during freezes** for what the free foot does. The sliders leave your chosen meter intact.
+3. Under **Stamina**, try **3.5 s** for the maximum fast run and **1 s** for minimum recovery on a tiring 9. Preview the charts and open **Pattern counts & stamina**. Click the longest run or shortest recovery to watch that passage.
+
+**Keep new set** accepts the preview. **Restore previous** returns to the earlier charts, settings and timing. **Undo set change** restores the previous set after accepting. If a meter fails, retry it or download the meters listed on the ZIP button. Save a project to keep settings and accepted variations across sessions.
+
+**Reroll** proposes a new variation of one meter. Use **View current** and **View new** to compare them at the same point. **Keep** adopts it, **Discard** leaves the earlier steps intact and **Undo** restores the previous variation. Resolve a pending comparison before downloading.
 
 The difficulty guides compare active length, speed and recovery in [meter 7](./docs/meters/7.md), [meter 8](./docs/meters/8.md), [meter 9](./docs/meters/9.md) and [meter 10](./docs/meters/10.md).
+
+## Check the difficulty
+
+Expand **Target · Estimated** in Watch, Edit or a ZIP preview. The decimal uses the current steps and tempo map. Click a timestamp to review a passage. When comparing a replacement, **Current → New** shows how the estimate changed. The exported integer meter and game slot stay the same.
+
+The estimate is provisional, particularly on long songs, short clips and meter 10. See the [reference results and paired pad test](./docs/difficulty.md) for the method and its limits.
+
+## Save and reuse a style
+
+Open **Styles** beside **Patterns & stamina** in a song or under **New MP3s** in a pack. Both screens share the same library in this browser.
+
+1. Set the sliders, choose **Save current settings** and name the style. Leave **Include meter overrides** checked to keep your custom 9, for example. Clear it to save only the shared settings.
+2. On another song, select a saved style to preview changes and affected meters. **Apply style** replaces the generation settings, including overrides. **Undo style** restores the previous settings until you make another adjustment. Generate and review separately when you want new steps. In a pack, only future additions use the new defaults.
+3. **Update** replaces a saved style with the current controls. **Duplicate** makes a separate copy to experiment with. Rename or delete styles without changing existing projects or queued songs.
+
+**Export JSON** downloads one `.ddrstyle.json` file. Use **Import JSON** in another browser or on a different site address, review the values and choose **Import style**. Change the name if it is already taken. Applying the imported style is a separate step.
+
+The file includes its name, recommendation mode, pattern sliders, freeze activity, stamina limits and any included overrides. With **Follow Recommendations** on, saved custom values stay inactive until you turn it off. Audio, song details, selected meters, timing, steps and random seeds stay out of the file. If browser storage is unavailable, export before reloading or closing the tab.
 
 ## Optional reference checks
 
@@ -86,6 +122,8 @@ node scripts/compare.mjs "Song References/BUMBLE BEE/BUMBLE BEE.mp3" "Song Refer
 ```
 
 The profiler groups charts by normalized music filename and reserves roughly a fifth of the songs, including BUMBLE BEE, for evaluation. It prints calibration medians as JSON and sends the evaluation report to standard error. Only copy aggregate profiles into the app after verifying all ten meters are present. The comparison generates from audio before loading the authored chart and reports differences in timing and effort. It checks one repeated rhythm when available. The reference library stays outside the site.
+
+For a short pad test and a feedback template, see [First pad session](./docs/playtesting.md#first-pad-session). For a comparison across the held-out library, see the [Phase 7 baseline and playtest passages](./docs/playtesting.md). The report separates automatic timing from a second run using the original tempo maps.
 
 ## Verify the build
 

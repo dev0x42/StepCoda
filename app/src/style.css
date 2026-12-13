@@ -577,6 +577,24 @@ details p {
 #variations {
   margin: 0 0 16px;
 }
+.style-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.style-heading strong {
+  flex: 1 1 100px;
+}
+:is(#editor, #pack) .style-heading button:not(#listen) {
+  font-size: 13px;
+  padding: 6px 7px;
+  color: #254536;
+  background: #edf4e5;
+}
 .recommend {
   display: flex;
   gap: 8px;
@@ -590,31 +608,206 @@ details p {
   height: 17px;
   margin: 0;
 }
-:is(#pattern-list, #pack-pattern-list) label,
+.style-panel {
+  margin-top: 14px;
+  container-type: inline-size;
+  --ink: #214b3d;
+}
+.style-scope,
+.style-switch,
+.style-control > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.style-scope select {
+  flex: 1;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #bac8b9;
+  border-radius: 7px;
+  font: 600 13px system-ui;
+  color: var(--ink);
+  padding: 8px 6px;
+}
+.style-switch {
+  margin: 12px 0 7px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #e7ebdf;
+}
+:is(#editor, #pack) :is(#custom, #pack-custom) .style-panel button {
+  font-size: 12px;
+  line-height: 1.2;
+  padding: 6px 8px;
+  color: var(--ink);
+  border: 1px solid #bdcbbb;
+  background: transparent;
+}
+:is(#editor, #pack) :is(#custom, #pack-custom) .style-switch button {
+  flex: 1;
+  border-color: transparent;
+  font-size: 13px;
+  padding: 8px 4px;
+}
+:is(#editor, #pack)
+  :is(#custom, #pack-custom)
+  .style-switch
+  button[aria-pressed="true"] {
+  color: #fff;
+  background: #254536;
+}
+:is(#editor, #pack) :is(#custom, #pack-custom) .style-scope button {
+  padding: 9px 7px;
+}
+:is(#editor, #pack)
+  :is(#custom, #pack-custom)
+  .style-control
+  button[aria-pressed="true"] {
+  background: #e3f1cd;
+  border-color: #b6d295;
+  color: #274535;
+}
+.style-group {
+  display: grid;
+  margin-top: 10px;
+  gap: 0 20px;
+}
+.style-panel .hint,
+#pace,
+#pace-review {
+  line-height: 1.45;
+  font-size: 13px;
+  color: #516656;
+}
+.style-control {
+  min-width: 0;
+  padding: 9px 0 3px;
+  border-top: 1px solid #d9dfd3;
+}
+.style-control label {
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 650;
+  margin-right: auto;
+}
+.style-value:not(:empty) {
+  display: block;
+  color: #234633;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.style-control.overridden label::before {
+  content: "";
+  display: inline-block;
+  margin-right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #32765b;
+}
+.style-control small {
+  display: block;
+  color: #576759;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.style-control input[type="range"] {
+  appearance: none;
+  width: 100%;
+  margin: 0;
+  display: block;
+  height: 32px;
+  background: transparent;
+  --rail: linear-gradient(
+    to right,
+    #377656 var(--progress),
+    #d8ded1 var(--progress)
+  );
+  --thumb: #234b3a;
+}
+.style-control.automatic input[type="range"] {
+  --rail: #d8ded1;
+  --thumb: #fbfcf5;
+}
+.style-control input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--rail);
+}
+.style-control input::-webkit-slider-thumb {
+  appearance: none;
+  border: 2px solid #34624e;
+  background: var(--thumb);
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+}
+.style-control input::-moz-range-track {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--rail);
+}
+.style-control input::-moz-range-thumb {
+  border: 2px solid #34624e;
+  background: var(--thumb);
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+}
+@container (min-width:490px) {
+  .style-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:285px) {
+  .style-control > div {
+    flex-wrap: wrap;
+  }
+  .style-scope {
+    flex-wrap: wrap;
+  }
+  .style-control label {
+    font-size: 13px;
+  }
+  :is(#editor, #pack) :is(#custom, #pack-custom) .style-control button {
+    padding: 6px;
+  }
+}
 #counts div {
   display: flex;
-  justify-content: space-between;
-  gap: 4px;
+  gap: 8px;
   align-items: center;
-  padding: 5px 0;
-  font-size: 14px;
+  padding: 6px 0;
 }
-:is(#pattern-list, #pack-pattern-list) {
-  margin-top: 8px;
+#counts strong {
+  margin-left: auto;
 }
-:is(#pattern-list, #pack-pattern-list) select {
-  font: inherit;
+#counts small {
+  min-width: 66px;
+  text-align: right;
+  color: #55665c;
+  font-size: 12px;
+}
+#pace {
+  margin: 10px 0;
+}
+#pace-review {
+  display: grid;
+  gap: 6px;
+}
+#editor #pace-review button {
+  padding: 7px 8px;
+  text-align: left;
   font-size: 13px;
-  border-radius: 6px;
-  padding: 6px;
-  color: #254536;
-  background: #fff;
-  border: 1px solid #bec8ba;
-  max-width: 62%;
 }
-:is(#pattern-list, #pack-pattern-list)
-  label:has(select option:checked:not(:first-child)) {
-  font-weight: 650;
+#pace-review p {
+  background: #fce8d9;
+  padding: 7px;
+  border-radius: 6px;
 }
 #pattern-report {
   margin: 9px 0 0;
@@ -628,9 +821,6 @@ details p {
 }
 #counts {
   margin-top: 8px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 14px;
 }
 #counts div {
   font-size: 13px;
@@ -1028,4 +1218,61 @@ details p {
     width: 7px;
     height: 7px;
   }
+}
+
+.difficulty {
+  margin: 12px 0;
+  border-radius: 9px;
+  background: #eaf1e2;
+  color: #203e32;
+  font-size: 13px;
+  padding: 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+.difficulty summary {
+  width: 100%;
+  padding: 10px 0;
+  font-size: 15px;
+}
+.difficulty summary span {
+  display: block;
+  margin: 3px 0 0 15px;
+  color: #526656;
+  font-size: 12px;
+  font-weight: 500;
+}
+.difficulty .effort-change {
+  margin-top: 6px;
+  font-weight: 650;
+  color: #254536;
+}
+.difficulty p {
+  color: #445e4e;
+  line-height: 1.4;
+  margin: 0;
+  padding-bottom: 10px;
+}
+.effort-factors > div {
+  border-top: 1px solid #cbdac8;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 7px;
+  padding: 9px 0;
+  line-height: 1.4;
+}
+.effort-factors b {
+  color: #305d45;
+}
+.effort-factors b.higher {
+  color: #8b4429;
+}
+:is(#editor, #preview) .difficulty .effort-factors button:not(#listen) {
+  background: #fff;
+  border: 1px solid #a7bfaa;
+  border-radius: 7px;
+  color: #244536;
+  font: inherit;
+  font-weight: 650;
+  padding: 5px 7px;
 }

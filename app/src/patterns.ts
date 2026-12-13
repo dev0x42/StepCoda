@@ -1,3 +1,4 @@
+import { fastGap } from "./effort.ts";
 import { timeAtBeat, type Timing, type Note } from "./song.ts";
 
 export interface Step extends Note {
@@ -24,8 +25,71 @@ export const frequencies = [
   "Often",
 ] as const;
 export type Pattern = (typeof patterns)[number];
-export type Frequency = (typeof frequencies)[number];
-export type Preferences = Partial<Record<Pattern, Frequency>>;
+export type Frequency = (typeof frequencies)[number] | number;
+export const timeLimits = {
+  maxRun: { min: 0.5, max: 30, step: 0.25, initial: 4 },
+  minRecovery: { min: 0.25, max: 5, step: 0.25, initial: 1 },
+};
+export const styleKeys = [
+  ...patterns,
+  "freeFoot",
+  "maxRun",
+  "minRecovery",
+] as const;
+export type StyleKey = (typeof styleKeys)[number];
+export type Style = Partial<Record<Pattern, Frequency>> & {
+  freeFoot?: number | "Recommended";
+  maxRun?: number | "Recommended";
+  minRecovery?: number | "Recommended";
+};
+export type Preferences = Style & {
+  overrides?: Partial<Record<number, Style>>;
+};
+
+// Absence inherits the shared choice. An explicit Auto cancels that choice.
+// Keep legacy frequencies intact for rerolls of older projects.
+export function styleFor(prefs: Preferences, meter: number): Style {
+  const override = prefs.overrides?.[meter];
+  const style: Style = {};
+  for (const key of styleKeys) {
+    const value = override?.[key] ?? prefs[key];
+    if (value === undefined || value === "Recommended") continue;
+    if (key === "freeFoot" || key === "maxRun" || key === "minRecovery") {
+      if (typeof value === "number") style[key] = value;
+    } else style[key] = value === 0 ? "None" : value;
+  }
+  return style;
+}
+
+export function validStyle(value: unknown, shared = true): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.entries(value).every(([key, v]) => {
+    if (key === "overrides" && shared)
+      return (
+        !!v &&
+        typeof v === "object" &&
+        !Array.isArray(v) &&
+        Object.entries(v).every(
+          ([m, s]) => /^(?:[1-9]|10)$/.test(m) && validStyle(s, false),
+        )
+      );
+    if (!styleKeys.includes(key as StyleKey)) return false;
+    if (v === "Recommended") return true;
+    if (key === "maxRun" || key === "minRecovery") {
+      const limit = timeLimits[key];
+      return (
+        typeof v === "number" &&
+        v >= limit.min &&
+        v <= limit.max &&
+        Number.isInteger(v / limit.step)
+      );
+    }
+    return (
+      (Number.isInteger(v) && v >= 0 && v <= 10) ||
+      (key !== "freeFoot" && frequencies.includes(v))
+    );
+  });
+}
 export interface Row {
   beat: number;
   time: number;
@@ -77,7 +141,7 @@ export function crossed(step: Step) {
   );
 }
 export function close(a: Row | undefined, b: Row | undefined) {
-  return !!a && !!b && b.time - a.time <= 0.350001 && b.beat - a.beat <= 0.5;
+  return !!a && !!b && b.time - a.time <= fastGap && b.beat - a.beat <= 0.5;
 }
 
 // Use the same windows for composing phrases and auditing the entire chart.
@@ -109,7 +173,7 @@ export function scan(rows: Row[]) {
       delta = row.beat - prev.beat;
     const alternating =
       a.foot < 2 && b.foot < 2 && a.foot !== b.foot && a.lane !== b.lane;
-    if (seconds <= 0.350001 && a.lane === b.lane) hit("Jacks", 2);
+    if (seconds <= fastGap && a.lane === b.lane) hit("Jacks", 2);
     if (
       a.lane !== b.lane &&
       delta <= 0.25 &&

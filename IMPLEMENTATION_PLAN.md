@@ -241,6 +241,12 @@ On Alive, 237 of 245 eight-beat selections across the original 7–10 and the sl
 - [x] Open an MP3 for generation, preview one song from an exported ZIP or extracted pack, and match editable song and pack projects to the correct audio. Keep saved projects and recordings unchanged on disk.
 - [x] Check library browsing at phone width, missing and mismatched audio, protected edits, and the local Phase 7 comparison files. Keep personal library contents out of source and static site builds.
 
+### 7h. Vary the free foot during holds
+
+- [x] Generator 4.2 keeps quiet freezes and single taps, adds several taps and jump holds from meter 7, and allows shorter holds inside a longer one from meter 8. Preserve the landing times, the main release and requested recovery. Respect pattern exclusions and two-foot play across BPM changes.
+- [x] Count every hold head, show examples in the pattern report and verify independent releases through SSC export, preview and keyboard practice. Saved charts retain their existing steps.
+- [ ] Dance the new examples alongside the original Alive charts. Check whether the short releases feel distinct and whether the free foot exits comfortably. Keep the recovery A/B pair unchanged.
+
 ## Working practices
 
 | When | What to do |

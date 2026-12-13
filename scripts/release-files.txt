@@ -20,6 +20,7 @@ app/src/editor.ts
 app/src/effort.ts
 app/src/export.ts
 app/src/generate.ts
+app/src/holds.ts
 app/src/judge.ts
 app/src/library.css
 app/src/library.ts

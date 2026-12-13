@@ -7,7 +7,9 @@ Choose **Customize** for a song or in the pack defaults. With **Follow Recommend
 - **Auto** follows the meter and phrase. It can give a different result from 5. Earlier projects that used named frequencies retain their settings and saved steps.
 - **Shared** inherits the current shared value. For example, set Jumps to 0 under **Shared settings**, then select meter 9 and choose **Auto** for Jumps. Only the 9 can have jumps. **Reset meter** makes it inherit the shared choices again.
 
-Set **Holds** to control freeze starts. At meters 6 and up, **Steps during freezes** controls how often the free foot taps another panel while the hold continues. Set activity to 0 for resting freezes or 10 to favor a tap whenever one fits. A hold still requires time to release safely before the next landing.
+Set **Holds** to control freeze starts and **Steps during freezes** to choose how often the other foot moves. Use 0 for resting freezes or 10 to favor activity whenever the music and footwork allow. Activity begins with a single tap at meter 6. From meter 7, the other foot can play several accents or both feet can land together with one or both arrows held. From meter 8, a longer freeze can contain one or two shorter holds. Each short hold releases before the next step and before the long hold ends. Faster passages may only have room for a tap or rest.
+
+A jump with two freezes counts as one jump and two hold starts. **Jumps** at 0 excludes both types of jump hold. **Holds** at 0 excludes every freeze. **Pattern counts & stamina** links to the first example of each variation in the current chart. The example counts can overlap when a long freeze contains several steps and a shorter hold.
 
 In Watch, open **Pattern counts & stamina**. Each row shows the requested setting, the number of matches and the rate per minute between the first and last landings. The same passage may count toward more than one pattern. Manual edits update the counts and can exceed generation limits.
 

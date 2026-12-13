@@ -17,10 +17,11 @@ import {
   type Style,
   type Frequency,
 } from "./patterns.ts";
+import { varyHolds } from "./holds.ts";
 import { limitStamina, staminaReport } from "./stamina.ts";
 import { customize, randomFor } from "./customize.ts";
 
-export const generatorVersion = "4.1";
+export const generatorVersion = "4.2";
 export interface GeneratedChart extends Chart {
   notes: Step[];
   seed: number;
@@ -275,6 +276,7 @@ export function generateBatch(
       const beforeLimits = rows.length;
       limitStamina(rows, grid, prefs);
       const trimmed = rows.length < beforeLimits;
+      varyHolds(rows, grid, meter, prefs, seed);
       const notes = rows.flatMap((r) => r.steps);
       const totals = counts(scan(rows));
       const banned = patterns.filter((k) => prefs[k] === "None");
@@ -677,8 +679,8 @@ function arrange(
   return notes;
 }
 
-// A freeze ends on the grid before the following landing. Reserve a
-// single optional tap for the other foot, never a jump inside a hold.
+// Reserve the initial freeze and its release. After the pattern and stamina
+// passes, varyHolds can extend it over earlier accents with the free foot.
 function placeHolds(
   notes: Step[],
   grid: Timing,

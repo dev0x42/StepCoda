@@ -99,3 +99,36 @@ test("four simultaneous panels including a hold survive ZIP and keyboard practic
   assert.equal(judge.hit, 4);
   assert.equal(judge.missed, 0);
 });
+
+test("two short holds release independently while the other foot stays down", () => {
+  const chart = {
+    meter: 9,
+    notes: [
+      { beat: 0, lane: 0, endBeat: 5 },
+      { beat: 1, lane: 3, endBeat: 1.5 },
+      { beat: 2, lane: 1 },
+      { beat: 3, lane: 3, endBeat: 4 },
+      { beat: 6, lane: 1, endBeat: 7 },
+      { beat: 6, lane: 2, endBeat: 7 },
+    ],
+  };
+  const loaded = readZip(packSong([chart], new Uint8Array([1])));
+  assert.deepEqual(loaded.charts, [chart]);
+  const judge = new Judge(loaded.charts[0], loaded.timing);
+  judge.press(0, 0.5);
+  judge.press(3, 1);
+  judge.release(3, 1.25);
+  judge.press(1, 1.5);
+  judge.release(1, 1.6);
+  judge.press(3, 2);
+  judge.release(3, 2.5);
+  assert.equal(judge.hit, 3);
+  judge.release(0, 3);
+  assert.equal(judge.hit, 4);
+  judge.press(1, 3.5);
+  judge.press(2, 3.5);
+  judge.release(1, 4);
+  judge.release(2, 4);
+  assert.equal(judge.hit, 6);
+  assert.equal(judge.missed, 0);
+});

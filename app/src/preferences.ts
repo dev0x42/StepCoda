@@ -11,7 +11,10 @@ import {
 const labels: Record<StyleKey, [string, string]> = {
   Jumps: ["Jumps", "Two arrows together"],
   Holds: ["Holds", "Freeze on one panel"],
-  freeFoot: ["Steps during freezes", "Tap with the free foot"],
+  freeFoot: [
+    "Steps during freezes",
+    "Taps or shorter holds with the free foot",
+  ],
   Streams: ["Streams", "8+ alternating taps"],
   Staircases: ["Staircases", "← ↓ ↑ → or the reverse"],
   Triples: ["Triples", "Three quick taps"],

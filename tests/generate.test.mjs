@@ -1,8 +1,12 @@
+import { staminaReport } from "../app/src/stamina.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateCharts, validateFootwork } from "../app/src/generate.ts";
 import { timeAtBeat } from "../app/src/song.ts";
-import { serializeSSC } from "../app/src/export.ts";
+import { readZip } from "../app/src/readZip.ts";
+import { handRows, rowsOf } from "../app/src/patterns.ts";
+import { holdDetails } from "../app/src/holds.ts";
+import { packSong, serializeSSC } from "../app/src/export.ts";
 import { effort } from "../app/src/effort.ts";
 
 const all = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -52,10 +56,11 @@ test("the hard set shares downbeats and preserves breaks as step density rises",
     }
   }
 });
-test("all ten intended paths alternate across phrases and clear both feet at jumps", () => {
+test("all ten paths alternate outside freezes and clear both feet at jumps", () => {
   for (const { notes } of rhythm([101.8, 160, 90])) {
     const rows = Map.groupBy(notes, (n) => n.beat);
-    let last;
+    let last,
+      heldThrough = -1;
     for (const row of rows.values()) {
       assert.ok(row.length <= 2);
       if (row.length === 2) {
@@ -72,9 +77,12 @@ test("all ten intended paths alternate across phrases and clear both feet at jum
         }
         if (row.length === 1) {
           assert.ok(last.every((n) => n.lane !== row[0].lane));
-          if (last.length === 1) assert.notEqual(row[0].foot, last[0].foot);
+          // The free foot may repeat under a freeze or at its exit.
+          if (last.length === 1 && last[0].beat > heldThrough)
+            assert.notEqual(row[0].foot, last[0].foot);
         }
       }
+      for (const n of row) heldThrough = Math.max(heldThrough, n.endBeat ?? -1);
       last = row;
     }
   }
@@ -121,7 +129,7 @@ test("effort counts jumps once for pacing and excludes held time from recovery",
   assert.equal(stats.recovery, 0.5);
 });
 
-test("a held foot can support a free-foot tap before release without losing recovery", () => {
+test("free-foot accents stay inside their freeze and preserve the phrase break", () => {
   for (const { meter, notes } of rhythm([102, 138, 100, 120])) {
     const holds = notes.filter((n) => n.endBeat !== undefined);
     let active = 0;
@@ -134,7 +142,7 @@ test("a held foot can support a free-foot tap before release without losing reco
       for (const tap of inside) {
         assert.notEqual(tap.foot, head.foot);
         assert.notEqual(tap.lane, head.lane);
-        assert.equal(tap.endBeat, undefined);
+        if (tap.endBeat !== undefined) assert(tap.endBeat < head.endBeat);
       }
       const after = notes.find((n) => n.beat >= head.endBeat);
       if (after) assert.ok(after.beat - head.endBeat >= 1);
@@ -145,23 +153,10 @@ test("a held foot can support a free-foot tap before release without losing reco
         active > 0 && active < holds.length,
         "mix holds at meter " + meter,
       );
-      const ssc = serializeSSC([{ meter, notes }]);
-      const rows = ssc.split("#NOTES:")[1].trim().replace(";", "").split(/\s+/);
-      const held = new Set();
-      let exported = 0;
-      for (const row of rows) {
-        if (row === ",") continue;
-        for (const [i, cell] of [...row].entries()) {
-          if (cell === "3") assert.ok(held.delete(i));
-          if (cell === "2") held.add(i);
-          if (cell === "1" && held.size) {
-            assert.ok(!held.has(i));
-            exported++;
-          }
-        }
-      }
-      assert.equal(held.size, 0);
-      assert.equal(exported, active);
+      const chart = { meter, notes };
+      const loaded = readZip(packSong([chart], new Uint8Array([1])));
+      assert.equal(serializeSSC(loaded.charts), serializeSSC([chart]));
+      assert.deepEqual(handRows(loaded.charts[0].notes), []);
     }
   }
 });
@@ -189,5 +184,109 @@ test("full-length recommended charts leave recovery gaps at slow and fast tempos
     assert.ok(nine.runSeconds < 13, "overlong 9 at " + bpm);
     assert.ok(set[0].stats.fastRowShare < nine.fastRowShare);
     assert.ok(nine.rowsPerSecond < set[3].stats.rowsPerSecond);
+  }
+});
+
+test("Auto mixes resting, active, nested and jump freezes on the same pad", () => {
+  const grid = { beatZero: 2, tempos: [{ beat: 0, bpm: 102 }] };
+  const charts = rhythm(Array(6).fill(102), [7, 8, 9, 10]);
+  const seen = new Set();
+  for (const chart of charts) {
+    const rows = rowsOf(chart.notes, grid);
+    const details = holdDetails(rows);
+    assert(details.multiple.length > 0);
+    if (chart.meter === 7) assert.equal(details.nested.length, 0);
+    const counts = { holds: 0, jumps: 0 };
+    for (const r of rows) {
+      if (r.steps.length === 2) counts.jumps++;
+      for (const head of r.steps) {
+        if (!head.endBeat) continue;
+        counts.holds++;
+        const inside = chart.notes.filter(
+          (n) => n.beat > head.beat && n.beat < head.endBeat,
+        );
+        if (r.steps.length === 2)
+          seen.add(r.steps.every((n) => n.endBeat) ? "double" : "split");
+        else seen.add(inside.length);
+        const short = inside.filter((n) => n.endBeat);
+        if (short.length === 2) seen.add("two shorter holds");
+        for (const n of short) {
+          const next = inside.find((other) => other.beat > n.beat);
+          assert(n.endBeat < head.endBeat);
+          assert(
+            timeAtBeat(grid, n.endBeat) - timeAtBeat(grid, n.beat) >= 0.18,
+          );
+          assert(
+            timeAtBeat(grid, next?.beat ?? head.endBeat) -
+              timeAtBeat(grid, n.endBeat) >=
+              0.13 - 1e-8,
+          );
+        }
+      }
+    }
+    assert.equal(chart.counts.Holds, counts.holds);
+    assert.equal(chart.counts.Jumps, counts.jumps);
+    assert.deepEqual(handRows(chart.notes), []);
+    validateFootwork(chart.notes);
+  }
+  for (const example of [0, 1, 2, 3, "split", "double", "two shorter holds"])
+    assert(seen.has(example), String(example));
+});
+
+test("freeze variations respect exclusions, activity and stamina through tempo changes", () => {
+  const grid = {
+    beatZero: 2,
+    tempos: [
+      { beat: 0, bpm: 102 },
+      { beat: 112, bpm: 120 },
+      { beat: 180, bpm: 102 },
+    ],
+  };
+  const attacks = Array.from({ length: 1024 }, (_, i) => ({
+    time: timeAtBeat(grid, i / 4),
+    weight: i % 4 === 0 ? 1 : 0.5,
+  }));
+  const render = (prefs) =>
+    generateCharts(
+      grid,
+      attacks,
+      timeAtBeat(grid, 256),
+      [7, 8, 9, 10],
+      0,
+      prefs,
+    );
+  const options = { Holds: 10, freeFoot: 10 };
+  const resting = render({ ...options, freeFoot: 0 });
+  const noJumps = render({ ...options, Jumps: 0 });
+  const noHolds = render({ ...options, Holds: 0 });
+  const active = render(options);
+  for (const [i, chart] of active.entries()) {
+    const details = holdDetails(rowsOf(chart.notes, grid));
+    assert(details.multiple.length);
+    assert.equal(holdDetails(rowsOf(resting[i].notes, grid)).active, 0);
+    assert.equal(noJumps[i].counts.Jumps, 0);
+    assert.equal(noHolds[i].counts.Holds, 0);
+    assert.deepEqual(
+      rowsOf(chart.notes, grid).map((r) => r.beat),
+      rowsOf(noHolds[i].notes, grid).map((r) => r.beat),
+    );
+  }
+  for (let seed = 0; seed < 6; seed++) {
+    const styled = { ...options, minRecovery: 1 };
+    const charts = generateCharts(
+      grid,
+      attacks,
+      timeAtBeat(grid, 256),
+      [7, 8, 9, 10],
+      seed,
+      styled,
+    );
+    for (const c of charts) {
+      assert.deepEqual(handRows(c.notes), []);
+      assert.equal(
+        staminaReport(rowsOf(c.notes, grid), grid, styled).violations.length,
+        0,
+      );
+    }
   }
 });

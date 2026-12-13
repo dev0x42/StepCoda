@@ -17,6 +17,7 @@ import { type Metadata } from "./metadata.ts";
 import { practice } from "./practice.ts";
 import { Variations } from "./variations.ts";
 import { patternControls } from "./preferences.ts";
+import { holdDetails } from "./holds.ts";
 import { staminaReport } from "./stamina.ts";
 import {
   patterns,
@@ -511,11 +512,8 @@ function showTrack(
         return row;
       }),
     );
-    const layered = rows.filter((r, i) =>
-      r.steps.some(
-        (s) => s.endBeat !== undefined && rows[i + 1]?.beat < s.endBeat,
-      ),
-    ).length;
+    const freezes = holdDetails(rows);
+    const layered = freezes.active;
     if (
       typeof style.freeFoot === "number" &&
       style.freeFoot > 0 &&
@@ -527,13 +525,13 @@ function showTrack(
           ? "Steps during freezes need holds."
           : selected < 6
             ? "Steps during freezes start at meter 6."
-            : "No free-foot tap fit before release.",
+            : "No free-foot step fit before release.",
       );
     get("pace").textContent =
       layered +
       " of " +
       Holds +
-      " holds have a free-foot step. " +
+      " holds have free-foot steps. " +
       Math.round(chart.stats.fastRowShare * 100) +
       "% of rows in runs of 8+ · Variation " +
       (chart.seed + 1);
@@ -562,6 +560,20 @@ function showTrack(
         jump("Check stamina limit at " + clock(r.start), r.start),
       ),
     );
+    for (const [label, times] of [
+      ["Multiple free-foot steps", freezes.multiple],
+      ["Short holds inside a freeze", freezes.nested],
+      ["Jump with one hold", freezes.jumps],
+      ["Jump with two holds", freezes.doubles],
+    ] as const) {
+      if (times.length)
+        panel.append(
+          jump(
+            label + " · " + times.length + " · First at " + clock(times[0]),
+            times[0],
+          ),
+        );
+    }
     for (const text of cautions) {
       const hint = document.createElement("p");
       hint.textContent = text;

@@ -2,7 +2,7 @@
 
 This is a working local web app for making StepMania 5 and ITGmania charts from full MP3s. The player uses one physical four-arrow pad and picks any combination of classic DDR meters 1–10. The goal is a song that feels good to sing and dance along to, with recognizable hooks, comfortable foot transitions and time to recover.
 
-Start with the [README](README.md) for controls and file formats. See the [glossary](GLOSSARY.md) and [dance patterns](ddr-stepmania-patterns.md) for terminology.
+Start with the [user guide](docs/guide.md) for controls and file formats. See the [glossary](GLOSSARY.md) and [dance patterns](ddr-stepmania-patterns.md) for terminology.
 
 ## Implement new work in phases
 
@@ -47,7 +47,7 @@ The UI uses Vite, TypeScript, DOM controls, Canvas and Web Audio. Analysis, gene
 - **Preferences.** Follow Recommendations, shared choices and per-meter overrides work for songs and packs. For the [nine patterns](docs/patterns.md), Auto follows the profile, 0 forbids a pattern and 1–10 controls how often to try it. Keep freeze activity, run duration and recovery independent. Loading a style leaves accepted steps intact.
 - **Difficulty.** Keep the selected integer meter and the [provisional decimal estimate](docs/difficulty.md) separate. Judge effort using real time, tempo, sustained work and recovery. A higher slider setting never changes the target. Evaluate the generator and estimator independently.
 - **Editing.** Edit is the default. Play scores arrow keys and lets misses scroll past. Use the same snapped color for every head in a row. Keep repeated rerolls relative to the accepted chart. Apply a kept change as one undoable edit. Preserve other meters, outside notes and holds crossing either loop edge.
-- **Create.** Play up to eight beats of lead-in. Record only inside the loop, excluding its end. Show live snapped arrows. Holds need a full beat, with up to ⅛ beat of early release forgiven when the hold fits. Saving an interrupted take replaces only the recorded portion. See [recording rules](README.md#record-a-loop).
+- **Create.** Play up to eight beats of lead-in. Record only inside the loop, excluding its end. Show live snapped arrows. Holds need a full beat, with up to ⅛ beat of early release forgiven when the hold fits. Saving an interrupted take replaces only the recorded portion. See [recording rules](docs/guide.md#record-a-loop).
 - **Persistence and export.** Reopen accepted notes without regenerating them. Relink project audio by fingerprint. Export one MP3 and one multi-chart SSC per song. Keep regular difficulty slots distinct for up to five charts. Preserve the original MP3 by default. Explicit speed exports must adjust audio and timing together across all meters.
 
 ## Local files and remaining checks

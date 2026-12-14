@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { checkPublic, checkSource, checkSite } from "../scripts/release.mjs";
 
 test("release source lists only the original recording and all ten aggregate profiles", () => {
@@ -69,4 +69,24 @@ test("public input and site inventory reject extra recordings and saved projects
   checkSite(folder);
   writeFileSync(join(folder, "private.ddrpack.json"), "{}");
   assert.throws(() => checkSite(folder), /unexpected/);
+});
+
+test("local documentation links and images resolve inside the source archive", () => {
+  const paths = new Set(checkSource());
+  for (const path of paths) {
+    if (!path.endsWith(".md")) continue;
+    const text = readFileSync(path, "utf8");
+    for (const [, href] of text.matchAll(/\]\(([^)]+)\)/g)) {
+      if (/^https?:/.test(href)) continue;
+      const [file, anchor] = href.split("#");
+      const target = file ? posix.join(posix.dirname(path), file) : path;
+      assert(paths.has(target), path + " links to missing file " + target);
+      if (!anchor) continue;
+      const headings = readFileSync(target, "utf8").matchAll(/^#+ (.+)$/gm);
+      const ids = Array.from(headings, ([, title]) =>
+        title.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").replaceAll(" ", "-"),
+      );
+      assert(ids.includes(anchor), path + " links to missing heading " + href);
+    }
+  }
 });

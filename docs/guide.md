@@ -1,0 +1,235 @@
+# StepCoda user guide
+
+[StepCoda home](../README.md) · [Get help or contribute](../CONTRIBUTING.md)
+
+Open a local MP3, check the beat against the recording, and generate full-length singles charts for any combination of classic meters 1–10 on one four-arrow pad. The app also includes **Signal Relay**, an original 16-second demo with four hand-authored charts for testing selection and timing.
+
+StepCoda was previously called DDR Song Creator. Existing projects, packs and styles still open. The file extensions are unchanged. If you use the standalone app, export any styles saved in the old browser page and import them in StepCoda.
+
+## Quick start
+
+[Download StepCoda.html](https://github.com/dev0x42/StepCoda/releases/latest/download/StepCoda.html) from the [latest release](https://github.com/dev0x42/StepCoda/releases/latest) and open it in desktop Chrome. That one file works offline. You can put it anywhere and use it without installing Node.js or running a server. Your music stays on your device.
+
+- **Try the demo.** Signal Relay is the 16-second demo song. Press **▶ Play** to watch the included charts, or choose **Generate demo steps** to try the full editor. You can save and reopen a demo project without finding an MP3.
+- **Make your own song.** Choose **Open MP3**, select a recording and listen to the generated steps. **Download ZIP** creates a playable song. **Save project** keeps an editable copy. Keep your original MP3 alongside the project.
+- **Browse a collection.** Choose **Library → Choose folder**. The portable version asks you to select the folder again after reopening. To scan a local `Songs/` folder automatically, use the local server below.
+
+## Run locally
+
+From a source checkout or source ZIP, install Node.js 24.12 or newer and run these commands in the folder containing `package.json`.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. To make a standalone copy for someone else, run `npm run portable` after `npm ci` to create `release/StepCoda.html`. When sharing a build, provide the [corresponding source files](encoder.md) too. The portable file is a build output. Downloading the source code alone gives you the files to build it.
+
+## Generate your first charts
+
+Choose **Open MP3**. The browser analyzes the file locally. The app reads common MP3 title and artist tags and uses the filename (`Title - Artist.mp3`) for missing fields. **Edit song details** lets you correct both and preview the export name. The original audio file stays unchanged.
+
+1. If the detector flags a passage, listen to the **Beat click** there. When timing looks reliable the app opens the chart directly. **Change meters, patterns & timing** returns to the beat view.
+2. Select a tempo section to seek to just before it. Use the 10 ms controls to shift all beats, or Half and Double to change the counting rate across the song.
+3. To correct a change in speed, enter its starting beat and BPM, then choose **Set from beat**. This lasts until the next tempo marker. Use × to remove a spurious change. For drift, pause, click an accent in the waveform, check the beat number, and choose **Pin to playhead**. Pinning a later beat adjusts the intervening span while preserving earlier pins.
+4. Select one or more **Meters to generate** and choose **Generate charts**. The default is 7, 8, 9 and 10. Switch **Preview meter** during playback to compare the same passage. Rows/s counts a jump as one landing.
+5. By default **Download ZIP** includes all generated charts in one SSC, the tempo map and your original MP3. Extract it into the game's Songs directory and reload songs. For the default set, look for Easy 7, Medium 8, Hard 9 and Challenge 10. These slot names depend on the selected charts. The numbers are the difficulty ratings. For more than five charts, the app identifies which meters use Edit slots. Simply Love can hide those from the normal list. Select up to five meters to keep all of them visible.
+6. **Back to demo** restores the four test meters. Their ZIP contains all four hand-authored charts.
+
+The detector weighs repeated audio attacks and fits tempo segments. When the pulse is uncertain it can [check for quieter percussion](playtesting.md#timing-recheck) across frequency bands. Busy percussion, long pauses, and half-time passages can give ambiguous counts. Listen before exporting, especially across transitions. The charts share an eight-beat phrase map. Each meter adjusts step spacing, subdivisions, jumps and breaks to the local tempo. Starting at meter 6, a free foot can tap during a hold. Meter 7 adds several taps and jumps into holds. At 8 and above, the free foot can play shorter holds inside a longer one. Use **Pattern counts & stamina** to jump to examples. A two-foot check verifies lane and hold availability. Difficulty remains an estimate, especially on very slow songs and at meter 10.
+
+## Add pictures and video
+
+Open an MP3 or choose **Generate demo steps**. Expand **Pictures & video** under the title. A song can have one of each of these optional files, shared across all meters.
+
+| Slot | Where it appears | File |
+| --- | --- | --- |
+| Banner | Song selection and the top of the song card | Wide PNG or JPEG, up to 12 MB |
+| Background | Behind the arrows, including before and after the video | PNG or JPEG, up to 12 MB |
+| Video | Plays once behind the steps, with the MP3 as the soundtrack | MP4, WebM, MPG or MPEG, up to 256 MB |
+
+Seek to the first frame's musical cue and choose **Start at playhead**, or type a start time in original song seconds. Set **End** to switch back to the picture at a specific time. Leave it blank to let the video run. A short clip plays once. Speed-adjusted exports keep the original movie bytes and specify the playback rate and cue beats in the SSC. Codec support varies. If your browser cannot play an older MPG, the warning only affects preview. The file still goes into the ZIP. Try H.264 MP4 for browser playback.
+
+Use **Replace** or **×** to change or remove a file. Choose **Update pack song** when editing a pack. The playable ZIP includes your visuals. Check the contents before sharing. Editable projects save names, fingerprints and cue times. Keep your originals and use **Relink** for a single song or **Link files** for a pack. The library can match originals in the selected folder by name and fingerprint. Resolve missing files before downloading.
+
+## Browse the local song library
+
+Opening a song reads it where it is. To keep music available between sessions, create a folder named `Songs` beside `package.json` and copy your files there. In the single-song view choose **Library**. Search by name or subfolder. Reopen the library or choose **Refresh** to pick up new files.
+
+| Put in Songs | What you can do |
+| --- | --- |
+| MP3s | Choose **Generate** to analyze a recording and make charts. |
+| A song or pack ZIP exported by StepCoda | Choose **Open ZIP**. For a pack, select a song to watch or practice. Playback starts muted. |
+| An extracted export with an SSC beside its MP3 | Choose **Preview** to play its existing steps or **Generate** on the MP3 for a fresh chart. |
+| A `.ddr.json` or `.ddrpack.json` project and its original MP3s | Choose **Edit song** or **Edit pack** to resume work. Keep the original audio filenames. The app checks matching recordings by fingerprint and prompts for any missing audio. |
+
+The library reads files without changing them. **Save project** and **Save pack project** still download copies. Move a saved copy into `Songs` to reopen it later. For ZIPs over 512 MB, extract the pack into a subfolder and select individual charts. The same format restrictions as the single-song preview apply.
+
+The automatic folder scan runs with `npm run dev` or `npm run preview` on localhost. The local server lists supported filenames and reads files on selection. It skips hidden files and symbolic links. Git and release packages exclude `Songs/`. On a static site, use **Choose folder** to browse a folder from your device for the session. Select it again to see new files.
+
+## Edit, Play and Create
+
+Open an MP3 and generate charts, or reopen a saved project. The chart opens in **Edit**. Press ▶ to watch. Press Pause or grab the moving lanes to bring back the editable grid. A click to pause leaves the notes unchanged. Drag either margin to scrub. Switch to **Play** for keyboard scoring or **Create** to record a section. Switching modes pauses at the current song time. Resolve any pending variation or chart set comparison before editing. The demo and ZIP preview are read-only.
+
+- **Add a tap** by clicking an empty cell or dragging a palette arrow to the desired lane. Clicking a palette button places that direction at the cursor's beat.
+- **Move an arrow** by dragging its head up or down in time or across lanes. The preview shows the snapped direction, beat and subdivision. Drop outside the grid or press Escape during a drag to cancel. Moving an existing hold preserves its length in beats, even across a tempo change.
+- **Create a hold** by selecting a tap and dragging the white handle on the bottom of its selection box down to the release beat. The coloured bar shows how long to keep that panel pressed. Drag the handle at the end to resize it, or drag it back to the head to restore a tap. Shift+↓ extends and Shift+↑ shortens the selected step by one grid row. These keys also let you extend a hold beyond the visible grid. A free foot can still tap a different panel during a hold.
+- **Add a hand step** by placing three or four arrows on different lanes at the same snapped time. The editor keeps the step and warns that you may need hands. Active holds count through their release beat, so a jump during a hold can also trigger the warning. The chart summary shows the hand-step count. Automatic generation still uses two feet.
+- **Remove a step** by selecting its head and choosing **Remove** or pressing Delete. Removing a hold removes both ends. A panel already occupied by another arrow or hold is blocked. Check any crossover or quick same-foot warning on a pad.
+- **Navigate** by dragging the empty space on either side of the four lanes. Drag up to go forward or down to go back. Crossing into a lane during this gesture leaves the arrows alone. Press Escape during a drag to return to the starting position. You can also use the position slider, the beat buttons or the scroll wheel over the grid. The green line marks the playhead. Use **Snap** to switch between 1/16 and 1/32. The finer grid zooms in to show two beats. The editor starts at 1/16 and selects 1/32 for charts with finer steps until you choose a setting. Playback and editing use the same colours. Half notes are red, other quarters blue, other eighths yellow, other sixteenths green and intervening 32nds purple. Both arrows of a jump share the same colour. A hold keeps its head colour through the release. Quarter-note guides are emphasized, with the strongest lines on half notes.
+- **Use the keyboard** with the grid focused. Arrow keys move the cursor. Enter adds or selects an arrow. Arrow keys then move the selected step. Escape clears selection. Use **Undo** and **Redo**, or Ctrl/⌘+Z and Ctrl/⌘+Shift+Z. Each meter has its own session history.
+
+Edits apply immediately to the selected meter. **Save project** preserves your changes for later. **Download ZIP** exports the same steps. Regenerating a meter or changing shared settings prompts you to review any replacement of manual edits.
+
+## Save a project and pick up later
+
+1. After opening an MP3, choose **Save project** in the chart studio or the timing view. Finish any variation or set comparison first. Each save downloads a new `.ddr.json` snapshot. Keep it alongside the original MP3.
+2. Choose **Open project**, select the snapshot, then **Choose matching MP3**. You can rename or move the recording. Its bytes must match, so editing tags or re-encoding it requires the original file to reopen that project. The browser checks a SHA-256 fingerprint locally. A mismatch lets you retry or cancel while your current work stays open.
+3. Edit resumes paused at your saved meter and position. A timing draft reopens with its pins and requested meters. If you saved a draft while revising existing charts, **Return to current charts** restores the last accepted set.
+4. To play in StepMania or ITG, use **Download ZIP**. To keep revising later, save the project again before leaving the page.
+
+Projects store the title and artist, timing map, pins, pattern choices, meter selection, exact steps and intended feet, generation versions and variation counters. Reopening plays the saved steps directly. Undo history and practice scores last for the current session. Project files contain no audio. Use localhost or HTTPS for fingerprint checking. The project file limit is 16 MB.
+
+## Build a song pack
+
+1. Choose **Song Packs** at the top of the app and enter a name, or choose **Add to pack** from an open song. **New pack** starts a separate collection. The app warns before replacing unsaved pack work.
+2. Expand **New MP3s** to set starting meters and patterns. **Add MP3s** accepts several files at once. The app analyzes one song at a time. Later changes to these defaults apply to future additions. **Add song projects** imports existing `.ddr.json` files with their exact steps.
+3. Use **Review** to check uncertain timing, generate a draft or retry missing meters. **Use available** accepts just the successful meters. If you cancel a batch, finished songs stay in the pack. **Retry** resumes an unfinished entry. Remove an unreadable recording and add a working copy.
+4. Choose **Edit** to use Edit, Play or Create. **Update pack song** copies the current song into its pack entry. **Back to pack** offers to update, discard or stay when you've made changes. Pack edits leave standalone project files untouched. Reorder songs with ↑ and ↓ for review. **Remove** and **Undo removal** only affect the current list. The game may sort songs differently.
+5. **Save pack project** downloads a `.ddrpack.json` snapshot with the name, ordered entries, drafts, settings and exact charts. Save again after making changes. Keep your MP3s. To resume, choose **Song Packs → Open pack project**, then **Link MP3s**. You can select the originals together, in any order. Renaming is fine. Re-encoding or changing MP3 tags changes the fingerprint. You can edit linked entries while looking for a missing file.
+6. Check **ZIP contents**, then choose **Download pack ZIP** when every song is ready. Duplicate folder names receive an artist or number suffix. Extract the ZIP directly into the game's `Songs` directory. For example, `Songs/Friday Night/Signal Relay/` should contain the MP3 and SSC. Reload songs in the game. To update an installed pack, first move the previous group folder outside `Songs` as a backup so removed or renamed songs do not linger.
+
+The pack ZIP includes the music and attached visuals. The editable pack project keeps just the song data and fingerprints. Use **Open ZIP** for a single song or **Library** for a pack ZIP. Use **Open pack project** to revisit a collection. Large packs are subject to browser memory and standard ZIP size limits. Split a large collection if the browser runs short of memory.
+
+## Record a loop
+
+1. In a generated song or pack entry, choose a meter, **Loop Start** and **Loop End**. The end is exclusive. Select **Create**, set **Snap** to 1/16 or 1/32 and choose a comfortable **Song speed**.
+2. Choose **Record**. Playback begins eight beats before **Loop Start**, or at the beginning of the song if less music is available. Unmute audio to hear the lead-in. If less than a beat is available, three count-in clicks help you start. Capture begins at **Loop Start**. Play ← ↓ ↑ → and watch each arrow appear in its snapped color. Close presses form jumps. Hold for one beat to make a freeze. Releasing up to ⅛ beat early rounds up to a full quarter note when it fits. Shorter presses become taps. Try a positive recording offset if the keyboard consistently lands late. This offset is separate from Play scoring.
+3. The draft repeats for review. Pause to place, drag or resize arrows inside the loop. Check hand-step warnings and any skipped collisions or trimmed keys. Holds crossing the edges and rows with outgoing holds are protected.
+4. Choose **Stop take** to finish early. If you stop or lose focus, **Save take** keeps the recorded part and leaves the rest of the loop intact, including holds across the cut. Empty takes cannot be saved. **Replay** starts a fresh take. **Revert** exits without changing the original. A saved take is one undoable edit. Use **Save project** or **Update pack song** afterwards to keep your work.
+
+## Change song speed
+
+Set **Song speed** from 75% to 125% in 1% steps. Preview preserves pitch, scales the BPM at each tempo change and shows a separate effort estimate. The **100%** button restores the original playback rate. Timing correction uses original-speed audio. Use it to line up the chart with an existing recording.
+
+ZIPs default to the untouched MP3. For a faster or slower copy, set a speed, wait for the audio to be ready and check **Export at …%**. The chosen percentage stays fixed across all meters, even if you later change practice speed. Clear the checkbox for original speed, or clear it and select a new export speed. The project stores the export choice. Update the pack song before downloading a pack.
+
+Adjusted export runs locally and can be cancelled. The app renders from the original, encodes a new MP3, adjusts every tempo and the offset for encoder delay, and retains all notes and holds at their original beats. Listen for artifacts, especially at the speed limits. Keep the original MP3 to reopen the project.
+
+## Practice without ITG
+
+Use **Open ZIP** to play an export from StepCoda directly in your browser. Leave the ZIP intact. The preview reads its SSC, tempo changes and MP3 locally. It starts muted and preserves the exported panel positions. Opening a ZIP replaces the current session, so download any charts you want to keep first. This reader accepts a single SSC and MP3 with dance-single taps, jumps, hand steps and holds. It does not support arbitrary third-party packs, stops, warps or chart-specific timing.
+
+Select a meter and press ▶ to watch. For a hands-on check, select **Play** mode, start playback and use the four arrow keys as the notes reach their targets. Hit arrows disappear. Missed arrows scroll past the targets. Press both keys for jumps. Keep a hold down until the tail reaches the target. The nearest eligible head within 135 ms is judged per lane. Within 45 ms counts as on time. Releasing a hold more than 90 ms early drops it. The figures are practice feedback only. The game and physical pad remain the checks for actual grading, fatigue and footing.
+
+If hits are consistently late by 70 ms, try **Keyboard offset (ms)** at `70`. Use a negative value for early hits. Calibration affects practice judgments only. The browser remembers it locally when storage is available. Song timing, playback and ZIP export stay unchanged. When a text field, meter or slider has focus, arrow keys operate that control. Focus the playback button to use the arrows for practice.
+
+Drag the playhead to set a practice start. **Retry** returns to that position. **↶ 10 s** moves the start back ten seconds. Changing meter keeps the position and resets practice scoring. Practice pauses on focus loss. **Mute audio** silences music and the beat click for this page. Practice is also available on the demo and generated previews.
+
+## Loop, compare and bookmark a passage
+
+1. In the player, move the playhead to the beginning of a phrase and choose **Loop Start**. Move to the first beat after the phrase and choose **Loop End**. The marks snap to the beat or song edge. **IN** and **OUT** appear on the scrolling grid.
+2. Choose **Play loop**. Each pass includes up to one second of lead-in. Keyboard practice resets each pass and scores only heads inside the marks. **Retry** restarts from the lead-in. **End repeat** lets playback continue. Seeking outside the loop also ends repetition. **Loop Clear** removes the marks.
+3. In an editable song, choose **Loop Reroll**. Switch between **A · Current** and **B · New** at the same song time or select **Alternate each pass**. Press Play if paused. Choose **Loop Reroll** again to replace B as many times as you like. **Keep B** accepts the latest proposal, even while viewing A, **Discard** keeps A and **Undo** restores the previous chart after a Keep. The whole-meter reroll remains available separately.
+
+A section includes the start beat and excludes the end beat. Only that meter can change. Holds that reach across either mark stay intact. Check manual edits inside the section before accepting. If no valid alternative fits, try a longer passage or move a mark away from a hold. Loop marks stay available when you switch modes or meters.
+
+**Press B** outside text fields or choose **+ Bookmark** while watching or practicing. Pick a tag and add an optional note. Open **Bookmarks** and select its timestamp to return to the meter, moment and loop. If the steps or timing changed, the app warns you before you rely on the old passage. A bookmark references a variation and does not store a separate copy of its steps.
+
+**Save project** keeps bookmarks with the editable song. In a pack, update the song and save the pack project. The playable ZIP and exported styles omit all annotations. On the demo and ZIP previews, bookmarks last only for the session and section generation is unavailable.
+
+## Patterns and variations
+
+Leave **Follow Recommendations** on for automatic generation. To customize a song, choose **Change meters, patterns & timing** → **Customize**. For pack defaults, expand **New MP3s**. Each queued song keeps the settings it had when added.
+
+1. Start with **Shared settings** or select a meter. **Shared** follows future changes to the shared value. **Auto** lets the generator choose for that meter even when the shared slider has a number. **Reset meter** removes all its overrides.
+2. Under **Patterns**, set any of the [nine frequencies](patterns.md) from **0** (exclude) through **5** (moderate) to **10** (try often). Set **Holds** for freeze starts and **Steps during freezes** for what the free foot does. The sliders leave your chosen meter intact.
+3. Under **Stamina**, try **3.5 s** for the maximum fast run and **1 s** for minimum recovery on a tiring 9. Preview the charts and open **Pattern counts & stamina**. Click the longest run or shortest recovery to watch that passage.
+
+**Vocal focus** is under **Patterns**. Auto (8/10) favors the accents you might sing or rap along with. The beat still anchors the steps and takes over when the vocal cues are weak. Try 0 for the original beat-led rhythm or 10 for the strongest vocal preference. The app estimates syllable timing locally from the mix. A lead instrument can sound like a voice to the detector, and quiet words can be missed. No lyrics or separate vocal track are needed.
+
+**Keep new set** accepts the preview. **Restore previous** returns to the earlier charts, settings and timing. **Undo set change** restores the previous set after accepting. If a meter fails, retry it or download the meters listed on the ZIP button. Save a project to keep settings and accepted variations across sessions.
+
+**Reroll** proposes a new variation of one meter. Use **View current** and **View new** to compare them at the same point. **Reroll** replaces B while retaining the same original A. **Keep B** adopts the latest proposal, **Discard** leaves the earlier steps intact and **Undo** restores the previous variation. Resolve a pending comparison before downloading.
+
+The difficulty guides compare active length, speed and recovery in [meter 7](meters/7.md), [meter 8](meters/8.md), [meter 9](meters/9.md) and [meter 10](meters/10.md).
+
+## Check the difficulty
+
+Expand **Target · Estimated** in the chart studio or a ZIP preview. The decimal uses the current steps and tempo map. On harder charts the app also checks the busiest 16 seconds and the variety of rhythms. If that changes the decimal, the first timestamp takes you to that passage. When comparing a replacement, **Current → New** shows how the estimate changed. The exported integer meter and game slot stay the same.
+
+The estimate is provisional, particularly on long songs, short clips and meter 10. See the [reference results and paired pad test](difficulty.md) for the method and its limits.
+
+## Save and reuse a style
+
+Open **Styles** on a song or in the pack defaults. Try **Stamina** for longer runs, **Jump Around** for two-panel accents, **Crossover Practice** at meter 7 or higher, or **Workout** for streams, jacks, jumps and drills. Duplicate a built-in to make an editable personal copy. Check **Pattern counts & stamina** to see what fit.
+
+After your first generation, **Preview changes** lists the meters affected by the new settings. **Apply settings** saves a preference change that leaves existing steps unchanged. **Back to chart** resumes without rerolling.
+
+Open **Styles** beside **Patterns & stamina** in a song or under **New MP3s** in a pack. Both screens share the same library in this browser.
+
+1. Set the sliders, choose **Save current settings** and name the style. Leave **Include meter overrides** checked to keep your custom 9, for example. Clear it to save only the shared settings.
+2. On another song, select a saved style to preview changes and affected meters. **Apply style** replaces the generation settings, including overrides. **Undo style** restores the previous settings until you make another adjustment. Generate and review separately when you want new steps. In a pack, only future additions use the new defaults.
+3. **Update** replaces a saved style with the current controls. **Duplicate** makes a separate copy to experiment with. Rename or delete styles without changing existing projects or queued songs.
+
+**Export JSON** downloads one `.ddrstyle.json` file. Use **Import JSON** in another browser or on a different site address, review the values and choose **Import style**. Change the name if it is already taken. Applying the imported style is a separate step.
+
+The file includes its name, recommendation mode, vocal focus, pattern sliders, freeze activity, stamina limits and any included overrides. With **Follow Recommendations** on, saved custom values stay inactive until you turn it off. Audio, song details, selected meters, timing, steps and random seeds stay out of the file. If browser storage is unavailable, export before reloading or closing the tab.
+
+See the [glossary](../GLOSSARY.md) for chart terminology and [move reference](../ddr-stepmania-patterns.md) for dance techniques beyond the nine generated patterns.
+
+## Optional reference checks
+
+The app runs with the aggregate medians in `app/src/profiles.json`. To reproduce them from a local folder of SM files, run the first command below. The second command requires FFmpeg on your path or the `FFMPEG` environment variable pointing to its executable.
+
+```sh
+node scripts/profile.mjs "Song References" > profiles.local.json
+node scripts/compare.mjs "Song References/BUMBLE BEE/BUMBLE BEE.mp3" "Song References/BUMBLE BEE/BUMBLE BEE.sm" 7
+```
+
+The profiler groups charts by normalized music filename and reserves roughly a fifth of the songs, including BUMBLE BEE, for evaluation. It prints calibration medians as JSON and sends the evaluation report to standard error. Only copy aggregate profiles into the app after verifying all ten meters are present. The comparison generates from audio before loading the authored chart and reports differences in timing and effort. It checks one repeated rhythm when available. The reference library stays outside the site.
+
+For an independent pack of SM files, run `node scripts/rate.mjs --pack "/path/to/pack"` to compare every classic singles estimate with the authored rating. See the [Dance Pack 3 comparison](difficulty.md#dance-pack-3).
+
+To compare **generated steps** with existing 8s, 9s and 10s, run `node scripts/playtest.mjs --pack "/path/to/pack" 0`. This local analysis tool uses FFmpeg and accepts a matching MP3 or OGG beside each SM file. The last number selects the variation seed. See the [Dance Pack 3 generation results](playtesting.md#generator-45-on-dance-pack-3) for the 4.4 and 4.5 comparison. Keep reports with song names and media outside Git.
+
+For a short pad test and a feedback template, see [First pad session](playtesting.md#first-pad-session). For a comparison across the held-out library, see the [Phase 7 baseline and playtest passages](playtesting.md). The report separates automatic timing from a second run using the original tempo maps.
+
+## Verify the build
+
+Run `npm run verify` for the complete automated check with desktop Google Chrome installed. To run individual stages, use the commands below in order.
+
+```sh
+npm test
+npm run build
+npm run test:browser
+```
+
+Run `npm run preview` after building to try the production site on localhost. Use `npm run release` to run verification and write the portable HTML, a source ZIP, a static site ZIP and SHA-256 checksums to `release/`. The [release and playtest guide](release.md) covers offline use, expected outputs, package contents and pad testing.
+
+The browser check uses installed Google Chrome, exercises the production build on a temporary loopback server and separately tests the portable HTML with networking disabled. It checks project saving, relinking, keyboard navigation and exact SSC event and timing recovery. It saves the actual browser download to `test-results/Signal Relay.zip`. The deployable site is in `dist/`. Only the app's own assets are bundled. To exercise the full-length upload, cancellation and generated ZIP checks, run `DDR_TEST_TRACK="Title - Artist.mp3" npm run test:browser` with your local path. This saves a second ZIP under `test-results/`. Add `DDR_TEST_ZIP` with the path to a full-length Alive test ZIP to exercise muted playback of its meter 9.
+
+The pack test also checks cancelled jobs, corrupt MP3s, isolated edits, renamed recordings and the contents of the downloaded ZIP. By default it uses two versions of the bundled demo. With `DDR_TEST_TRACK="Songs/Phase 7/Editable/Alive (Nightmare) - Kid Cudi.mp3"` or another path to the same filename, it saves `Friday Night.ddrpack.json` and `Friday Night.zip` under `test-results/`. Reopen that example with the original Alive MP3 and `app/public/audio/signal-relay.mp3`. Keep personal packs outside the test output folder because the test overwrites its examples.
+
+### Listening and lane checks
+
+Use these landmarks for all four fixture charts. The MP3 has a pickup at 0.25 seconds. Expected times refer to the decoded recording.
+
+| Time in song | Beat | Expected event |
+| --- | ---: | --- |
+| 0.50, 1.00, 1.50, 2.00 s | 0–3 | Left, down, up, right on consecutive pulses |
+| 2.50 s | 4 | Down + up jump |
+| 4.00–5.00 s | 7–9 | Hold left across the measure boundary. Tap up on beat 8. |
+| 8.50 s | 16 | Left + right jump as tempo changes from 120 to 150 BPM |
+| 11.70 s | 24 | Hook returns on the up panel |
+| 14.90 s | 32 | Final left + right accent |
+
+The fixture audio is included in a fresh checkout. To recreate it, run `python3 scripts/make_fixture.py --ffmpeg /path/to/ffmpeg` using an encoder with libmp3lame.
+
+## Working on the app
+
+Start with [CLAUDE.md](../CLAUDE.md) for the project design, source map and phased development workflow. Use the [playtesting guide](playtesting.md) to compare chart revisions on a pad.
+
+## License
+
+The [MIT license](../LICENSE) covers the project's original code, documentation, Signal Relay recording and hand-authored demo charts. Speed-adjusted MP3 export uses LAME under the GNU LGPL v3. See [encoder source and replacement instructions](encoder.md) and [third-party notices](../THIRD-PARTY-NOTICES.txt) for bundled components. The project license does not cover music or other material you import. Playable ZIPs include the recording, so check the contents before sharing them.

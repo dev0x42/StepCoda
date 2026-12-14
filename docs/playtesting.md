@@ -20,7 +20,7 @@ Repeating generation with the authored tempo maps reduced the pace difference fr
 
 The 9s and 10s still have shorter runs and fewer jumps than many originals. On 10s, the mean jump count rose from 13.8 to 22.9 against 58.4 in the originals. Five examples give limited guidance. Pay particular attention to the first step out of the longest run and whether a late chorus feels tiring. Before increasing stamina demands, compare more songs on a pad.
 
-For the [local pack audit](../README.md#optional-reference-checks), repeat the command with seeds 0, 1 and 2. The JSON includes each chart under `results[].pairs` with the original, automatic and optional reference-timing passes. Use the per-chart results for means. The command's `summary` reports medians. The browser still takes MP3s for generation.
+For the [local pack audit](guide.md#optional-reference-checks), repeat the command with seeds 0, 1 and 2. The JSON includes each chart under `results[].pairs` with the original, automatic and optional reference-timing passes. Use the per-chart results for means. The command's `summary` reports medians. The browser still takes MP3s for generation.
 
 ## Phase 7 baseline
 
@@ -32,7 +32,7 @@ Start whenever the app is ready for your own full test. The shortest useful repo
 
 The private **Songs/Phase 7/Phase 7 Pad Test.zip** has one group folder. Extract it under `Songs/`, so each song folder under `Songs/Phase 7 Pad Test/` contains an MP3 and SSC. Reload songs. This local pack and its answer key stay outside the repository. To make a similar test with your own music, export two projects and song ZIPs with distinct A and B titles. Keep the same MP3, timing map, meter and variation. Change one setting and ask someone to shuffle the labels.
 
-1. **00 Signal Relay, 7** takes 16 seconds. Hold left from 4 to 5 seconds, tap up during it, then check the jump at the tempo change at 8.5 seconds. If timing seems off, note whether the error stays constant or grows after the switch. Check the [other landmarks](../README.md#listening-and-lane-checks) before judging choreography.
+1. **00 Signal Relay, 7** takes 16 seconds. Hold left from 4 to 5 seconds, tap up during it, then check the jump at the tempo change at 8.5 seconds. If timing seems off, note whether the error stays constant or grows after the switch. Check the [other landmarks](guide.md#listening-and-lane-checks) before judging choreography.
 2. **01 Alive, 9** is the priority. Dance both full charts with enough rest to start each fresh. Give each a personal meter before looking at estimates or the key. Compare the run and exit around 2:11–2:25 and the late phrase around 3:40–3:50. Were you still hearing the accents? Could you recover without losing the rhythm? Where did the song first feel too tiring? A tie is useful. On a repeat day, swap the order.
 3. **02–04** are the three shorter [reference pairs](#first-three-comparisons). Use the same meter for each pair. Try B first on alternate songs. Each pair includes a generated chart and a chart from the library. Timing may differ too. Record an early or late beat separately from an awkward step.
 4. **Alive, 7, 8 and 10** only need one version apiece. They match across A and B. Compare the first and last choruses. Tell us which transition between meters feels too small or too big. Rate the 10 when fresh. Save a new song with a 10 for an independent check after tuning.
@@ -102,7 +102,7 @@ The three editable examples and their MP3s stay in the private Songs folder. Sea
 
 ## Repeat locally
 
-Use the [reference setup](../README.md#optional-reference-checks) with FFmpeg. Run from the source root with each SM beside its matching MP3. Keep the detailed output under the ignored test folder.
+Use the [reference setup](guide.md#optional-reference-checks) with FFmpeg. Run from the source root with each SM beside its matching MP3. Keep the detailed output under the ignored test folder.
 
 ```sh
 mkdir -p test-results/phase7

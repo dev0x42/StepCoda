@@ -1,5 +1,7 @@
 # Release and playtest guide
 
+For the first public release, follow the [launch checklist](launch.md) as well.
+
 ## Build from a clean copy
 
 Start from a fresh clone or unpack the source ZIP into an empty folder. Use Node.js 24.12 or newer, npm and desktop Google Chrome. Run the commands in the folder containing `package.json`. The first install needs access to npm or a populated npm cache.
@@ -25,7 +27,7 @@ Reopen either editable project using `app/public/audio/signal-relay.mp3`. One co
 
 For a player who wants to start immediately, share **StepCoda.html** with access to the [app and encoder sources](encoder.md). Open it directly in desktop Chrome. It contains the demo, styles, scripts, worker modules and license notices. The original LAME module is independently replaceable. To substitute a compatible module, replace the base64 value after `data:text/javascript;base64,` in the `portableEncoder` declaration with the base64 of the replacement ES module. Test a speed-adjusted export after replacing it.
 
-The command `npm run portable` builds just the portable copy from the verified static assets. For a complete release, use `npm run release`. It writes the HTML file, two archives and `SHA256SUMS` into `release/`. The source archive contains only the paths in [the release inventory](../scripts/release-files.txt). Add new source files to that list in sorted order. For a Git checkout, compare `git ls-files` with the inventory before pushing. A new dependency or a change to the demo recording requires a review of the notices or expected recording hash. Keep personal audio, charts, project saves, screenshots and exports outside the inventory.
+The command `npm run portable` builds just the portable copy from the verified static assets. For a complete release, use `npm run release`. It writes the HTML file, two archives and `SHA256SUMS` into `release/`. The source archive contains only the paths in [the release inventory](../scripts/release-files.txt). Add new source files to that list in sorted order. For a Git checkout, compare `git ls-files` with the inventory before pushing. A new dependency or a change to the demo recording requires a review of the notices or expected recording hash. Keep personal audio, charts, project saves, screenshots and exports outside the inventory. Only the three reviewed Signal Relay screenshots belong in the guide.
 
 The site archive contains the contents of `dist/`. Check for the HTML page, script, stylesheet, analysis and speed workers, separate unmodified LAME encoder module, original demo MP3, license and third-party notices. For static hosting, serve this directory over HTTPS. To test the site ZIP without Node.js, extract it into its own empty folder, open a terminal there and run the following command with Python 3.
 
@@ -35,11 +37,11 @@ python3 -m http.server 4173 --bind 127.0.0.1
 
 Visit [the local site](http://127.0.0.1:4173/) and stop the server with Ctrl+C. The site ZIP needs a web server to load its separate modules. Use the standalone HTML for direct opening. For a manual offline check, disconnect from the internet while leaving the local server running, reload, then generate, edit, save, reopen and export a song and a pack.
 
-To verify the three application files on a Mac, run `shasum -a 256 -c SHA256SUMS` inside `release/`. To compare builds, repeat the release command from the same sources with the same toolchain and compare the two checksum files. The archives use fixed timestamps. Browser test downloads and screenshots are excluded.
+To verify the three application files on a Mac, run `shasum -a 256 -c SHA256SUMS` inside `release/`. To compare builds, repeat the release command from the same sources with the same toolchain and compare the two checksum files. The archives use fixed timestamps. Browser test downloads and temporary screenshots are excluded.
 
 ## Check the game and pad
 
-1. In a separate StepMania 5 test library, extract Signal Relay.zip under `Songs/`. Reload songs and try each of 7, 8, 9 and 10. Check the [timing landmarks](../README.md#listening-and-lane-checks), including the hold and tempo change. Extract Demo pack.zip there too and check both entries in Friday Night. Test the all-ten-meter case separately and record which Edit slots the theme shows.
+1. In a separate StepMania 5 test library, extract Signal Relay.zip under `Songs/`. Reload songs and try each of 7, 8, 9 and 10. Check the [timing landmarks](guide.md#listening-and-lane-checks), including the hold and tempo change. Extract Demo pack.zip there too and check both entries in Friday Night. Test the all-ten-meter case separately and record which Edit slots the theme shows.
 2. Choose a steady dance song, a vocal-led song, a syncopated song and a recording with tempo drift. Include one full-length song to check fatigue. Keep each MP3 and its project together locally.
 3. Generate 7–10 with **Jumps** set to **0**. Check the first verse and last chorus against the click. Watch 7 and practice the chorus of 9 on the keyboard. Try a variation of 9. Save the project at the passage, download the ZIP and check all four meters in the game.
 4. Dance the full chart at the chosen meter. Record a timestamp, musical cue, incoming foot and any missed accent, awkward exit or missing recovery. Reopen the project with the matching MP3 and verify the same meter and passage. Retest after an edit. Compare the edited pack passage in StepMania 5 and ITGmania.

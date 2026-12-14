@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a problem with the app, a saved project or an export.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Try the included Signal Relay demo first. Leave out personal paths, recordings, copyrighted media, projects and ZIPs.
+        For sensitive issues, follow the [security policy](https://github.com/dev0x42/StepCoda/security/policy).
+  - type: input
+    id: environment
+    attributes:
+      label: Version and setup
+      placeholder: "v0.4.0 standalone HTML, desktop Chrome on Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Start with opening the app. Include the game and theme for import issues.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+      description: Include any error text after removing private details.
+    validations:
+      required: true

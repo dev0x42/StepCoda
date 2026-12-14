@@ -1,0 +1,39 @@
+name: Chart feedback
+description: Tell us where the steps, timing or difficulty felt off or especially good.
+title: "[Chart] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A description is enough. Please skip song uploads, copyrighted charts, screenshots of private libraries and project files.
+  - type: dropdown
+    id: play
+    attributes:
+      label: How did you try it?
+      options:
+        - Dance pad
+        - Keyboard
+        - Watched the preview
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: passage
+    attributes:
+      label: Target meter, estimated difficulty and song time
+      placeholder: "Target 8, estimated 8.2, 1:10–1:18 before the chorus"
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Generation and playback settings
+      description: Include the version, BPM, speed, style or slider changes, variation or seed if known, and game or theme if relevant.
+      placeholder: "v0.4.0, 135 BPM, 100% speed, recommendations, first generation"
+  - type: textarea
+    id: feel
+    attributes:
+      label: How did the steps feel?
+      description: Describe the incoming foot, musical cue, perceived meter, timing drift or recovery time. What should we change or keep?
+    validations:
+      required: true

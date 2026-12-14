@@ -1,6 +1,6 @@
 # StepCoda release notes
 
-## 0.4.0 — Public beta (unreleased)
+## [0.4.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.4.0) — Beta
 
 - The four Signal Relay preview charts and their ZIP now use meters 4–7, rounded from their difficulty estimates. The steps and music are unchanged.
 - Start with a three-step guide to making a chart, with demo screenshots of the editor, pattern controls and song packs.

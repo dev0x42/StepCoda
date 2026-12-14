@@ -11,6 +11,8 @@ import {
 } from "node:fs";
 import { resolve } from "node:path";
 import { zipSync } from "fflate";
+import { demoSha256 } from "../app/src/song.ts";
+import { portableHtml } from "./portable.mjs";
 
 const demo = "audio/signal-relay.mp3";
 const notices = ["LICENSE", "THIRD-PARTY-NOTICES.txt"];
@@ -46,7 +48,7 @@ export function checkPublic(root = "app/public") {
   );
   assert.equal(
     sha(regular(root + "/" + demo)),
-    "7be592ab15725eeca6e07400befa971d9b9542b6468f905ae5b5908c1557fac8",
+    demoSha256,
     "Review changes to the bundled demo before release",
   );
 }
@@ -133,12 +135,20 @@ export function checkSite(root = "dist") {
   return paths;
 }
 
+function writePortable(site) {
+  const name = "DDR Song Creator.html";
+  const bytes = Buffer.from(portableHtml(site));
+  mkdirSync("release", { recursive: true });
+  writeFileSync("release/" + name, bytes);
+  console.log("Ready to open: release/" + name);
+  return sha(bytes) + "  " + name;
+}
+
 function packageRelease() {
   const source = checkSource();
   const site = checkSite();
   const base = pkg.name + "-" + pkg.version;
-  mkdirSync("release", { recursive: true });
-  const sums = [];
+  const sums = [writePortable(site)];
   for (const [kind, paths] of [
     ["source", source],
     ["site", site],
@@ -172,7 +182,10 @@ if (import.meta.main) {
     case "package":
       packageRelease();
       break;
+    case "portable":
+      writePortable(checkSite());
+      break;
     default:
-      throw new Error("Use npm run build or npm run release");
+      throw new Error("Use npm run build, npm run portable or npm run release");
   }
 }

@@ -6,7 +6,7 @@ import { initLibrary } from "./library.ts";
 import { initPacks } from "./packManager.ts";
 import { downloadSong } from "./export.ts";
 import { drawChart } from "./watch.ts";
-import { beginFileRead } from "./editor.ts";
+import { beginFileRead, demoSource } from "./editor.ts";
 import {
   charts as demoCharts,
   song as demo,
@@ -164,7 +164,8 @@ function loadPreview(pack?: ReturnType<typeof readZip>) {
   keyboard.seek(0);
   renderMeters();
   element("preview-title").textContent = pack?.title ?? demo.title;
-  element("preview-artist").textContent = pack?.artist ?? demo.artist;
+  element("preview-artist").textContent = pack?.artist ?? "Demo song";
+  element("try-demo").hidden = !!pack;
   const bpms = timing.tempos.map((t) => t.bpm);
   const low = Math.min(...bpms),
     high = Math.max(...bpms);
@@ -183,7 +184,7 @@ function loadPreview(pack?: ReturnType<typeof readZip>) {
   status.textContent = "";
   speed.reset();
   keyboard.change("Edit");
-  audio.src = objectURL ?? "./audio/signal-relay.mp3";
+  audio.src = objectURL ?? demoSource;
   draw();
 }
 element("demo").addEventListener("click", () => {

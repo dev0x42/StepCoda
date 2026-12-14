@@ -2,18 +2,28 @@
 
 Open a local MP3, check the beat against the recording, and generate full-length singles charts for any combination of classic meters 1–10 on one four-arrow pad. The app also includes **Signal Relay**, an original 16-second demo with four hand-authored charts for testing selection and timing.
 
-**Try it without your own music.** Start the app, play the demo, then choose **Open MP3** and select `app/public/audio/signal-relay.mp3` to generate your own charts. Generated charts open in **Edit**. Choose **Create** to [record a loop](#record-a-loop) or **Add to pack** to build a collection. Analysis and export run in your browser. Your music stays on your device.
+## Quick start
+
+[Download DDR-Song-Creator.html](https://github.com/dev0x42/ddr-song-creator/releases/latest/download/DDR-Song-Creator.html) from the [latest release](https://github.com/dev0x42/ddr-song-creator/releases/latest) and open it in desktop Chrome. That one file works offline. You can put it anywhere and use it without installing Node.js or running a server. Your music stays on your device.
+
+- **Try the demo.** Signal Relay is the 16-second demo song. Press **▶ Play** to watch the included charts, or choose **Generate demo steps** to try the full editor. You can save and reopen a demo project without finding an MP3.
+- **Make your own song.** Choose **Open MP3**, select a recording and listen to the generated steps. **Download ZIP** creates a playable song. **Save project** keeps an editable copy. Keep your original MP3 alongside the project.
+- **Browse a collection.** Choose **Library → Choose folder**. The portable version asks you to select the folder again after reopening. To scan a local `Songs/` folder automatically, use the local server below.
 
 ## Run locally
 
-From a clone or the extracted source ZIP, open the folder containing `package.json`. With Node.js 24.12 or newer and npm installed, run the following commands. No game, reference gallery or cloud account is needed.
+From a source checkout or source ZIP, install Node.js 24.12 or newer and run these commands in the folder containing `package.json`.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite and choose **Open MP3**. The browser analyzes the file locally. The app reads common MP3 title and artist tags and uses the filename (`Title - Artist.mp3`) for missing fields. **Edit song details** lets you correct both and preview the export name. The original audio file stays unchanged.
+Open the URL printed by Vite. To make a standalone copy for someone else, run `npm run portable` after `npm ci` and send just `release/DDR Song Creator.html`. The portable file is a build output. Downloading the source code alone gives you the files to build it.
+
+## Generate your first charts
+
+Choose **Open MP3**. The browser analyzes the file locally. The app reads common MP3 title and artist tags and uses the filename (`Title - Artist.mp3`) for missing fields. **Edit song details** lets you correct both and preview the export name. The original audio file stays unchanged.
 
 1. If the detector flags a passage, listen to the **Beat click** there. When timing looks reliable the app opens the chart directly. **Change meters, patterns & timing** returns to the beat view.
 2. Select a tempo section to seek to just before it. Use the 10 ms controls to shift all beats, or Half and Double to change the counting rate across the song.
@@ -173,9 +183,9 @@ npm run build
 npm run test:browser
 ```
 
-Run `npm run preview` after building to try the production site on localhost. Use `npm run release` to run verification and write a source ZIP, a static site ZIP and SHA-256 checksums to `release/`. The [release and playtest guide](./docs/release.md) covers offline use, expected outputs, package contents and pad testing.
+Run `npm run preview` after building to try the production site on localhost. Use `npm run release` to run verification and write the portable HTML, a source ZIP, a static site ZIP and SHA-256 checksums to `release/`. The [release and playtest guide](./docs/release.md) covers offline use, expected outputs, package contents and pad testing.
 
-The browser check uses installed Google Chrome, starts a temporary loopback server, and exercises the production build. It checks project saving, relinking, keyboard navigation and exact SSC event and timing recovery. It saves the actual browser download to `test-results/Signal Relay.zip`. The deployable site is in `dist/`. Only the app's own assets are bundled. To exercise the full-length upload, cancellation and generated ZIP checks, run `DDR_TEST_TRACK="Title - Artist.mp3" npm run test:browser` with your local path. This saves a second ZIP under `test-results/`. Add `DDR_TEST_ZIP` with the path to a full-length Alive test ZIP to exercise muted playback of its meter 9.
+The browser check uses installed Google Chrome, exercises the production build on a temporary loopback server and separately tests the portable HTML with networking disabled. It checks project saving, relinking, keyboard navigation and exact SSC event and timing recovery. It saves the actual browser download to `test-results/Signal Relay.zip`. The deployable site is in `dist/`. Only the app's own assets are bundled. To exercise the full-length upload, cancellation and generated ZIP checks, run `DDR_TEST_TRACK="Title - Artist.mp3" npm run test:browser` with your local path. This saves a second ZIP under `test-results/`. Add `DDR_TEST_ZIP` with the path to a full-length Alive test ZIP to exercise muted playback of its meter 9.
 
 The pack test also checks cancelled jobs, corrupt MP3s, isolated edits, renamed recordings and the contents of the downloaded ZIP. By default it uses two versions of the bundled demo. With `DDR_TEST_TRACK="Songs/Phase 7/Editable/Alive (Nightmare) - Kid Cudi.mp3"` or another path to the same filename, it saves `Friday Night.ddrpack.json` and `Friday Night.zip` under `test-results/`. Reopen that example with the original Alive MP3 and `app/public/audio/signal-relay.mp3`. Keep personal packs outside the test output folder because the test overwrites its examples.
 

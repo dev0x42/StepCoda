@@ -71,6 +71,7 @@ scripts/compare.mjs
 scripts/library.mjs
 scripts/make_fixture.py
 scripts/playtest.mjs
+scripts/portable.mjs
 scripts/profile.mjs
 scripts/rate.mjs
 scripts/reference.mjs
@@ -89,6 +90,7 @@ tests/pack.test.mjs
 tests/passage-browser.mjs
 tests/passage.test.mjs
 tests/patterns.test.mjs
+tests/portable-browser.mjs
 tests/practice.test.mjs
 tests/presets-browser.mjs
 tests/presets.test.mjs

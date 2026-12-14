@@ -32,7 +32,7 @@ import { generateBatch, type GeneratedChart } from "./generate.ts";
 import { chartSlots, downloadFile, downloadSong, localSong } from "./export.ts";
 import { drawChart } from "./watch.ts";
 import type { Analysis } from "./analyze.ts";
-import { timeAtBeat } from "./song.ts";
+import { song as demo, demoSha256, timeAtBeat } from "./song.ts";
 import { beatAtTime, tempoAtTime, withAnchors } from "./timing.ts";
 import { Transport } from "./transport.ts";
 
@@ -41,6 +41,8 @@ const input = (id: string) => get(id) as HTMLInputElement;
 const wave = get("wave") as HTMLCanvasElement;
 const position = input("position");
 const file = input("file");
+export const demoSource = (get("audio") as HTMLAudioElement).src;
+const demoName = demo.title + " - " + demo.artist + ".mp3";
 const context2d = wave.getContext("2d")!;
 const clock = (seconds: number) =>
   Math.floor(seconds / 60) +
@@ -121,6 +123,28 @@ function chosen(control: HTMLInputElement) {
   control.value = "";
   return file;
 }
+const generateDemo = get("generate-demo") as HTMLButtonElement;
+async function openDemo(project?: Project) {
+  const current = beginFileRead();
+  generateDemo.disabled = true;
+  try {
+    const response = await fetch(demoSource);
+    if (!response.ok) throw new Error();
+    const music = await response.blob();
+    if (current())
+      await loadMP3(
+        new File([music], demoName, { type: "audio/mpeg" }),
+        project,
+      );
+  } catch {
+    if (current())
+      get("failure").textContent =
+        "Could not open the demo. Reload the page to try again.";
+  } finally {
+    generateDemo.disabled = false;
+  }
+}
+generateDemo.onclick = () => void openDemo();
 get("open-project").onclick = () => input("project-file").click();
 input("project-file").onchange = async () => {
   const projectFile = chosen(input("project-file"));
@@ -150,6 +174,9 @@ export function requestAudio(project: Project) {
     " or a renamed copy. Your audio stays on this device.";
   get("relink").hidden = false;
   get("match").focus();
+  // loadMP3 checks the saved fingerprint before restoring any chart.
+  if (project.source.name === demoName && project.source.sha256 === demoSha256)
+    void openDemo(project);
 }
 get("match").onclick = () => input("project-audio").click();
 get("dismiss").onclick = () => {
@@ -234,9 +261,12 @@ function showTrack(
   get("editor").hidden = get("demo").hidden = false;
   get("title").textContent = "Beat timing";
   const filename = mp3.name.replace(/\.mp3$/i, "");
+  const isDemo = mp3.name === demoName && sha256 === demoSha256;
   get("source-label").textContent = project
     ? "Project · " + mp3.name
-    : "Local MP3";
+    : isDemo
+      ? "Demo song"
+      : "Local MP3";
   const duration = player.buffer.duration;
   const title = input("song-title"),
     artist = input("song-artist");
@@ -350,6 +380,17 @@ function showTrack(
       : comparing
         ? "Keep or discard changes before saving."
         : "Keep your original MP3. You’ll need it to reopen this project.";
+    if (isDemo && !saveProject.disabled) {
+      const link = document.createElement("a");
+      link.href = demoSource;
+      link.download = demoName;
+      link.textContent = "Save demo MP3";
+      get("project-help").replaceChildren(
+        "Demo projects reconnect automatically. ",
+        link,
+        " for use in packs.",
+      );
+    }
   }
   let active: SetState | undefined,
     previousSet: SetState | undefined,

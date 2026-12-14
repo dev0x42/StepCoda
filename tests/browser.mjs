@@ -1,3 +1,4 @@
+import { testPortable } from "./portable-browser.mjs";
 import { testStudio } from "./studio-browser.mjs";
 import { testLibrary } from "./library-browser.mjs";
 import { testPassages } from "./passage-browser.mjs";
@@ -44,6 +45,17 @@ try {
   );
   const duration = await page.locator("audio").evaluate((a) => a.duration);
   assert.ok(Math.abs(duration - 16) < 0.08);
+  assert.equal(await page.title(), "DDR Song Creator");
+  assert.equal(await page.locator("#preview-artist").innerText(), "Demo song");
+  assert.equal(
+    await page.locator(".sleeve use").getAttribute("href"),
+    "#jump-icon",
+  );
+  assert.ok(
+    await page
+      .locator(".sleeve use")
+      .evaluate((icon) => icon.getBBox().width > 0),
+  );
   const previewEstimate = page.locator("#preview-difficulty strong");
   const demoEstimate = await previewEstimate.innerText();
   assert.match(demoEstimate, /^Target 7 · Estimated \d+\.\d$/);
@@ -110,6 +122,7 @@ try {
   const zipInput = page.locator("#zip");
   await zipInput.setInputFiles("test-results/Signal Relay.zip");
   await page.getByRole("heading", { name: "ZIP preview" }).waitFor();
+  assert.ok(await page.locator("#generate-demo").isHidden());
   await page.waitForFunction(
     () => document.querySelector("audio").readyState >= 2,
   );
@@ -144,6 +157,10 @@ try {
     ),
   );
   await page.locator("#preview [data-mode=Edit]").click();
+  await page.locator("#demo").click();
+  await page.locator("#generate-demo").click();
+  await page.locator("#generated").waitFor();
+  assert.equal(await page.locator("#song-title").inputValue(), "Signal Relay");
   await page.locator("#demo").click();
   const upload = page.locator("#file");
   const fixture = "app/public/audio/signal-relay.mp3";
@@ -486,6 +503,7 @@ try {
   await testPresets(page);
   await testPassages(page);
   await testLibrary(page);
+  await testPortable(browser);
   assert.deepEqual(errors, []);
   console.log(
     "Production app completed with only the local preview server allowed.",

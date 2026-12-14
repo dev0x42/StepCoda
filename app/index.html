@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#ecede7" />
-    <title>Chart preview · DDR Song Creator</title>
+    <title>DDR Song Creator</title>
   </head>
   <body>
     <header class="mast">
@@ -12,6 +12,7 @@
         <span class="mark" aria-hidden="true"
           ><svg viewBox="0 0 40 30" width="32" height="26" fill="currentColor">
             <path
+              id="jump-icon"
               d="M1 15 10 5l4 4-4 3h8v6h-8l4 3-4 4zM39 15 30 5l-4 4 4 3h-8v6h8l-4 3 4 4z"
             /></svg
         ></span>
@@ -212,11 +213,21 @@
                 <div class="record">
                   <div class="label"><i></i></div>
                 </div>
-                <div class="sleeve">SIGNAL<br />RELAY<span>↗</span></div>
+                <div class="sleeve">
+                  SIGNAL<br />RELAY
+                  <svg
+                    viewBox="0 0 40 30"
+                    width="40"
+                    height="30"
+                    fill="currentColor"
+                  >
+                    <use href="#jump-icon" />
+                  </svg>
+                </div>
               </div>
               <div class="details">
+                <p class="byline" id="preview-artist">Demo song</p>
                 <h2 id="preview-title" tabindex="-1">Signal Relay</h2>
-                <p class="byline" id="preview-artist">DDR Song Creator</p>
                 <dl class="stats">
                   <div>
                     <dt>Tempo</dt>
@@ -232,6 +243,15 @@
                   <div id="meters"></div>
                 </fieldset>
                 <details class="difficulty" id="preview-difficulty"></details>
+                <div id="try-demo">
+                  <button type="button" id="generate-demo">
+                    Generate demo steps
+                  </button>
+                  <p class="hint">
+                    Try the editor with this song or choose <b>Open MP3</b> to
+                    use your own music.
+                  </p>
+                </div>
                 <button type="button" id="download">
                   Download song ZIP <span aria-hidden="true">↓</span>
                 </button>

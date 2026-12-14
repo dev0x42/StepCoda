@@ -23,6 +23,9 @@ export function timeAtBeat(timing: Timing, beat: number): number {
   return seconds;
 }
 
+export const demoSha256 =
+  "7be592ab15725eeca6e07400befa971d9b9542b6468f905ae5b5908c1557fac8";
+
 export const song = {
   title: "Signal Relay",
   artist: "DDR Song Creator",

@@ -9,7 +9,7 @@ npm ci
 npm run release
 ```
 
-The release command runs unit tests, builds the site, then drives Chrome against the production build. The browser test permits requests only to its temporary loopback server. It blocks service workers, external DNS resolution and WebSockets, and fails on external requests. It does not change your system network settings.
+The release command runs unit tests, builds the site, then drives Chrome against the production build. The site test permits requests only to its temporary loopback server. A separate test opens the portable HTML in an empty folder with Chrome offline, generates demo steps, reopens a saved project, loads an MP3 and exports a speed-adjusted ZIP. It blocks service workers, external DNS resolution and WebSockets, and fails on external requests. It does not change your system network settings.
 
 Check the files in `test-results/` after the default run.
 
@@ -23,7 +23,9 @@ Reopen either editable project using `app/public/audio/signal-relay.mp3`. One co
 
 ## Review what ships
 
-The release command writes two archives and `SHA256SUMS` into `release/`. The source archive contains only the paths in [the release inventory](../scripts/release-files.txt). Add new source files to that list in sorted order. For a Git checkout, compare `git ls-files` with the inventory before pushing. A new dependency or a change to the demo recording requires a review of the notices or expected recording hash. Keep personal audio, charts, project saves, screenshots and exports outside the inventory.
+For a player who wants to start immediately, share **DDR Song Creator.html**. Open it directly in desktop Chrome. It contains the demo, styles, scripts, worker modules and license notices. The original LAME module is independently replaceable. To substitute a compatible module, replace the base64 value after `data:text/javascript;base64,` in the `portableEncoder` declaration with the base64 of the replacement ES module. Test a speed-adjusted export after replacing it.
+
+The command `npm run portable` builds just the portable copy from the verified static assets. For a complete release, use `npm run release`. It writes the HTML file, two archives and `SHA256SUMS` into `release/`. The source archive contains only the paths in [the release inventory](../scripts/release-files.txt). Add new source files to that list in sorted order. For a Git checkout, compare `git ls-files` with the inventory before pushing. A new dependency or a change to the demo recording requires a review of the notices or expected recording hash. Keep personal audio, charts, project saves, screenshots and exports outside the inventory.
 
 The site archive contains the contents of `dist/`. Check for the HTML page, script, stylesheet, analysis and speed workers, separate unmodified LAME encoder module, original demo MP3, license and third-party notices. For static hosting, serve this directory over HTTPS. To test the site ZIP without Node.js, extract it into its own empty folder, open a terminal there and run the following command with Python 3.
 
@@ -31,9 +33,9 @@ The site archive contains the contents of `dist/`. Check for the HTML page, scri
 python3 -m http.server 4173 --bind 127.0.0.1
 ```
 
-Visit [the local site](http://127.0.0.1:4173/) and stop the server with Ctrl+C. Opening the HTML file directly can prevent the analysis worker from loading. For a manual offline check, disconnect from the internet while leaving the local server running, reload, then generate, edit, save, reopen and export a song and a pack.
+Visit [the local site](http://127.0.0.1:4173/) and stop the server with Ctrl+C. The site ZIP needs a web server to load its separate modules. Use the standalone HTML for direct opening. For a manual offline check, disconnect from the internet while leaving the local server running, reload, then generate, edit, save, reopen and export a song and a pack.
 
-To verify the archives on a Mac, run `shasum -a 256 -c SHA256SUMS` inside `release/`. To compare builds, repeat the release command from the same sources with the same toolchain and compare the two checksum files. The archives use fixed timestamps. Browser test downloads and screenshots are excluded.
+To verify all three files on a Mac, run `shasum -a 256 -c SHA256SUMS` inside `release/`. To compare builds, repeat the release command from the same sources with the same toolchain and compare the two checksum files. The archives use fixed timestamps. Browser test downloads and screenshots are excluded.
 
 ## Check the game and pad
 

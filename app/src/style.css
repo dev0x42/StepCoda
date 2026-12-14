@@ -164,10 +164,29 @@ h1 {
     sans-serif;
   letter-spacing: -0.085em;
 }
-.sleeve span {
+.sleeve svg {
   display: block;
-  margin-top: 8px;
-  font-size: 34px;
+  margin-top: 6px;
+}
+#preview-artist {
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+#try-demo {
+  margin-top: 16px;
+}
+#generate-demo {
+  background: #244436;
+  color: #f1f7ec;
+  width: 100%;
+  padding: 12px 15px;
+  border: 0;
+  border-radius: 7px;
+  font-weight: 700;
+}
+#generate-demo:hover {
+  background: #345b48;
 }
 .details {
   padding: 24px;
@@ -343,10 +362,12 @@ details p {
     height: 94px;
   }
   .sleeve {
-    padding: 10px 18px;
+    padding: 7px 18px;
   }
-  .sleeve span {
-    display: none;
+  .sleeve svg {
+    margin-top: 2px;
+    width: 31px;
+    height: 23px;
   }
   .field {
     height: 320px;
@@ -516,6 +537,13 @@ details p {
   }
   .controls {
     padding: 12px;
+  }
+}
+@media (max-width: 470px) {
+  #single-actions:has(#demo[hidden]) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
   }
 }
 #editor .generate {

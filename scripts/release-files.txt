@@ -53,6 +53,8 @@ app/src/take.ts
 app/src/timing.ts
 app/src/transport.ts
 app/src/variations.ts
+app/src/visualView.ts
+app/src/visuals.ts
 app/src/vocals.ts
 app/src/watch.ts
 ddr-stepmania-patterns.md
@@ -101,6 +103,7 @@ tests/release.test.mjs
 tests/studio-browser.mjs
 tests/studio.test.mjs
 tests/timing.test.mjs
+tests/visuals-browser.mjs
 tests/vocals.test.mjs
 tsconfig.json
 vite.config.ts

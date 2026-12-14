@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { estimateDifficulty } from "../app/src/difficulty.ts";
+import {
+  compareDifficulty,
+  estimateDifficulty,
+} from "../app/src/difficulty.ts";
 import { comparePair } from "../scripts/rate.mjs";
 import { serializeSSC } from "../app/src/export.ts";
 
@@ -92,4 +95,71 @@ test("two 9s with the same landing rate can differ by workload and recovery", ()
     () => comparePair(9, project(steady), { source: { sha256: "other" } }),
     /same recording/,
   );
+});
+
+test("upper grades depend on measured effort regardless of label, with bounded changes", () => {
+  const phrase = (spacing, count) =>
+    Array.from({ length: count }, (_, i) => ({
+      lane: i % 2,
+      beat: i * spacing,
+    }));
+  const technical = phrase(0.375, 480);
+  const high = rate(technical, 10);
+  assert.ok(high.estimate > high.baseEstimate);
+  assert.equal(rate(technical, 5).estimate, high.estimate);
+  assert.equal(
+    rate(
+      technical.map((n) => ({ ...n, beat: n.beat + 0.125 })),
+      8,
+    ).estimate,
+    high.estimate,
+  );
+  const straight = rate(phrase(0.5, 360), 8);
+  assert.ok(straight.estimate < straight.baseEstimate);
+  assert.match(
+    compareDifficulty(straight.stats, {
+      ...straight.stats,
+      eighthSpread: 0.25,
+      beatSpread: 0.6,
+    }),
+    /More demanding pace and rhythm/,
+  );
+  const short = rate(phrase(0.125, 300), 10);
+  assert.ok(short.estimate > 8);
+  assert.equal(short.estimate, short.baseEstimate);
+  const mid = rate(phrase(0.75, 240), 10);
+  assert.ok(mid.baseEstimate >= 5 && mid.baseEstimate <= 7.2);
+  assert.equal(mid.estimate, mid.baseEstimate);
+  for (const n of [120, 240, 320, 640, 1000]) {
+    for (const spacing of [0.125, 0.25, 0.375, 0.5, 0.75, 1]) {
+      const result = rate(phrase(spacing, n));
+      assert.ok(Math.abs(result.estimate - result.baseEstimate) <= 0.500001);
+      if (result.baseEstimate <= 7.2)
+        assert.equal(result.estimate, result.baseEstimate);
+    }
+  }
+});
+
+test("the busiest 16 seconds counts landings once and respects stops, tempo and window boundaries", () => {
+  const chart = {
+    meter: 8,
+    notes: Array.from({ length: 32 }, (_, i) => ({ beat: i, lane: 0 })).flatMap(
+      (n) => [n, { ...n, lane: 3 }],
+    ),
+  };
+  const timing = {
+    beatZero: 0.5,
+    tempos: [
+      { beat: 0, bpm: 60 },
+      { beat: 16, bpm: 120 },
+    ],
+  };
+  const dense = estimateDifficulty(chart, timing);
+  assert.equal(dense.stats.peakSixteenSeconds, 24);
+  assert.equal(dense.peakWindowStart, 8.5);
+  const interrupted = estimateDifficulty(chart, timing, [
+    { beat: 15, seconds: 10 },
+  ]);
+  assert.equal(interrupted.stats.peakSixteenSeconds, 16);
+  assert.equal(interrupted.peakWindowStart, 0.5);
 });

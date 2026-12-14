@@ -181,3 +181,37 @@ test("pack export never drops incomplete songs or accepts swapped audio, and can
   assert.equal(packLayout({ name: "Test", entries: [] }).ready, false);
   assert.equal(packLayout({ name: " ", entries: [a] }).ready, false);
 });
+
+test("visuals belong to one song and require relinking after a pack save", async () => {
+  const entry = await song("a");
+  const file = new File(["image"], "cover.PNG");
+  entry.project.visuals = {
+    banner: {
+      name: file.name,
+      sha256: await fingerprint(await file.arrayBuffer()),
+      file,
+    },
+  };
+  const pack = { name: "Set", entries: [entry, await song("b", "Other")] };
+  const saved = savePack(pack);
+  assert.equal(
+    JSON.parse(saved).entries[0].project.visuals.banner.file,
+    undefined,
+  );
+  const restored = readPack(saved).entries[0];
+  restored.file = entry.file;
+  assert.equal(issue(restored), "Reconnect visuals");
+  assert.throws(() => readPack(saved.replace("cover.PNG", "../cover.PNG")));
+  const bytes = new Uint8Array(
+    await (
+      await packZip(pack, new AbortController().signal, () => {})
+    ).arrayBuffer(),
+  );
+  const files = unzipSync(bytes);
+  assert.equal(Object.keys(files).length, 5);
+  assert.equal(
+    await readZip(bytes, "Set/Echo/music.ssc").visuals.banner.file.text(),
+    "image",
+  );
+  assert.equal(readZip(bytes, "Set/Other/music.ssc").visuals.banner, undefined);
+});

@@ -47,6 +47,7 @@ export function measureEffort(
     longestBusy = 0;
   const moments = {
     peak: times[0],
+    phrase: times[0],
     run: times[0],
     jumps: times[0],
     hold: times[0],
@@ -58,6 +59,8 @@ export function measureEffort(
   const lastPanel = [-Infinity, -Infinity, -Infinity, -Infinity];
   let left = 0,
     peak = 0,
+    phraseLeft = 0,
+    phrasePeak = 0,
     run = 0,
     fastRows = 0,
     longest = 0,
@@ -67,8 +70,21 @@ export function measureEffort(
   // Minimum same-foot repeats for uncrossed taps. A jump resets the lead foot.
   let leftFoot = 0,
     rightFoot = 0;
+  // Count positions within a beat and an eighth note on the SSC grid.
+  // Using the most common position makes a uniform chart shift neutral.
+  const beatPositions = new Uint32Array(48);
+  const eighthPositions = new Uint32Array(24);
   for (const [i, beat] of beats.entries()) {
     const now = times[i];
+    const tick = Math.round(beat * 48);
+    beatPositions[tick % 48]++;
+    eighthPositions[tick % 24]++;
+    // Half-open window. Ignore sub-microsecond timing conversion noise.
+    while (now - times[phraseLeft] >= 16 - 1e-6) phraseLeft++;
+    if (i - phraseLeft + 1 > phrasePeak) {
+      phrasePeak = i - phraseLeft + 1;
+      moments.phrase = times[phraseLeft];
+    }
     while (now - times[left] >= 2) left++;
     if (i - left + 1 > peak) {
       peak = i - left + 1;
@@ -134,6 +150,9 @@ export function measureEffort(
     quickRepeatsPerMinute: (quickRepeats * 60) / span,
     rowsPerSecond: beats.length / span,
     peakTwoSeconds: peak,
+    peakSixteenSeconds: phrasePeak,
+    beatSpread: 1 - Math.max(...beatPositions) / beats.length,
+    eighthSpread: 1 - Math.max(...eighthPositions) / beats.length,
     runSeconds: longest,
     fastRowShare: fastRows / beats.length,
     recovery: rest / span,

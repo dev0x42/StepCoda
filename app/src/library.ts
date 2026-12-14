@@ -1,3 +1,4 @@
+import { slots, visualLimit, type Visuals } from "./visuals.ts";
 import "./library.css";
 import {
   beginFileRead,
@@ -146,8 +147,8 @@ export function initLibrary(
     source: { name: string; sha256: string },
     signal: AbortSignal,
   ) {
-    const candidates = files.filter(
-      (f) => /\.mp3$/i.test(f.path) && sameName(filename(f.path), source.name),
+    const candidates = files.filter((f) =>
+      sameName(filename(f.path), source.name),
     );
     const nearby = (f: Item) => Number(directory(f.path) === directory(path));
     for (const item of candidates.sort((a, b) => nearby(b) - nearby(a))) {
@@ -155,6 +156,16 @@ export function initLibrary(
       const hash = await fingerprint(await file.arrayBuffer());
       signal.throwIfAborted();
       if (hash === source.sha256) return file;
+    }
+  }
+  async function linkVisuals(
+    path: string,
+    visuals: Visuals | undefined,
+    signal: AbortSignal,
+  ) {
+    for (const key of slots) {
+      const item = visuals?.[key];
+      if (item) item.file = await match(path, item, signal);
     }
   }
   function showZip(data: Uint8Array, path: string, signal: AbortSignal) {
@@ -208,6 +219,17 @@ export function initLibrary(
       if (mp3.size > 100 * mb)
         throw new Error("Choose a recording up to 100 MB.");
       const bytes = new Uint8Array(await mp3.arrayBuffer());
+      for (const key of slots) {
+        const ref = song.visuals[key];
+        if (!ref) continue;
+        const item = files.find((f) =>
+          sameName(f.path, directory(path) + ref.name),
+        );
+        if (item) {
+          const file = await item.read(signal);
+          if (file.size <= visualLimit(key)) ref.file = file;
+        }
+      }
       finish(signal);
       preview({ ...song, audio: bytes });
     } else if (/\.ddrpack\.json$/i.test(path)) {
@@ -217,6 +239,7 @@ export function initLibrary(
         signal.throwIfAborted();
         status.textContent =
           "Matching audio · " + (i + 1) + " of " + pack.entries.length;
+        await linkVisuals(path, entry.project?.visuals, signal);
         const ref = source(entry);
         entry.file = linked.get(ref.sha256) ?? (await match(path, ref, signal));
         if (entry.file) linked.set(ref.sha256, entry.file);
@@ -227,6 +250,7 @@ export function initLibrary(
       if (file.size > maxProjectBytes)
         throw new Error("Choose a project up to 16 MB.");
       const project = readProject(await file.text());
+      await linkVisuals(path, project.visuals, signal);
       const mp3 = await match(path, project.source, signal);
       finish(signal);
       if (mp3) {
@@ -249,6 +273,7 @@ export function initLibrary(
     refresh.hidden = !local;
     refresh.textContent = picked ? "Use Songs" : "Refresh";
     rows = files
+      .filter((f) => /\.(mp3|ssc|zip|ddr(pack)?\.json)$/i.test(f.path))
       .map((item) => {
         const name = filename(item.path);
         const action = /\.ddrpack\.json$/i.test(name)
@@ -318,7 +343,9 @@ export function initLibrary(
     files = selection
       .filter(
         (f) =>
-          /\.(mp3|ssc|zip|ddr(pack)?\.json)$/i.test(f.name) &&
+          /\.(mp3|ssc|zip|ddr(pack)?\.json|png|jpe?g|mp4|webm|mpe?g)$/i.test(
+            f.name,
+          ) &&
           !f.webkitRelativePath
             .split("/")
             .some((p) => p.startsWith(".") || p === "__MACOSX"),

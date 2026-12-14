@@ -1,3 +1,4 @@
+import { slots, visualReferences, visualLimit, visualFile } from "./visuals.ts";
 import { unzipSync, strFromU8 } from "fflate";
 import type { Chart, Lane, Note, Timing } from "./song.ts";
 
@@ -59,7 +60,7 @@ export function zipSongs(data: Uint8Array) {
 }
 
 export function readZip(data: Uint8Array, selected?: string) {
-  // Only process the two formats our exporter writes, in memory.
+  // Resolve optional media only after validating the score and song folder.
   let count = 0;
   const files = unzipSync(data, {
     filter(entry) {
@@ -82,6 +83,29 @@ export function readZip(data: Uint8Array, selected?: string) {
   const { music, ...song } = readScore(strFromU8(files[name]));
   const audio = files[directory(name) + music];
   if (!audio) reject();
+  const needed = new Map(
+    slots.flatMap((slot) => {
+      const ref = song.visuals[slot];
+      return ref ? [[directory(name) + ref.name, slot] as const] : [];
+    }),
+  );
+  if (needed.size) {
+    const seen = new Set<string>();
+    const media = unzipSync(data, {
+      filter(entry) {
+        const slot = needed.get(entry.name);
+        if (!slot) return false;
+        if (seen.has(entry.name) || entry.originalSize > visualLimit(slot))
+          reject();
+        seen.add(entry.name);
+        return true;
+      },
+    });
+    for (const [path, slot] of needed) {
+      const ref = song.visuals[slot]!;
+      if (media[path]) ref.file = visualFile(slot, ref.name, media[path]);
+    }
+  }
   return { ...song, audio };
 }
 
@@ -128,6 +152,7 @@ export function readScore(text: string) {
     return { meter, notes: readNotes(field(block, "NOTES")) };
   });
   return {
+    visuals: visualReferences(header, timing),
     title: field(header, "TITLE"),
     artist: field(header, "ARTIST"),
     music,

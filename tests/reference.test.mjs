@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
+import { auditPack } from "../scripts/rate.mjs";
 import { readReference } from "../scripts/reference.mjs";
 
 test("profiling keeps an entire song out of calibration and handles stops and multiple charts", (t) => {
@@ -36,6 +37,16 @@ test("profiling keeps an entire song out of calibration and handles stops and mu
   assert.deepEqual(Object.keys(profiles), ["3"]);
   assert.equal(profiles[3].rowsPerSecond, 0.667);
   assert.equal(profiles[3].jumpsPerMinute, 20);
+  const report = auditPack(root);
+  assert.equal(report.overall.charts, 3);
+  assert.equal(report.comparison.middle.charts, 1);
+  assert.equal(report.comparison.hard.charts, 1);
+  assert.equal(
+    report.comparison.hard.baseMAE,
+    report.comparison.hard.adjustedMAE,
+  );
+  assert.equal(new Set(report.rows.map((row) => row.estimate)).size, 1);
+  assert.equal(report.byMeter[7].charts, 1);
 });
 
 test("paired audit counts distinct landings, measures stops and matches an accent only once", () => {

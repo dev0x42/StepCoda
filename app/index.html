@@ -55,8 +55,8 @@
             <button id="save-pack">Save pack project</button>
             <p id="pack-dirty"></p>
             <p class="hint">
-              Keep the original MP3s. The editable project saves your steps and
-              settings separately from the music.
+              Keep your original MP3s, pictures and videos. The project saves
+              steps and settings separately.
             </p>
             <details id="pack-folders">
               <summary>ZIP contents</summary>
@@ -107,7 +107,7 @@
                 id="pack-links"
                 type="file"
                 multiple
-                accept=".mp3,audio/mpeg"
+                accept=".mp3,.png,.jpg,.jpeg,.mp4,.mpg,.mpeg,.webm"
                 hidden
               />
             </div>
@@ -310,6 +310,34 @@
                   >Artist<input id="song-artist" type="text" maxlength="120"
                 /></label>
                 <p class="hint" id="metadata-preview"></p>
+              </details>
+              <details id="visuals">
+                <summary>Pictures &amp; video</summary>
+                <div class="visual-list"></div>
+                <div class="movie-timing" hidden>
+                  <label
+                    >Start (s)<input
+                      id="movie-start"
+                      type="number"
+                      min="0"
+                      step="any"
+                  /></label>
+                  <label
+                    >End (s)<input
+                      id="movie-end"
+                      type="number"
+                      min="0"
+                      step="any"
+                  /></label>
+                  <button id="movie-here" type="button">
+                    Start at playhead
+                  </button>
+                </div>
+                <p class="hint">
+                  All meters share these files. ZIPs include them. Keep the
+                  originals to reopen projects.
+                </p>
+                <p class="hint" role="status"></p>
               </details>
               <dl class="stats">
                 <div>

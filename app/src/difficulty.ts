@@ -42,8 +42,38 @@ function meterFor(points: number) {
   );
 }
 
-export function rawDifficulty(s: Metrics) {
+function baseDifficulty(s: Metrics) {
   return meterFor(score(s));
+}
+
+const unit = (n: number) => Math.max(0, Math.min(1, n));
+
+// Blend in a second reading of sustained pace and rhythmic variety. The
+// gate uses the measured effort alone, including when reviewing edits.
+function upperAdjustment(s: Metrics, base: number) {
+  const weight = unit(base - 7.25) * unit((s.activeSeconds - 20) / 25);
+  if (!weight) return 0;
+
+  // Center the correction around a typical 8. A busy two-second fill
+  // alone shouldn't earn the same increase as a dense 16-second passage.
+  const pace = s.peakSixteenSeconds / 16;
+  const density = 0.2 * (Math.min(7, pace) - 4.5);
+  const rhythm =
+    2 * (Math.min(0.6, s.beatSpread) - 0.4) +
+    0.75 * Math.min(0.25, s.eighthSpread);
+  const length = Math.min(0.15, 0.5 * Math.log(s.activeSeconds / 82));
+  const delta = density + rhythm + length - 0.4 * (base - 8);
+
+  // Require sustained pace to promote a chart. Taper downward corrections
+  // near 10 where the reference sample is especially small.
+  const ceiling = 0.5 * unit(pace - 3.5);
+  const floor = -0.5 * unit(10 - base);
+  return weight * Math.max(floor, Math.min(ceiling, delta));
+}
+
+export function rawDifficulty(s: Metrics) {
+  const base = baseDifficulty(s);
+  return base + upperAdjustment(s, base);
 }
 
 function decimal(s: Metrics) {
@@ -75,10 +105,22 @@ export function compareDifficulty(current: Metrics, proposed: Metrics) {
   const largest = keys.sort(
     (x, y) => Math.abs(delta(y)) - Math.abs(delta(x)),
   )[0];
-  const reason =
+  const oldBase = baseDifficulty(current);
+  const newBase = baseDifficulty(proposed);
+  const adjustmentChange =
+    upperAdjustment(proposed, newBase) - upperAdjustment(current, oldBase);
+  let reason =
     Math.abs(delta(largest)) < 0.001
       ? "Similar effort"
       : changes[largest][delta(largest) > 0 ? 1 : 0];
+  if (
+    before !== after &&
+    Math.abs(adjustmentChange) > Math.abs(newBase - oldBase)
+  )
+    reason =
+      adjustmentChange > 0
+        ? "More demanding pace and rhythm"
+        : "Less demanding pace and rhythm";
   return (
     "Current " +
     before.toFixed(1) +
@@ -103,6 +145,8 @@ export function estimateDifficulty(
     longestGapStart,
   } = measureEffort(chart, grid, stops);
   const estimate = decimal(s);
+  const baseEstimate =
+    estimate === undefined ? undefined : Number(baseDifficulty(s).toFixed(1));
   // Only the explanation uses the requested meter.
   const typical = references[chart.meter - 1];
   const actual = factors(s),
@@ -200,6 +244,8 @@ export function estimateDifficulty(
   reasons.sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
   return {
     estimate,
+    baseEstimate,
+    peakWindowStart: moments.phrase,
     stats: s,
     reasons,
     referenceCount: typical.count,

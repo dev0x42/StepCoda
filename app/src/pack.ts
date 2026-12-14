@@ -1,3 +1,4 @@
+import { missingVisual, slots, visualFiles } from "./visuals.ts";
 import { prepareExport } from "./speed.ts";
 import { Zip, ZipPassThrough, ZipDeflate } from "fflate";
 import { localSong, songFiles } from "./export.ts";
@@ -149,6 +150,7 @@ export function linkAudio(entries: Entry[], file: File, hash: string) {
 export function issue(entry: Entry) {
   if (!entry.file) return "Needs MP3";
   if (!entry.project) return "Needs generation";
+  if (missingVisual(entry.project.visuals)) return "Reconnect visuals";
   const { draft, accepted, detected } = entry.project;
   if (draft || !accepted)
     return !accepted && detected.review.length
@@ -200,7 +202,16 @@ export function packLayout(pack: Pack) {
     (n, row) => n + (row.entry.project?.accepted?.charts.length ?? 0),
     0,
   );
-  const bytes = rows.reduce((n, row) => n + (row.entry.file?.size ?? 0), 0);
+  const bytes = rows.reduce(
+    (n, { entry }) =>
+      n +
+      (entry.file?.size ?? 0) +
+      slots.reduce(
+        (sum, key) => sum + (entry.project?.visuals?.[key]?.file?.size ?? 0),
+        0,
+      ),
+    0,
+  );
   return {
     root,
     rows,
@@ -221,7 +232,7 @@ export async function packZip(
   const { root, rows, ready, bytes } = packLayout(pack);
   if (!ready)
     throw new Error("Name the pack and finish every song before downloading.");
-  if (bytes >= 0xffffffff || rows.length * 2 >= 65535)
+  if (bytes >= 0xffffffff || rows.length * 5 >= 65535)
     throw new Error(
       "This pack exceeds standard ZIP limits. Split it into smaller packs.",
     );
@@ -258,7 +269,7 @@ export async function packZip(
       const { music, score, ssc } = songFiles(
         root + "/" + folder + "/",
         set.charts,
-        song,
+        { ...song, visuals: p.visuals },
       );
       const audio = new ZipPassThrough(music);
       zip.add(audio);
@@ -266,6 +277,12 @@ export async function packZip(
       const chart = new ZipDeflate(score);
       zip.add(chart);
       chart.push(ssc, true);
+      for (const [name, data] of Object.entries(await visualFiles(p.visuals))) {
+        signal.throwIfAborted();
+        const asset = new ZipPassThrough(root + "/" + folder + "/" + name);
+        zip.add(asset);
+        asset.push(data, true);
+      }
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
     signal.throwIfAborted();

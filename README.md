@@ -34,6 +34,20 @@ Choose **Open MP3**. The browser analyzes the file locally. The app reads common
 
 The detector weighs repeated audio attacks and fits tempo segments. When the pulse is uncertain it can [check for quieter percussion](./docs/playtesting.md#timing-recheck) across frequency bands. Busy percussion, long pauses, and half-time passages can give ambiguous counts. Listen before exporting, especially across transitions. The charts share an eight-beat phrase map. Each meter adjusts step spacing, subdivisions, jumps and breaks to the local tempo. Starting at meter 6, a free foot can tap during a hold. Meter 7 adds several taps and jumps into holds. At 8 and above, the free foot can play shorter holds inside a longer one. Use **Pattern counts & stamina** to jump to examples. A two-foot check verifies lane and hold availability. Difficulty remains an estimate, especially on very slow songs and at meter 10.
 
+## Add pictures and video
+
+Open an MP3 or choose **Generate demo steps**. Expand **Pictures & video** under the title. A song can have one of each of these optional files, shared across all meters.
+
+| Slot | Where it appears | File |
+| --- | --- | --- |
+| Banner | Song selection and the top of the song card | Wide PNG or JPEG, up to 12 MB |
+| Background | Behind the arrows, including before and after the video | PNG or JPEG, up to 12 MB |
+| Video | Plays once behind the steps, with the MP3 as the soundtrack | MP4, WebM, MPG or MPEG, up to 256 MB |
+
+Seek to the first frame's musical cue and choose **Start at playhead**, or type a start time in original song seconds. Set **End** to switch back to the picture at a specific time. Leave it blank to let the video run. A short clip plays once. Speed-adjusted exports keep the original movie bytes and specify the playback rate and cue beats in the SSC. Codec support varies. If your browser cannot play an older MPG, the warning only affects preview. The file still goes into the ZIP. Try H.264 MP4 for browser playback.
+
+Use **Replace** or **×** to change or remove a file. Choose **Update pack song** when editing a pack. The playable ZIP includes your visuals. Check the contents before sharing. Editable projects save names, fingerprints and cue times. Keep your originals and use **Relink** for a single song or **Link files** for a pack. The library can match originals in the selected folder by name and fingerprint. Resolve missing files before downloading.
+
 ## Browse the local song library
 
 Opening a song reads it where it is. To keep music available between sessions, create a folder named `Songs` beside `package.json` and copy your files there. In the single-song view choose **Library**. Search by name or subfolder. Reopen the library or choose **Refresh** to pick up new files.
@@ -81,7 +95,7 @@ Projects store the title and artist, timing map, pins, pattern choices, meter se
 5. **Save pack project** downloads a `.ddrpack.json` snapshot with the name, ordered entries, drafts, settings and exact charts. Save again after making changes. Keep your MP3s. To resume, choose **Song Packs → Open pack project**, then **Link MP3s**. You can select the originals together, in any order. Renaming is fine. Re-encoding or changing MP3 tags changes the fingerprint. You can edit linked entries while looking for a missing file.
 6. Check **ZIP contents**, then choose **Download pack ZIP** when every song is ready. Duplicate folder names receive an artist or number suffix. Extract the ZIP directly into the game's `Songs` directory. For example, `Songs/Friday Night/Signal Relay/` should contain the MP3 and SSC. Reload songs in the game. To update an installed pack, first move the previous group folder outside `Songs` as a backup so removed or renamed songs do not linger.
 
-The pack ZIP includes the music. The editable pack project keeps just the song data and fingerprints. Use **Open ZIP** for a single song or **Library** for a pack ZIP. Use **Open pack project** to revisit a collection. Large packs are subject to browser memory and standard ZIP size limits. Split a large collection if the browser runs short of memory.
+The pack ZIP includes the music and attached visuals. The editable pack project keeps just the song data and fingerprints. Use **Open ZIP** for a single song or **Library** for a pack ZIP. Use **Open pack project** to revisit a collection. Large packs are subject to browser memory and standard ZIP size limits. Split a large collection if the browser runs short of memory.
 
 ## Record a loop
 
@@ -138,7 +152,7 @@ The difficulty guides compare active length, speed and recovery in [meter 7](./d
 
 ## Check the difficulty
 
-Expand **Target · Estimated** in the chart studio or a ZIP preview. The decimal uses the current steps and tempo map. Click a timestamp to review a passage. When comparing a replacement, **Current → New** shows how the estimate changed. The exported integer meter and game slot stay the same.
+Expand **Target · Estimated** in the chart studio or a ZIP preview. The decimal uses the current steps and tempo map. On harder charts the app also checks the busiest 16 seconds and the variety of rhythms. If that changes the decimal, the first timestamp takes you to that passage. When comparing a replacement, **Current → New** shows how the estimate changed. The exported integer meter and game slot stay the same.
 
 The estimate is provisional, particularly on long songs, short clips and meter 10. See the [reference results and paired pad test](./docs/difficulty.md) for the method and its limits.
 
@@ -170,6 +184,8 @@ node scripts/compare.mjs "Song References/BUMBLE BEE/BUMBLE BEE.mp3" "Song Refer
 ```
 
 The profiler groups charts by normalized music filename and reserves roughly a fifth of the songs, including BUMBLE BEE, for evaluation. It prints calibration medians as JSON and sends the evaluation report to standard error. Only copy aggregate profiles into the app after verifying all ten meters are present. The comparison generates from audio before loading the authored chart and reports differences in timing and effort. It checks one repeated rhythm when available. The reference library stays outside the site.
+
+For an independent pack of SM files, run `node scripts/rate.mjs --pack "/path/to/pack"` to compare every classic singles estimate with the authored rating. See the [Dance Pack 3 comparison](docs/difficulty.md#dance-pack-3).
 
 For a short pad test and a feedback template, see [First pad session](./docs/playtesting.md#first-pad-session). For a comparison across the held-out library, see the [Phase 7 baseline and playtest passages](./docs/playtesting.md). The report separates automatic timing from a second run using the original tempo maps.
 

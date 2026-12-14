@@ -21,7 +21,9 @@ export function library(
         if (item.isDirectory()) await visit(path, name + "/");
         else if (
           item.isFile() &&
-          /\.(mp3|ssc|zip|ddr(pack)?\.json)$/i.test(name)
+          /\.(mp3|ssc|zip|ddr(pack)?\.json|png|jpe?g|mp4|webm|mpe?g)$/i.test(
+            name,
+          )
         ) {
           const id = createHash("sha256").update(name).digest("hex");
           found.set(id, { path, name });

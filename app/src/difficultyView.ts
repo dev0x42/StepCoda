@@ -8,8 +8,16 @@ export function showDifficulty(
   seek: (seconds: number) => void,
   comparison?: string,
 ) {
-  const { estimate, reasons, referenceCount, topCount, stats, rows } =
-    estimateDifficulty(chart, grid);
+  const {
+    estimate,
+    baseEstimate,
+    peakWindowStart,
+    reasons,
+    referenceCount,
+    topCount,
+    stats,
+    rows,
+  } = estimateDifficulty(chart, grid);
   const summary = document.createElement("summary");
   const reading = document.createElement("strong");
   reading.textContent =
@@ -46,6 +54,25 @@ export function showDifficulty(
   factors.className = "effort-factors";
   panel.append(factors);
   const top = reasons.slice(0, 4);
+  if (baseEstimate !== undefined && baseEstimate !== estimate) {
+    const spread = Math.round(stats.beatSpread * 100);
+    top.pop();
+    top.unshift({
+      key: "sustained",
+      time: peakWindowStart,
+      difference: estimate - baseEstimate,
+      detail:
+        "Pace and rhythm moved the estimate from " +
+        baseEstimate.toFixed(1) +
+        " to " +
+        estimate.toFixed(1) +
+        ". " +
+        stats.peakSixteenSeconds +
+        " landings in the busiest 16 s. " +
+        spread +
+        "% of landings across the chart fall outside the most common beat position.",
+    });
+  }
   if (!top.some((r) => r.time !== undefined)) {
     const passage = reasons.find((r) => r.time !== undefined);
     if (passage) top[3] = passage;

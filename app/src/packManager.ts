@@ -1,4 +1,5 @@
 import "./packs.css";
+import { slots, missingVisual } from "./visuals.ts";
 import { decodeTrack } from "./audio.ts";
 import {
   beginFileRead,
@@ -103,11 +104,16 @@ export function initPacks() {
         return item;
       }),
     );
-    get("pack-relink").hidden = !missing;
+    const missingArt = rows.filter((r) =>
+      missingVisual(r.entry.project?.visuals),
+    ).length;
+    get("pack-relink").hidden = !missing && !missingArt;
+    button("link-mp3s").textContent = missingArt ? "Link files" : "Link MP3s";
     get("pack-missing").textContent =
       missing +
       " missing MP3" +
       (missing === 1 ? "" : "s") +
+      (missingArt ? " · " + missingArt + " with missing visuals" : "") +
       ". Select the originals together in any order.";
     get("pack-empty").hidden = !!rows.length;
     return layout;
@@ -145,6 +151,7 @@ export function initPacks() {
           entry.job?.meters ??
           [];
         meta.textContent = [
+          p?.visuals ? slots.filter((s) => p.visuals?.[s]).join(", ") : "",
           p?.metadata.artist,
           meters.length ? "Meters " + meters.join(", ") : "Choose meters",
           p?.accepted?.charts.some((c) => c.edited) ? "Edited" : "",
@@ -362,7 +369,11 @@ export function initPacks() {
     if (!editing) return enter();
     pauseSong();
     const saved = songSnapshot();
-    if (saved && serializeProject(saved.project) === original)
+    if (
+      saved &&
+      !missingVisual(editing.project?.visuals) &&
+      serializeProject(saved.project) === original
+    )
       return finishEdit(false);
     button("confirm-update").disabled = !saved;
     get("leave-help").textContent = saved
@@ -501,17 +512,26 @@ export function initPacks() {
   choose("link-mp3s", "pack-links", async (files, signal) => {
     const unmatched: string[] = [];
     for (const [i, file] of files.entries()) {
-      info("Checking MP3 " + (i + 1) + " of " + files.length + "…");
+      info("Checking file " + (i + 1) + " of " + files.length + "…");
       const hash = await fingerprint(await file.arrayBuffer());
       signal.throwIfAborted();
-      if (!linkAudio(pack.entries, file, hash)) unmatched.push(file.name);
+      let matched = linkAudio(pack.entries, file, hash);
+      for (const entry of pack.entries)
+        for (const key of slots) {
+          const ref = entry.project?.visuals?.[key];
+          if (ref?.sha256 === hash) {
+            ref.file = file;
+            matched++;
+          }
+        }
+      if (!matched) unmatched.push(file.name);
     }
     info(
       unmatched.length
         ? "No match for " +
             unmatched.join(", ") +
-            ". Choose the original recordings."
-        : "Matching recordings linked.",
+            ". Choose the original files."
+        : "Matching files linked.",
     );
   });
   const meters = get("pack-meters");

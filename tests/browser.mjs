@@ -1,3 +1,4 @@
+import { testVisuals } from "./visuals-browser.mjs";
 import { testPortable } from "./portable-browser.mjs";
 import { testStudio } from "./studio-browser.mjs";
 import { testLibrary } from "./library-browser.mjs";
@@ -503,6 +504,7 @@ try {
   await testPresets(page);
   await testPassages(page);
   await testLibrary(page);
+  await testVisuals(page);
   await testPortable(browser);
   assert.deepEqual(errors, []);
   console.log(

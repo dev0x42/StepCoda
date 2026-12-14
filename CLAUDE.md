@@ -36,6 +36,7 @@ The UI uses Vite, TypeScript, DOM controls, Canvas and Web Audio. Analysis, gene
 | Loops, comparisons and bookmarks | `passages.ts`, `section.ts`, `variations.ts` |
 | Play and Create | `practice.ts`, `judge.ts`, `recorder.ts`, `take.ts` |
 | Library, projects and packs | `library.ts`, `project.ts`, `pack.ts`, `packManager.ts` |
+| Song banners, backgrounds and timed videos | `visuals.ts`, `visualView.ts` |
 | Speed and ZIP downloads | `speed.ts`, `speed.worker.ts`, `stretch.ts`, `export.ts` |
 
 ## Design decisions to preserve
@@ -51,6 +52,6 @@ The UI uses Vite, TypeScript, DOM controls, Canvas and Web Audio. Analysis, gene
 
 ## Local files and remaining checks
 
-The optional `Songs/` library is read-only through Vite dev and preview middleware in `scripts/library.mjs`. Static hosting and portable HTML use browser file selection. Keep personal music, `Song References/`, projects, test outputs and private packs out of Git and release archives. Only the original Signal Relay MP3 ships. The generator uses aggregate `profiles.json` and works without the reference collection.
+The optional `Songs/` library is read-only through Vite dev and preview middleware in `scripts/library.mjs`. Static hosting and portable HTML use browser file selection. Keep personal music, pictures, videos, `Song References/`, projects, test outputs and private packs out of Git and release archives. Only the original Signal Relay MP3 ships. The generator uses aggregate `profiles.json` and works without the reference collection.
 
-Phases 1–8 are implemented. The main outstanding work is validation on real music and hardware. Start with the [pad comparisons](docs/playtesting.md#first-pad-session), especially late-song fatigue on Alive 9. Check vocal placement, free-foot exits, fresh meter 10 examples and speed-adjusted sync in both games. Rate charts before looking at the estimates. Keep fresh evaluation songs separate from tuning data. Browser checks alone cannot establish musical fit or comfort.
+Phases 1–8 are implemented. The [harder-chart adjustment](docs/difficulty.md#harder-charts) uses measured effort, independent of the meter label. Keep the before-and-after checks for 5–7 and 8–10 on both reference collections. The main outstanding work is validation on real music and hardware. Start with the [pad comparisons](docs/playtesting.md#first-pad-session), especially late-song fatigue on Alive 9. Check vocal placement, free-foot exits, fresh meter 10 examples and speed-adjusted sync in both games. Rate charts before looking at the estimates. Keep fresh evaluation songs separate from tuning data. Browser checks alone cannot establish musical fit or comfort.

@@ -1,8 +1,7 @@
-// Offline checks for the provisional effort scale. Only aggregate errors
-// leave this script. Keep the same whole-recording split as profile.mjs.
+// The default audit uses the same split as profile.mjs. --pack scores every
+// classic singles chart in an additional collection without training on it.
 import { readFileSync, readdirSync } from "node:fs";
-import { resolve, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join } from "node:path";
 import { readReference } from "./reference.mjs";
 import { estimateDifficulty } from "../app/src/difficulty.ts";
 import { readProject } from "../app/src/project.ts";
@@ -20,6 +19,32 @@ export function errors(rows) {
     withinOne: mean((r) => Math.abs(r.estimate - r.rating) <= 1),
   };
 }
+// Always compare both readings on the same charts, grouped only after scoring.
+export function compareGrades(rows) {
+  const summarize = (group) => {
+    const before = errors(
+      group.map((row) => ({ ...row, estimate: row.baseEstimate })),
+    );
+    const after = errors(group);
+    return {
+      charts: group.length,
+      baseMAE: before.estimatedMAE,
+      adjustedMAE: after.estimatedMAE,
+      baseBias: before.bias,
+      adjustedBias: after.bias,
+    };
+  };
+  return {
+    middle: summarize(rows.filter((r) => r.meter >= 5 && r.meter <= 7)),
+    hard: summarize(rows.filter((r) => r.meter >= 8)),
+    byMeter: Object.fromEntries(
+      [5, 6, 7, 8, 9, 10].map((meter) => [
+        meter,
+        summarize(rows.filter((r) => r.meter === meter)),
+      ]),
+    ),
+  };
+}
 export function audit(root) {
   const rows = [];
   const songs = new Set();
@@ -30,7 +55,11 @@ export function audit(root) {
     if (split !== "evaluation") continue;
     songs.add(key);
     for (const chart of charts) {
-      const { estimate, stats } = estimateDifficulty(chart, grid, stops);
+      const { estimate, baseEstimate, stats } = estimateDifficulty(
+        chart,
+        grid,
+        stops,
+      );
       if (estimate === undefined)
         throw new Error("A chart has fewer than two landings.");
       // Published meters are the only known labels here. Repeating that
@@ -38,6 +67,7 @@ export function audit(root) {
       rows.push({
         meter: chart.meter,
         rating: chart.meter,
+        baseEstimate,
         estimate,
         seconds: stats.activeSeconds,
       });
@@ -47,6 +77,7 @@ export function audit(root) {
   return {
     songs: songs.size,
     overall: errors(rows),
+    comparison: compareGrades(rows),
     byMeter: Object.fromEntries(
       Array.from({ length: 10 }, (_, i) => [
         i + 1,
@@ -63,6 +94,51 @@ export function audit(root) {
       ),
       "150plus": errors(rows.filter((r) => r.seconds >= 150)),
     },
+  };
+}
+export function auditPack(root) {
+  const rows = [];
+  const files = readdirSync(root, { recursive: true })
+    .filter((name) => /\.sm$/i.test(name))
+    .sort();
+  for (const file of files) {
+    const { grid, charts, stops } = readReference(join(root, file));
+    for (const [index, chart] of charts.entries()) {
+      const { estimate, baseEstimate, stats } = estimateDifficulty(
+        chart,
+        grid,
+        stops,
+      );
+      if (estimate === undefined)
+        throw new Error("Too few landings in " + file);
+      rows.push({
+        file,
+        chart: index + 1,
+        meter: chart.meter,
+        rating: chart.meter,
+        baseEstimate,
+        estimate,
+        difference: round(estimate - chart.meter),
+        seconds: round(stats.activeSeconds),
+        rowsPerSecond: round(stats.rowsPerSecond),
+        peakSixteenSeconds: stats.peakSixteenSeconds,
+        longestRun: round(stats.runSeconds),
+        recovery: round(stats.recovery),
+      });
+    }
+  }
+  if (!rows.length) throw new Error("No classic singles found.");
+  return {
+    files: files.length,
+    overall: errors(rows),
+    comparison: compareGrades(rows),
+    byMeter: Object.fromEntries(
+      Array.from({ length: 10 }, (_, i) => [
+        i + 1,
+        errors(rows.filter((r) => r.meter === i + 1)),
+      ]),
+    ),
+    rows,
   };
 }
 export function comparePair(meter, a, b, ratings = []) {
@@ -97,7 +173,7 @@ export function comparePair(meter, a, b, ratings = []) {
   };
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (import.meta.main) {
   const [arg, meter, a, b, ...ratings] = process.argv.slice(2);
   const load = (path) => readProject(readFileSync(path, "utf8"));
   if (arg === "--pair" && !b)
@@ -105,8 +181,10 @@ if (import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
       "Use --pair METER FIRST.ddr.json SECOND.ddr.json [RATING_A RATING_B]",
     );
   const result =
-    arg === "--pair"
-      ? comparePair(Number(meter), load(a), load(b), ratings.map(Number))
-      : audit(arg ?? "Song References");
+    arg === "--pack"
+      ? auditPack(meter)
+      : arg === "--pair"
+        ? comparePair(Number(meter), load(a), load(b), ratings.map(Number))
+        : audit(arg ?? "Song References");
   console.log(JSON.stringify(result, null, 2));
 }

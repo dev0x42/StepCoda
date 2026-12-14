@@ -1,3 +1,4 @@
+import { validVisuals, type Visuals } from "./visuals.ts";
 import { validBookmark, type Bookmark } from "./passage.ts";
 import {
   validateFootwork,
@@ -39,6 +40,7 @@ export interface SavedSet extends Configuration {
 }
 export interface Project {
   exportPercent?: number;
+  visuals?: Visuals;
   bookmarks?: Bookmark[];
   source: { name: string; sha256: string; duration: number };
   metadata: { title: string; artist: string };
@@ -59,7 +61,11 @@ export async function fingerprint(data: ArrayBuffer) {
 export const maxProjectBytes = 16 * 1024 * 1024;
 const format = "DDR Song Creator";
 export function serializeProject(project: Project) {
-  return JSON.stringify({ ...project, format, version: 1 });
+  // Keep attachment bytes in memory only. Saved song and pack projects
+  // reconnect the originals by fingerprint, just like their MP3s.
+  return JSON.stringify({ ...project, format, version: 1 }, (_key, value) =>
+    value instanceof File ? undefined : value,
+  );
 }
 
 function check(ok: unknown): asserts ok {
@@ -174,6 +180,7 @@ export function readProject(text: string): Project {
         typeof sha256 === "string" &&
         /^[0-9a-f]{64}$/.test(sha256),
     );
+    if (p.visuals !== undefined) check(validVisuals(p.visuals, duration));
     check(Number.isFinite(duration) && duration > 0 && duration <= 86400);
     check(
       Number.isFinite(p.position) &&

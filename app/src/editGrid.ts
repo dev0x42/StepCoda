@@ -24,8 +24,12 @@ export function drawGrid(
     canvas.height = Math.round(height * scale);
   }
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.fillStyle = "#152925";
-  ctx.fillRect(0, 0, width, height);
+  ctx.clearRect(0, 0, width, height);
+  const backdrop = canvas.parentElement?.querySelector(".song-backdrop");
+  if (!backdrop) {
+    ctx.fillStyle = "#152925";
+    ctx.fillRect(0, 0, width, height);
+  }
   const span = laneWidth * 4;
   const size = Math.min(laneWidth * 0.72, row * 0.96);
   ctx.fillStyle = "#1b352d";
@@ -56,6 +60,15 @@ export function drawGrid(
               : "#b987f61a";
     ctx.fillRect(left, line, span, tick % 16 === 0 ? 2 : 1);
     if (tick % 8 === 0) {
+      if (backdrop) {
+        ctx.fillStyle = "#10241edb";
+        ctx.fillRect(
+          left - 10 - ctx.measureText(String(beat)).width,
+          Math.max(0, Math.min(height - 18, line - 9)),
+          ctx.measureText(String(beat)).width + 6,
+          18,
+        );
+      }
       ctx.fillStyle = tick % 16 === 0 ? "#e1efde" : "#a5beaf";
       ctx.fillText(
         String(beat),

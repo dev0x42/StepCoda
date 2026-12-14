@@ -1,3 +1,4 @@
+import { visualTags, type Visuals } from "./visuals.ts";
 import { metadata, type Metadata } from "./metadata.ts";
 import { strToU8, zipSync } from "fflate";
 import { song as demo, type Chart, type Timing } from "./song.ts";
@@ -75,6 +76,7 @@ function noteData(chart: Chart): string {
 }
 
 interface SongInfo {
+  visuals?: Visuals;
   rate?: number;
   delay?: number;
   duration?: number;
@@ -113,6 +115,7 @@ export function serializeSSC(charts: Chart[], song: SongInfo = demo): string {
     "#TITLE:" + song.title + ";",
     "#ARTIST:" + song.artist + ";",
     "#MUSIC:" + song.audioFile + ";",
+    ...visualTags(song.visuals, song),
     "#OFFSET:" + -song.timing.beatZero + ";",
     "#BPMS:" +
       song.timing.tempos.map((t) => t.beat + "=" + t.bpm).join(",") +
@@ -152,21 +155,29 @@ export function packSong(
   charts: Chart[],
   mp3: Uint8Array,
   song: SongInfo = demo,
+  files: Record<string, Uint8Array> = {},
 ) {
   const { music, score, ssc } = songFiles(
     "DDR Song Creator/" + song.title + "/",
     charts,
     song,
   );
-  return zipSync({ [music]: [mp3, { level: 0 }], [score]: ssc });
+  const extra = Object.fromEntries(
+    Object.entries(files).map(([name, data]) => [
+      "DDR Song Creator/" + song.title + "/" + name,
+      [data, { level: 0 }] as [Uint8Array, { level: 0 }],
+    ]),
+  );
+  return zipSync({ [music]: [mp3, { level: 0 }], [score]: ssc, ...extra });
 }
 
 export function downloadSong(
   charts: Chart[],
   mp3: Uint8Array,
   song: SongInfo = demo,
+  files: Record<string, Uint8Array> = {},
 ) {
-  const archive = packSong(charts, mp3, song);
+  const archive = packSong(charts, mp3, song, files);
   downloadFile(
     song.title + ".zip",
     new Blob([new Uint8Array(archive)], { type: "application/zip" }),

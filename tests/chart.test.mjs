@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { unzipSync, strFromU8 } from "fflate";
 import { charts, song, timeAtBeat } from "../app/src/song.ts";
-import { packSong, chartSlots } from "../app/src/export.ts";
+import { packSong, chartSlots, serializeSSC } from "../app/src/export.ts";
 
 // Independent score landmarks for the encoded 16-second MP3.
 const landmarks = [
@@ -124,5 +124,41 @@ test("the default set is visible on the regular ITG list even when supplied out 
       visible,
       regular.filter((s) => visible.includes(s)),
     );
+  }
+});
+
+test("video triggers follow audio seconds across a tempo change and a speed export", async () => {
+  const { visualFiles } = await import("../app/src/visuals.ts");
+  const { scaleTiming } = await import("../app/src/stretch.ts");
+  const { readZip } = await import("../app/src/readZip.ts");
+  const video = new File(["video"], "my movie.MPG");
+  const image = new File(["image"], "my picture.jpg");
+  const visuals = {
+    background: { file: image, name: image.name },
+    movie: { name: video.name, file: video },
+    start: 4.5,
+    end: 10.5,
+  };
+  const files = await visualFiles(visuals);
+  for (const rate of [1, 1.05]) {
+    const delay = rate === 1 ? 0 : 1105 / 44100;
+    const data = {
+      ...song,
+      visuals,
+      rate,
+      delay,
+      timing: scaleTiming(song.timing, rate, delay),
+    };
+    const text = serializeSSC(charts, data);
+    assert.match(text, /#BACKGROUND:background.jpg;/);
+    assert.match(text, /#BGCHANGES:8=movie.mpg=1\.0[05]0=/);
+    assert.match(text, /21=songbackground=/);
+    const restored = readZip(
+      packSong(charts, new Uint8Array([1]), data, files),
+    );
+    assert.equal(await restored.visuals.movie.file.text(), "video");
+    assert.ok(Math.abs(restored.visuals.start - 4.5 / rate - delay) < 1e-5);
+    assert.ok(Math.abs(restored.visuals.end - 10.5 / rate - delay) < 1e-5);
+    assert.equal(restored.visuals.rate, rate);
   }
 });

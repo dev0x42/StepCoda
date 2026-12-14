@@ -1,3 +1,4 @@
+import { backdrop } from "./visualView.ts";
 import { passageControls } from "./passages.ts";
 import { leadIn, type Passage } from "./passage.ts";
 import { showDifficulty } from "./difficultyView.ts";
@@ -62,6 +63,7 @@ const keyboard = practice(
 const clock = (s: number) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 let objectURL: string | undefined;
+let scene: ReturnType<typeof backdrop> | undefined;
 function moveTo(at: number) {
   passages.onSeek(at);
   audio.currentTime = at;
@@ -98,6 +100,7 @@ const passages = passageControls(
 
 function draw() {
   const now = audio.currentTime;
+  scene?.sync(now, !audio.paused, audio.playbackRate);
   drawChart(
     canvas,
     selected,
@@ -182,6 +185,15 @@ function loadPreview(pack?: ReturnType<typeof readZip>) {
     ? "Playing the saved steps and tempo map from this ZIP. Audio starts muted."
     : "Includes the MP3 and all four test charts.";
   status.textContent = "";
+  scene?.dispose();
+  scene = pack
+    ? backdrop(
+        preview.querySelector(".field")!,
+        preview.querySelector(".song-card")!,
+        pack.visuals,
+        (message) => (status.textContent = message),
+      )
+    : undefined;
   speed.reset();
   keyboard.change("Edit");
   audio.src = objectURL ?? demoSource;
@@ -203,7 +215,7 @@ zip.onchange = async () => {
   if (!file) return;
   const current = beginFileRead();
   try {
-    if (file.size > 105 * 1024 * 1024) throw new Error();
+    if (file.size > 385 * 1024 * 1024) throw new Error();
     const data = await file.arrayBuffer();
     if (!current()) return;
     const pack = readZip(new Uint8Array(data));
@@ -211,7 +223,7 @@ zip.onchange = async () => {
   } catch {
     if (!current()) return;
     element("failure").textContent =
-      "Choose a DDR Song Creator ZIP with one SSC and one playable MP3 (up to 100 MB).";
+      "Choose a DDR Song Creator ZIP with one SSC and one playable MP3 (up to 100 MB) plus optional visuals.";
   }
 };
 

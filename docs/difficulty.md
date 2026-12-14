@@ -2,7 +2,7 @@
 
 **Target 9 · Estimated 8.6** means you chose 9 and the step pattern falls between the reference profiles for 8 and 9. The game still sees the original 9 in its original slot. The decimal is provisional. A difference of one tenth can help compare revisions, but a dancer may rate both identically.
 
-Expand the estimate to see the four largest differences from the target profile. The time buttons open the relevant passage with a one-second lead-in. While reviewing a replacement, **Current → New** compares the two versions directly. A change can leave the rounded number unchanged.
+Expand the estimate to see the largest differences from the target profile. If the harder-chart adjustment changes the displayed decimal, the first row explains it and links to the busiest 16 seconds. The time buttons open the relevant passage with a one-second lead-in. While reviewing a replacement, **Current → New** compares the two versions directly. A change can leave the rounded number unchanged.
 
 ## Where the number comes from
 
@@ -20,11 +20,31 @@ The calculation uses a weighted sum with pace as the largest input. The same for
 
 The weights are provisional design choices. Earlier Alive pad feedback identified fatigue from repeated eighths, difficulty differences with tempo and a particularly demanding 10. That motivated using elapsed time, repeated runs and breaks together. We lack matched pad scores for the current versions. The model cannot infer how a player crosses over, changes feet or uses hands.
 
+## Harder charts
+
+The original formula measures a two-second peak. The additional check asks whether the pace lasts through a longer passage. It counts the most landings in any 16 seconds, including tempo changes and stops in elapsed time. It also measures how often landings fall outside the most common position within a beat and within an eighth note. Moving every arrow by the same grid interval leaves these rhythm measurements unchanged.
+
+The adjustment starts above an unrounded base estimate of 7.25. It scales up to full weight at 8.25 and from 20 to 45 active seconds. It can move the estimate by at most half a meter. Raising the estimate requires more than 56 landings in the busiest 16 seconds. A regular rhythm or short active span can pull the estimate down. Downward adjustments taper off near 10 because that group has few examples. A chart labeled 7 can still change if its measured effort clears the threshold.
+
+We compared both formulas on 788 original Song References charts and 233 Dance Pack 3 charts. The table shows mean absolute error in meters. Lower values are closer to the published rating.
+
+| Published meter | Charts | Original | Revised |
+| --- | ---: | ---: | ---: |
+| 5–7 | 384 | 0.712 | 0.690 |
+| 8 | 105 | 0.596 | 0.568 |
+| 9 | 56 | 0.502 | 0.470 |
+| 10 | 11 | 0.482 | 0.318 |
+| **8–10** | **172** | **0.558** | **0.520** |
+
+These are backtests on known ratings, including the charts used to calculate the profiles. Both collections informed the adjustment. On the 19 harder charts outside the original profile calculation in Song References, error fell from 0.489 to 0.442. Dance Pack 3 supplied another 50 harder charts, where error fell from 0.702 to 0.652. Test fresh songs on a pad before drawing conclusions about player experience, especially for 10s.
+
+Use `node scripts/rate.mjs --pack "Song References"` and the same command with the Dance Pack 3 folder for full-collection results. Each report includes the previous and revised estimates for each chart and summarizes errors by meter under `comparison`.
+
 ## Reference check
 
 Run `node scripts/rate.mjs "Song References"` from the project root. All charts of a given recording stay on one side of the [split](../scripts/reference.mjs). This check uses 153 published charts on 41 recordings outside calibration, including both authored DYNAMITE RAVE 9s. Each chart counts once. Timing includes stops in the reference files.
 
-Mean absolute error was **0.64 meters**. The signed mean was **+0.22** and 81% of estimates were within one meter. The published meter is also the target for this check, so repeating the target scores zero error by construction in every populated group. Comparing with independent dancer ratings requires a separate test.
+Mean absolute error was **0.63 meters**. The signed mean was **+0.22** and 82% of estimates were within one meter. The published meter is also the target for this check, so repeating the target scores zero error by construction in every populated group. Comparing with independent dancer ratings requires a separate test.
 
 | Meter | Charts | Mean absolute error | Mean estimate minus label |
 | --- | ---: | ---: | ---: |
@@ -33,24 +53,47 @@ Mean absolute error was **0.64 meters**. The signed mean was **+0.22** and 81% o
 | 3 | 21 | 0.59 | +0.13 |
 | 4 | 18 | 0.68 | +0.46 |
 | 5 | 21 | 0.79 | +0.34 |
-| 6 | 18 | 0.86 | +0.22 |
-| 7 | 24 | 0.63 | −0.13 |
-| 8 | 10 | 0.63 | +0.21 |
-| 9 | 9 | 0.33 | 0.00 |
+| 6 | 18 | 0.82 | +0.19 |
+| 7 | 24 | 0.63 | −0.14 |
+| 8 | 10 | 0.58 | +0.24 |
+| 9 | 9 | 0.29 | +0.07 |
 | 10 | 0 | — | — |
 
 | Active seconds | Charts | Mean absolute error |
 | --- | ---: | ---: |
-| Under 75 | 44 | 0.72 |
-| 75 to under 105 | 106 | 0.61 |
+| Under 75 | 44 | 0.69 |
+| 75 to under 105 | 106 | 0.60 |
 | 105 to under 150 | 0 | — |
-| 150 and up | 3 | 0.70 |
+| 150 and up | 3 | 0.73 |
 
-The 10 profile comes from only six calibration charts. No independent 10 was available. Only three evaluation charts reached 150 seconds. Keep fresh recordings aside for future tuning and testing.
+The 10 profile comes from only six calibration charts. This split contained no evaluation 10s. Only three evaluation charts reached 150 seconds. Keep fresh recordings aside for future tuning and testing.
+
+## Dance Pack 3
+
+This second collection supplies 233 authored singles across 54 songs. Six doubles were excluded. The pack calls every recording `Music.ogg`, so the normal filename split would group all 54 together. Run `node scripts/rate.mjs --pack "/path/to/Dance Pack 3"` to evaluate all its classic singles and print per-chart results. This command reads SM files locally and leaves the profiles unchanged.
+
+The estimator used the original arrows, tempo maps and stops. It treats rolls as holds and ignores mines. The published meter supplies the comparison label. These are ratings of the original charts, with no audio detection or regeneration involved.
+
+| Published meter | Charts | Mean estimate | Mean absolute error |
+| ---: | ---: | ---: | ---: |
+| 1 | 54 | 1.00 | 0.00 |
+| 2 | 12 | 1.20 | 0.82 |
+| 3 | 32 | 1.89 | 1.17 |
+| 4 | 15 | 3.63 | 0.75 |
+| 5 | 26 | 4.66 | 0.88 |
+| 6 | 26 | 5.55 | 0.73 |
+| 7 | 18 | 7.10 | 0.94 |
+| 8 | 25 | 7.44 | 0.69 |
+| 9 | 20 | 8.72 | 0.71 |
+| 10 | 5 | 9.86 | 0.22 |
+
+Overall, 182 of 233 charts were within one meter. Mean absolute error was 0.643 and signed bias was −0.385. The rating floor of 1 and the 54 beginner charts affect those averages. Among the 68 charts rated 7–10, bias was −0.297. The five 10s ranged from 9.5 to 10.2.
+
+The largest improvement came on the 10s. Error on 8s stayed at 0.692 and error on 7s rose slightly from 0.939 to 0.944. The pack still tends to rate harder than the app predicts. Check mine avoidance and complex footing on a pad.
 
 ## Generator 4.4 comparison
 
-Generator 4.4 added landings on strong vocal phrases for meters 7–9 on songs lasting 45–150 seconds. It kept the recovery phrases and the estimator unchanged. The table shows mean decimal estimates on 33 recordings. Each pair is one recording and one target meter.
+Generator 4.4 added landings on strong vocal phrases for meters 7–9 on songs lasting 45–150 seconds. It kept the recovery phrases and the estimator unchanged. This historical table shows mean decimal estimates on 33 recordings before the harder-chart adjustment. Each pair is one recording and one target meter.
 
 | Target | Pairs | 4.3 seed 0 | 4.4 seed 0 | 4.4 seeds 0–2 |
 | --- | ---: | ---: | ---: | ---: |
@@ -70,4 +113,4 @@ For example, to compare the local Alive projects without supplying ratings, run
 node scripts/rate.mjs --pair 9 "test-results/Alive.ddr.json" "test-results/Alive - Sliders.ddr.json"
 ```
 
-Append the two personal ratings as numbers in project order to compare absolute errors against the fixed target and check agreement on the direction of change. The earlier project estimated 8.6. The version with breaks estimated 7.8. Its pace dropped from 3.70 to 3.17 landings per second and its longest run from 5.89 to 3.39 seconds. Both export as 9.
+Append the two personal ratings as numbers in project order to compare absolute errors against the fixed target and check agreement on the direction of change. The revised estimator gives the earlier project 8.9 and the version with breaks 7.9. Its pace dropped from 3.70 to 3.17 landings per second and its longest run from 5.89 to 3.39 seconds. Both export as 9.

@@ -1,3 +1,5 @@
+import { visualEditor } from "./visualView.ts";
+import { missingVisual, visualFiles } from "./visuals.ts";
 import { recorder } from "./recorder.ts";
 import { passageControls } from "./passages.ts";
 import type { Passage } from "./passage.ts";
@@ -268,6 +270,12 @@ function showTrack(
       ? "Demo song"
       : "Local MP3";
   const duration = player.buffer.duration;
+  const visuals = visualEditor(
+    project?.visuals,
+    duration,
+    () => player.position,
+    draw,
+  );
   const title = input("song-title"),
     artist = input("song-artist");
   title.value = fields.title;
@@ -524,6 +532,7 @@ function showTrack(
         get("single-actions"),
         get("song-packs"),
         get("metadata"),
+        get("visuals"),
         available,
         get("sections"),
         get("review"),
@@ -1020,7 +1029,13 @@ function showTrack(
     draw();
   };
   snapshot = () => {
-    if (!sha256 || pending || recording.active || active?.review.candidate)
+    if (
+      visuals.busy ||
+      !sha256 ||
+      pending ||
+      recording.active ||
+      active?.review.candidate
+    )
       return;
     const accepted = active && {
       settings: active.settings,
@@ -1052,6 +1067,7 @@ function showTrack(
       project: structuredClone({
         source: { name: mp3.name, sha256, duration },
         metadata: details(),
+        ...(visuals.value ? { visuals: visuals.value } : {}),
         ...passages.snapshot(),
         ...(speed.exportAt ? { exportPercent: speed.exportAt } : {}),
         detected: { timing: analysis.timing, review: analysis.review },
@@ -1084,6 +1100,14 @@ function showTrack(
     }
     if (!chart || recording.active || pending || active?.review.candidate)
       return;
+    if (visuals.busy || missingVisual(visuals.value)) {
+      (get("visuals") as HTMLDetailsElement).open = true;
+      summary.textContent = visuals.busy
+        ? "Wait for the visual to finish loading."
+        : "Relink or remove missing files under Pictures & video.";
+      get("visuals").scrollIntoView({ block: "nearest" });
+      return;
+    }
     const selected = charts;
     const focused = document.activeElement === save;
     const task = (packing = new AbortController());
@@ -1092,6 +1116,8 @@ function showTrack(
     save.textContent = "Cancel download";
     try {
       const track = songInfo();
+      track.visuals = structuredClone(visuals.value);
+      get("visuals").inert = true;
       const percent = speed.exportAt;
       if (percent)
         summary.textContent =
@@ -1106,7 +1132,10 @@ function showTrack(
         active?.review.candidate
       )
         return;
-      downloadSong(selected, result.bytes, result.song);
+      const assets = await visualFiles(track.visuals);
+      if (transport !== player || charts !== selected || task.signal.aborted)
+        return;
+      downloadSong(selected, result.bytes, result.song, assets);
       summary.textContent = "Extract the ZIP into your StepMania Songs folder.";
     } catch {
       if (transport === player)
@@ -1117,6 +1146,7 @@ function showTrack(
       packing = undefined;
       if (transport === player) {
         recording.update(workspace === "Create");
+        get("visuals").inert = false;
         save.textContent = label;
         save.disabled = pending || !!active?.review.candidate;
         if (focused && document.activeElement === document.body)
@@ -1127,6 +1157,7 @@ function showTrack(
 
   function draw() {
     const now = player.position;
+    visuals.sync(now, player.playing, player.rate);
     speed.draw(
       recording.draft ?? chart,
       player.grid,
@@ -1471,6 +1502,8 @@ function showTrack(
   const observer = new ResizeObserver(draw);
   observer.observe(wave.parentElement!);
   dispose = () => {
+    visuals.dispose();
+    get("visuals").inert = false;
     recording.dispose();
     packing?.abort();
     speed.dispose();

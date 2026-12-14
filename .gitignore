@@ -8,6 +8,7 @@ dist/
 /release/
 *.ddr.json
 *.ddrpack.json
+*.ddrstyle.json
 *.zip
 *.sm
 *.ssc

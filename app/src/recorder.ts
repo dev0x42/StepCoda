@@ -1,4 +1,4 @@
-import { capture } from "./take.ts";
+import { capture, recordingStart } from "./take.ts";
 import { describeChart } from "./project.ts";
 import { handRows, type Step } from "./patterns.ts";
 import type { Lane } from "./song.ts";
@@ -6,7 +6,7 @@ import type { GeneratedChart } from "./generate.ts";
 import type { Transport } from "./transport.ts";
 import type { passageControls } from "./passages.ts";
 import type { GridStep } from "./edit.ts";
-import { tempoAtTime } from "./timing.ts";
+import { beatAtTime, tempoAtTime } from "./timing.ts";
 
 interface Host {
   context: AudioContext;
@@ -26,7 +26,8 @@ export function recorder(host: Host) {
   bar.className = "record-bar";
   bar.innerHTML = `<span class="take-info"></span>
   <label>Recording offset (ms) <input type="number" min="-200" max="200" step="5" value="0"></label>
-  <button>Record</button><button>Replay</button><button>Save take</button><button>Revert</button>
+  <button>Record</button>
+  <div class="take-actions"><button>Replay</button><button>Save take</button><button>Revert</button></div>
   <strong role="status"></strong>`;
   passages.panel.before(bar);
   const [record, replay, save, revert] = bar.querySelectorAll("button");
@@ -35,7 +36,7 @@ export function recorder(host: Host) {
   const info = bar.querySelector("span")!;
   let take: ReturnType<typeof capture> | undefined;
   let draft: GeneratedChart | undefined;
-  let interrupted = false;
+  let stoppedAt: number | undefined;
   let reviewed: GeneratedChart | undefined;
   const tell = (label: string) => {
     if (status.textContent !== label) status.textContent = label;
@@ -74,13 +75,22 @@ export function recorder(host: Host) {
     revert.hidden = !take;
     if (!take) {
       status.textContent = range
-        ? "Play one pass with ← ↓ ↑ →. Hold a key for a freeze. Positive offset compensates for late keys."
+        ? "Listen for up to eight beats. Play ← ↓ ↑ → from Loop Start. Hold for one beat or more. Positive offset compensates for late keys."
         : "Set Loop Start and Loop End to record.";
     } else if (!draft) {
       tell(
-        player.countdown > 0
-          ? "Get ready · " + Math.ceil((player.countdown / countSeconds) * 3)
-          : "Recording · " +
+        countSeconds > 0 && player.countdown > 0
+          ? "Get ready · " +
+              Math.min(3, Math.ceil((player.countdown / countSeconds) * 3))
+          : player.position < take.range.start
+            ? "Lead-in · " +
+              Math.ceil(
+                beatAtTime(player.grid, take.range.start) -
+                  beatAtTime(player.grid, player.position) -
+                  1e-7,
+              ) +
+              " beats until recording"
+            : "Recording · " +
               (
                 Math.max(0, take.range.end - player.position) / player.rate
               ).toFixed(1) +
@@ -90,13 +100,17 @@ export function recorder(host: Host) {
       if (reviewed === draft) return;
       reviewed = draft;
       const count = draft.notes.filter(take.mutable).length;
-      save.disabled = !count || interrupted;
+      save.disabled = !count;
       status.textContent = [
-        interrupted
-          ? "Interrupted. Replay or revert."
-          : count
-            ? count + " arrows · Pause to correct the take."
-            : "Empty take. Replay or revert.",
+        count
+          ? stoppedAt !== undefined
+            ? "Partial take · " +
+              count +
+              " arrows. Save replaces only the passage before " +
+              stoppedAt.toFixed(2) +
+              " s."
+            : count + " arrows · Pause to correct the take."
+          : "Empty take. Replay or revert.",
         handRows(draft.notes).length ? "Check hand steps." : "",
         ...take.warnings,
       ]
@@ -121,18 +135,16 @@ export function recorder(host: Host) {
       );
       const active = take;
       draft = undefined;
-      interrupted = false;
+      stoppedAt = undefined;
       player.pause();
       passages.repeat();
-      player.seek(range.start);
+      const from = recordingStart(player.grid, range.start);
+      player.seek(from);
       host.lock(true);
-      countSeconds = Math.min(
-        2.25,
-        Math.max(
-          1,
-          180 / tempoAtTime(player.grid, range.start).bpm / player.rate,
-        ),
-      );
+      // Keep the audible count-in when less than a beat precedes the loop.
+      const beatSeconds = 60 / tempoAtTime(player.grid, range.start).bpm;
+      countSeconds =
+        range.start - from < beatSeconds ? (3 * beatSeconds) / player.rate : 0;
       await context.resume();
       if (signal.aborted || active !== take || draft) return;
       player.play(countSeconds);
@@ -145,14 +157,16 @@ export function recorder(host: Host) {
   function finish(stop: boolean) {
     if (!take || draft) return;
     player.pause();
-    interrupted = stop;
-    const notes = take.finish(stop ? player.position : take.range.end);
+    stoppedAt =
+      stop && player.position < take.range.end ? player.position : undefined;
+    const notes = take.finish(stoppedAt ?? take.range.end);
     draft = describeChart(
       { ...take.original, notes, edited: true },
       player.grid,
     );
     passages.repeat(take.range);
     if (!stop) player.play();
+    else player.seek(take.range.start);
     host.refresh();
   }
   function exit(keep: boolean) {
@@ -187,7 +201,12 @@ export function recorder(host: Host) {
     )
       return;
     event.preventDefault();
-    if (!player.playing || player.countdown > 0) return;
+    if (
+      !player.playing ||
+      player.countdown > 0 ||
+      player.position < take.range.start
+    )
+      return;
     if (event.type === "keydown") take.down(lane, player.position);
     else take.up(lane, player.position);
   }
@@ -220,6 +239,9 @@ export function recorder(host: Host) {
     },
     get draft() {
       return draft;
+    },
+    get liveKeys() {
+      return draft ? undefined : take?.pressed;
     },
     get preview() {
       return (

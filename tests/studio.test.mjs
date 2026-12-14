@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { song, timeAtBeat } from "../app/src/song.ts";
 import { Judge } from "../app/src/judge.ts";
 import { handRows } from "../app/src/patterns.ts";
-import { capture } from "../app/src/take.ts";
+import { capture, recordingStart } from "../app/src/take.ts";
 import { scaleTiming, stretch } from "../app/src/stretch.ts";
 import { Variations } from "../app/src/variations.ts";
 import { drawChart } from "../app/src/watch.ts";
@@ -45,7 +45,7 @@ test("a take preserves crossing rows and records independent releases, nested ho
     final.find((n) => n.beat === 14.5 && n.lane === 1).endBeat,
     15.5,
   );
-  assert.equal(final.find((n) => n.beat === 18.25).endBeat, 18.75);
+  assert.equal(final.find((n) => n.beat === 18.25).endBeat, undefined);
   assert.match([...take.warnings].join(" "), /cut/);
   assert.deepEqual(handRows(final), [{ beat: 16, panels: 3 }]);
   assert.deepEqual(
@@ -56,7 +56,7 @@ test("a take preserves crossing rows and records independent releases, nested ho
   assert.deepEqual(notes, saved);
 });
 
-test("recording uses real-time offsets and hold thresholds and groups chords on a fine snap", () => {
+test("recording uses real-time offsets, beat-length holds and chord grouping on a fine snap", () => {
   for (const rate of [0.75, 1, 1.25]) {
     const take = capture(
       { notes: [] },
@@ -71,15 +71,98 @@ test("recording uses real-time offsets and hold thresholds and groups chords on 
     take.down(0, at);
     take.down(3, at + 0.012);
     take.down(3, at + 0.013);
-    take.up(3, at + 0.17 * rate);
-    take.up(0, at + 0.19 * rate);
+    take.up(3, at + 0.34);
+    take.up(0, at + 0.36);
     const notes = take.finish(10);
     assert.deepEqual(
       notes.map((n) => n.beat),
       [16, 16],
     );
     assert.equal(notes.find((n) => n.lane === 3).endBeat, undefined);
-    assert.ok(notes.find((n) => n.lane === 0).endBeat > 16);
+    assert.equal(notes.find((n) => n.lane === 0).endBeat, 17);
+  }
+});
+
+test("the eight-beat lead-in crosses tempo changes and stops at the beginning of the recording", () => {
+  const grid = song.timing;
+  assert.equal(
+    recordingStart(grid, timeAtBeat(grid, 20)),
+    timeAtBeat(grid, 12),
+  );
+  assert.equal(recordingStart(grid, 7.5), 3.5);
+  assert.equal(recordingStart(grid, 2), 0);
+  assert.equal(recordingStart(grid, 0), 0);
+  const t = capture(
+    { notes: [] },
+    grid,
+    16,
+    { start: 7.5, end: 10 },
+    0.25,
+    1,
+    -100,
+  );
+  t.down(2, 7.49);
+  assert.equal(t.pressed.size, 0);
+  assert.equal(t.notes.length, 0);
+});
+
+test("a partial take replaces only complete rows before Stop and retains the unplayed original", () => {
+  const notes = [
+    { beat: 14, lane: 0, foot: 0 },
+    { beat: 15, lane: 3, foot: 1, endBeat: 17 },
+    { beat: 15, lane: 1, foot: 0 },
+    { beat: 16, lane: 0, foot: 0 },
+    { beat: 18, lane: 2, foot: 1 },
+  ];
+  const t = capture(
+    { notes },
+    song.timing,
+    16,
+    { start: 7.5, end: 10 },
+    0.25,
+    1,
+    0,
+  );
+  t.down(2, 7.5);
+  t.up(2, 7.6);
+  t.down(1, 8);
+  t.up(1, 8.1);
+  const result = t.finish(8.35);
+  assert.deepEqual(result.slice(1), notes.slice(1));
+  assert.deepEqual(
+    result.filter(t.mutable).map((n) => n.lane),
+    [2],
+  );
+  assert.throws(() => t.validate(result.slice(0, -1)), /crossing/);
+  const empty = capture(
+    { notes },
+    song.timing,
+    16,
+    { start: 7.5, end: 10 },
+    0.25,
+    1,
+    0,
+  );
+  assert.deepEqual(empty.finish(3), notes);
+});
+
+test("a nearly complete beat across the tempo change rounds up, short presses stay taps", () => {
+  for (const step of [0.25, 0.125]) {
+    const t = capture(
+      { notes: [] },
+      song.timing,
+      16,
+      { start: 7, end: 10 },
+      step,
+      1,
+      0,
+    );
+    t.down(0, 8.25);
+    t.down(1, 8.25);
+    t.up(0, 8.66);
+    t.up(1, 8.63);
+    assert.equal(t.notes.find((n) => n.lane === 0).endBeat, 16.5);
+    assert.equal(t.notes.find((n) => n.lane === 1).endBeat, undefined);
   }
 });
 

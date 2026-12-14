@@ -522,6 +522,7 @@ function showTrack(
     validate(notes) {
       recording.validate(notes);
     },
+    minimumHold: () => (recording.draft ? 1 : 0),
     onSnap: draw,
     grid: () => player.grid,
     position: () => player.position,
@@ -1121,6 +1122,7 @@ function showTrack(
         now,
         pressed,
         passages.marks,
+        recording.liveKeys,
       );
     const width = wave.clientWidth,
       height = wave.clientHeight;

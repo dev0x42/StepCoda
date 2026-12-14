@@ -2,7 +2,7 @@
 
 Open a local MP3, check the beat against the recording, and generate full-length singles charts for any combination of classic meters 1–10 on one four-arrow pad. The app also includes **Signal Relay**, an original 16-second demo with four hand-authored charts for testing selection and timing.
 
-**Try it without your own music.** Start the app, play the demo, then choose **Open MP3** and select `app/public/audio/signal-relay.mp3` to generate your own charts. Choose **Edit arrows** to revise a passage or **Add to pack** to build a collection. Analysis and export run in your browser. Your music stays on your device.
+**Try it without your own music.** Start the app, play the demo, then choose **Open MP3** and select `app/public/audio/signal-relay.mp3` to generate your own charts. Generated charts open in **Edit**. Choose **Create** to [record a loop](#record-a-loop) or **Add to pack** to build a collection. Analysis and export run in your browser. Your music stays on your device.
 
 ## Run locally
 
@@ -76,9 +76,9 @@ The pack ZIP includes the music. The editable pack project keeps just the song d
 ## Record a loop
 
 1. In a generated song or pack entry, choose a meter, **Loop Start** and **Loop End**. The end is exclusive. Select **Create**, set **Snap** to 1/16 or 1/32 and choose a comfortable **Song speed**.
-2. Choose **Record**. After three count-in pulses, play one pass with ← ↓ ↑ →. Unmute audio to hear the count-in. Close presses form jumps. Hold a key for at least 180 ms to make a freeze if the release snaps after the head. Try a positive recording offset if the keyboard consistently lands late. This offset is separate from Play scoring.
+2. Choose **Record**. Playback begins eight beats before **Loop Start**, or at the beginning of the song if less music is available. Unmute audio to hear the lead-in. If less than a beat is available, three count-in clicks help you start. Capture begins at **Loop Start**. Play ← ↓ ↑ → and watch each arrow appear in its snapped color. Close presses form jumps. Hold for one beat to make a freeze. Releasing up to ⅛ beat early rounds up to a full quarter note when it fits. Shorter presses become taps. Try a positive recording offset if the keyboard consistently lands late. This offset is separate from Play scoring.
 3. The draft repeats for review. Pause to place, drag or resize arrows inside the loop. Check hand-step warnings and any skipped collisions or trimmed keys. Holds crossing the edges and rows with outgoing holds are protected.
-4. **Replay** starts a fresh take. **Revert** exits without changing the original. **Save take** replaces this passage as one undoable edit. Empty and interrupted passes require a replay or revert. Use **Save project** or **Update pack song** afterwards to keep your work.
+4. Choose **Stop take** to finish early. If you stop or lose focus, **Save take** keeps the recorded part and leaves the rest of the loop intact, including holds across the cut. Empty takes cannot be saved. **Replay** starts a fresh take. **Revert** exits without changing the original. A saved take is one undoable edit. Use **Save project** or **Update pack song** afterwards to keep your work.
 
 ## Change song speed
 
@@ -147,6 +147,8 @@ Open **Styles** beside **Patterns & stamina** in a song or under **New MP3s** in
 **Export JSON** downloads one `.ddrstyle.json` file. Use **Import JSON** in another browser or on a different site address, review the values and choose **Import style**. Change the name if it is already taken. Applying the imported style is a separate step.
 
 The file includes its name, recommendation mode, vocal focus, pattern sliders, freeze activity, stamina limits and any included overrides. With **Follow Recommendations** on, saved custom values stay inactive until you turn it off. Audio, song details, selected meters, timing, steps and random seeds stay out of the file. If browser storage is unavailable, export before reloading or closing the tab.
+
+See the [glossary](./GLOSSARY.md) for chart terminology and [move reference](./ddr-stepmania-patterns.md) for dance techniques beyond the nine generated patterns.
 
 ## Optional reference checks
 

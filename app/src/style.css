@@ -1060,18 +1060,31 @@ details p {
   font-size: 13px;
   color: #dbff9f;
 }
-#editor .record-bar button:not(#listen):first-of-type,
-#editor .record-bar button:nth-of-type(3):not(#listen) {
+#editor .record-bar > button:not(#listen),
+#editor .take-actions button:nth-child(2):not(#listen) {
   background: #d4fa99;
   color: #19342b;
 }
 #editor .record-bar button:not(#listen):disabled {
   opacity: 0.5;
 }
-#editor .record-bar:has(button:first-of-type[hidden]) {
+#editor .record-bar:has(> button[hidden]) {
   position: sticky;
   bottom: 0;
   z-index: 2;
+}
+.take-actions {
+  display: flex;
+  flex-basis: 100%;
+  gap: 6px;
+}
+.take-actions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+#editor .take-actions button:not(#listen) {
+  flex: 1;
+  white-space: nowrap;
+  padding-inline: 4px;
 }
 .editing #generated {
   cursor: crosshair;

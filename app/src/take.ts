@@ -6,6 +6,10 @@ import { sectionBounds } from "./section.ts";
 import { timeAtBeat, type Lane, type Timing } from "./song.ts";
 import { beatAtTime } from "./timing.ts";
 
+export function recordingStart(grid: Timing, loopStart: number) {
+  return Math.max(0, timeAtBeat(grid, beatAtTime(grid, loopStart) - 8));
+}
+
 export function capture(
   original: GeneratedChart,
   grid: Timing,
@@ -15,7 +19,8 @@ export function capture(
   rate: number,
   offsetMs: number,
 ) {
-  const { fixed, mutable, extendsPast } = sectionBounds(original, grid, range);
+  let bounds = sectionBounds(original, grid, range);
+  const mutable = (n: Step) => bounds.mutable(n);
   const first = Math.max(
     0,
     Math.ceil(beatAtTime(grid, range.start) / step - 1e-6) * step,
@@ -33,8 +38,9 @@ export function capture(
   const warnings = new Set<string>();
   const pressed = new Map<Lane, { time: number; beat: number }>();
   let group: { time: number; beat: number; lanes: Set<Lane> } | undefined;
-  let notes = fixed;
+  let notes = bounds.fixed;
   function validate(next: Step[]) {
+    const { fixed, extendsPast } = bounds;
     const kept = next.filter((n) => !mutable(n));
     if (
       kept.length !== fixed.length ||
@@ -43,6 +49,14 @@ export function capture(
     )
       throw new Error(
         "Stay inside the loop and leave crossing holds and their rows intact.",
+      );
+    if (
+      next.some(
+        (n) => mutable(n) && n.endBeat !== undefined && n.endBeat - n.beat < 1,
+      )
+    )
+      throw new Error(
+        "Create holds need at least one beat. Shorten to a tap or extend the release.",
       );
   }
   function place(lane: Lane, beat: number, release?: number) {
@@ -85,11 +99,16 @@ export function capture(
     pressed.delete(lane);
     const trimmed = time >= range.end;
     if (trimmed) warnings.add("A held key was cut at the loop end.");
-    if ((Math.min(time, range.end) - key.time) / rate < 0.18) return;
+    // Allow a release up to one 32nd note early, independent of playback
+    // speed and of the finer/coarser snap selected for arrow placement.
+    const held =
+      beatAtTime(grid, adjusted(Math.min(time, range.end))) -
+      beatAtTime(grid, adjusted(key.time));
+    if (held < 0.875 - 1e-7 || last < key.beat + 1) return;
     if (!trimmed && snap(beatAtTime(grid, adjusted(time)), step) > last)
       warnings.add("A hold release was trimmed to the last row.");
-    const release = trimmed ? last : row(time);
-    if (release > key.beat) place(lane, key.beat, release);
+    const release = trimmed ? last : Math.max(key.beat + 1, row(time));
+    place(lane, key.beat, release);
   }
   return {
     original,
@@ -97,6 +116,7 @@ export function capture(
     down,
     up,
     warnings,
+    pressed,
     validate,
     mutable,
     get notes() {
@@ -104,6 +124,30 @@ export function capture(
     },
     finish(time: number) {
       for (const lane of pressed.keys()) up(lane, time);
+      if (time < range.end) {
+        // A stop creates a new right edge. Protect every original row from
+        // there on, including whole rows with holds across the new edge.
+        const recorded = notes.filter(mutable);
+        const limit = Math.max(range.start, time);
+        bounds = sectionBounds(original, grid, {
+          start: range.start,
+          end: limit,
+        });
+        notes = bounds.fixed;
+        const finalRow =
+          (Math.ceil(beatAtTime(grid, limit) / step - 1e-6) - 1) * step;
+        for (const n of recorded) {
+          // A press just before Stop may have rounded beyond the cut.
+          const beat = Math.min(n.beat, finalRow);
+          if (beat < first || !mutable({ ...n, beat })) {
+            warnings.add("Skipped a note at the protected edge.");
+            continue;
+          }
+          if (!place(n.lane, beat) || n.endBeat === undefined) continue;
+          const end = Math.min(finalRow, n.endBeat);
+          if (end >= beat + 1) place(n.lane, beat, end);
+        }
+      }
       return notes;
     },
   };

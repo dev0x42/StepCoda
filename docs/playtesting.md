@@ -6,7 +6,7 @@
 
 Start whenever the app is ready for your own full test. The shortest useful report is **two felt ratings, a preference or tie and one moment that explains why**. Split the list across sessions. Keep speed, offset, assist settings and bar use consistent. Record the game, theme and pad once. If the second attempt started with tired legs, say so.
 
-The private **Phase 7 Pad Test.zip** has one group folder. Extract it under `Songs/`, so each song folder under `Songs/Phase 7 Pad Test/` contains an MP3 and SSC. Reload songs. This local pack and its answer key stay outside the repository. To make a similar test with your own music, export two projects and song ZIPs with distinct A and B titles. Keep the same MP3, timing map, meter and variation. Change one setting and ask someone to shuffle the labels.
+The private **Songs/Phase 7/Phase 7 Pad Test.zip** has one group folder. Extract it under `Songs/`, so each song folder under `Songs/Phase 7 Pad Test/` contains an MP3 and SSC. Reload songs. This local pack and its answer key stay outside the repository. To make a similar test with your own music, export two projects and song ZIPs with distinct A and B titles. Keep the same MP3, timing map, meter and variation. Change one setting and ask someone to shuffle the labels.
 
 1. **00 Signal Relay, 7** takes 16 seconds. Hold left from 4 to 5 seconds, tap up during it, then check the jump at the tempo change at 8.5 seconds. If timing seems off, note whether the error stays constant or grows after the switch. Check the [other landmarks](../README.md#listening-and-lane-checks) before judging choreography.
 2. **01 Alive, 9** is the priority. Dance both full charts with enough rest to start each fresh. Give each a personal meter before looking at estimates or the key. Compare the run and exit around 2:11–2:25 and the late phrase around 3:40–3:50. Were you still hearing the accents? Could you recover without losing the rhythm? Where did the song first feel too tiring? A tie is useful. On a repeat day, swap the order.
@@ -23,7 +23,7 @@ Time or cue / version / what my feet did / what I expected to hear or feel
 Best moment / one change I would make
 ```
 
-For a closer look, open the corresponding single-song ZIP from the local `Watch/` folder in each of two tabs. The two Alive projects also have matching passage bookmarks. Relink either project to the same MP3 to loop the passage or save feedback. The A and B song labels identify the two exported charts. The editor's A/B buttons compare the open chart with a new section reroll.
+For a closer look, open **Library** in two tabs. Select **Phase 7 Pad Test.zip** in each tab and choose a different version of the same song. The two Alive projects also have matching passage bookmarks. Relink either project to the same MP3 to loop the passage or save feedback. The A and B song labels identify the two exported charts. The editor's A/B buttons compare the open chart with a new section reroll.
 
 ## First three comparisons
 
@@ -35,7 +35,7 @@ Use the same recording and timestamp for each pair. Start with the reference on 
 | LUV TO ME (AMD MIX) · 8 | 0:26 | The original sustains a run from 0:28.31 for 12.27 seconds. The longest generated run anywhere in the song is 1.17 seconds. Do the interruptions help your feet reset or break the groove? |
 | MY FIRE (UKS Remix) · 9 | 0:51 | The original starts an 8.87-second run at 0:53.51. The generated chart has 16 jumps across the song compared with one in the original. Try the whole song. Where would you move a jump or add a rest? |
 
-For this session, the local `test-results/phase7/Watch/` folder contains a **Generated** and a **Reference** ZIP for each song. Open one in each of two app tabs with **Open ZIP**, seek both to the indicated point and alternate playback. The reference previews preserve the original singles events and timing in SSC form. **Phase 7 Comparison.zip** is the six-entry game pack. Extract it under `Songs/` and reload. **Phase 7 Generated.ddrpack.json** opens the three editable generated charts at the indicated positions after you link the original MP3s. These files are personal test material and stay outside the repository. Browser playback, reopening and muted ITGmania import passed. Pad feedback is still needed.
+The six reference and generated charts are also in the A/B pack above. Check the private answer key after playing. To revise the generated charts, open **Phase 7 Generated.ddrpack.json** from **Library**. The test recordings and projects under `Songs/` are private and excluded from source releases.
 
 ## Generator 4.0 results
 

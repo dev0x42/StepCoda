@@ -88,7 +88,7 @@ Use a TypeScript web app built with Vite as the starting stack. Keep beat analys
 
 **Play** lets missed arrows travel past the targets and offscreen. It adds arrow-key input and early/on time/late/miss feedback. Judge each key press against the closest eligible note on that lane. Ignore OS key repeat, handle two-key jumps within a defined judgment window, and track key release for holds. Pause and release held input when focus leaves the preview. Keep any device-latency correction local to keyboard judgments so it cannot shift the exported song. Support restarting the current passage and switching between meters at the same playhead position.
 
-**Create** records arrow-key taps, jumps and holds for a selected loop of one meter. After a count-in, play one pass and review the snapped take on repeat. Allow corrections before Save. Replay starts a fresh take. Revert restores the original. Preserve crossing holds, other meters and every step outside the loop.
+**Create** records arrow-key taps, jumps and holds for a selected loop of one meter. Play up to eight beats of music before Loop Start, then capture one pass. Display the snapped colors immediately. A freeze lasts at least one beat. Allow corrections before Save and preserve the unplayed portion if recording stops early. Replay starts a fresh take. Revert restores the original. Preserve crossing holds, other meters and every step outside the loop.
 
 **Song speed** adjusts the whole song from 75% to 125% in 1% increments, with pitch preserved by default and a 100% reset. Keep timing correction independent. Practicing at another speed leaves normal downloads unchanged.
 
@@ -100,7 +100,7 @@ Save a versioned local project file with the source audio fingerprint, title and
 
 On open, ask for the MP3 and verify its fingerprint. A renamed copy with identical bytes should work. If a different recording is selected, keep the project intact and prompt for the matching file. Restore the accepted charts directly so Edit, Play and ZIP export use the saved arrows. The StepMania ZIP is the playable song. The project file carries the editable decisions for a later session.
 
-### Edit from Watch
+### Editing the grid
 
 Phase 8 combines watching and editing in **Edit**. Grabbing the moving grid pauses at that point. Drag either margin to scroll and work inside the lanes to place steps. Keep the same song position when switching modes. Retain bookmarks in a collapsible list beside the loop controls.
 
@@ -134,7 +134,7 @@ Label the snapped beat and subdivision as well as showing color. Allow up to fou
 
 ## StepMania export
 
-For a speed-adjusted export, render one new audio copy for the chosen song and scale its entire timing map. Keep note and hold beats fixed. Verify encoded audio timing and pitch before enabling this option in single songs and packs. Use the source MP3 unchanged at 100%.
+For a speed-adjusted export, render one new audio copy for the chosen song and scale its entire timing map. Keep note and hold beats fixed. Account for MP3 priming in the exported offset. Check the decoded duration before packaging a song or pack. Use the source MP3 unchanged at 100%.
 
 Use one pack folder at the ZIP root. Keep the existing `DDR Song Creator` folder for individual downloads. For a named pack, use the chosen name and one subfolder per song. Extracting `Friday Night.zip` into the game's Songs directory should produce this layout.
 
@@ -165,7 +165,7 @@ Use the [implementation plan](./IMPLEMENTATION_PLAN.md) for the task sequence, h
 | 3. Generate a danceable difficulty ladder | Build the reference profiler, phrase planner, two-foot placement, and per-meter validation. | Play generated singles on a pad. Check that the hook is recognizable, transitions are comfortable, breaks allow recovery, and adjacent high meters feel distinct. Record the song, meter, passage, and issue for each failed playtest. |
 | 4. Add preferences and variations | Expose all nine controls, exclusion validation, independent seeds, and settings-change handling. | With all four meters selected, Jumps at 0 yields zero jumps anywhere. Across a fixed set of eligible songs and seeds, 10 produces more occurrences than 2. Rerolling the 9 preserves the other three charts event for event. Undo restores the previous 9. Force the 10 to fail validation and verify the ZIP still contains the three successful meters with all exclusions honored. |
 | 5. Complete review and export | Implement Play, seeking, retry, holds and jumps, metadata editing, Save project / Open project, import guidance, and export of accepted variations. | Run the release walkthrough. Test repeated keys, focus loss, seeking into a hold, cancellation, a corrupt file, and all ten meters in one ZIP. Save, close, reopen with the matching MP3, and compare each accepted chart and corrected beat grid with the original. Try a mismatched MP3 and recover by selecting the correct file. Reparse exported charts and compare events and timing with the accepted previews. |
-| 5b. Edit from Watch | Add arrow placement, dragging, deletion, snapping, subdivision colors, guides, and undo. | Verify all 32 positions on both sides of a tempo change, including jumps and resized holds. Reopen the project and compare edited steps with the export. |
+| 5b. Edit arrows | Add arrow placement, dragging, deletion, snapping, subdivision colors, guides, and undo. | Verify all 32 positions on both sides of a tempo change, including jumps and resized holds. Reopen the project and compare edited steps with the export. |
 | 5c. Build song packs | Create and rename a pack, queue MP3s, add existing projects, edit or remove entries, save and reopen the pack, and download one ZIP. | Reopen a pack with renamed audio, recover a missing track and verify every exported song against its accepted project. Check the named group in-game. |
 | 6. Package for contributors | Provide a local run command, production build, test command, original fixture, and optional local reference-profiling instructions. Include a code license chosen by the maintainer and attribution for bundled dependencies. | A fresh checkout builds and exercises the full fixture workflow without the private gallery or a cloud account. Verify the public package contains only intended assets. Optionally serve the same static build on Cloudflare. [Cloudflare static hosting](https://developers.cloudflare.com/workers/static-assets/) |
 | 7. Playtest and refine | Compare against the [baseline](./docs/playtesting.md). Add sliders, saved styles, effort estimates, looped A/B rerolls and bookmarks. | Reopen a saved style on a second recording, verify unchanged steps outside a reroll and check recovery, phrasing and fatigue on the pad. |

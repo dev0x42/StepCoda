@@ -89,27 +89,79 @@ export async function testStudio(page) {
   await page.setViewportSize({ width: 1120, height: 850 });
   const action = (name) =>
     el(".record-bar").getByRole("button", { name, exact: true });
+  const at = (t) =>
+    page.waitForFunction(
+      (t) => +document.querySelector("#position").value >= t,
+      t,
+      { timeout: 16000 },
+    );
+  const selected = (p) => p.accepted.charts.find((c) => c.meter === p.selected);
   await action("Record").click();
   assert.ok(await el("#save-chart").isDisabled());
+  const leadStart = Number(await el("#position").inputValue());
+  assert.ok(leadStart >= 3.5 && leadStart < 4);
+  assert.match(await el(".record-bar strong").innerText(), /Lead-in/);
   await page.keyboard.press("ArrowRight");
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   assert.ok(await action("Save take").isDisabled());
   await action("Replay").click();
+  await page.keyboard.press("ArrowRight");
   await action("Save take").waitFor();
   assert.ok(await action("Save take").isDisabled());
   await action("Revert").click();
   assert.deepEqual((await snapshot()).accepted, original.accepted);
   await click("#editor [data-mode=Create]");
   await action("Record").click();
-  const at = (t) =>
-    page.waitForFunction(
-      (t) => +document.querySelector("#position").value >= t,
-      t,
-      { timeout: 5000 },
-    );
+  await at(7.98);
+  await page.keyboard.press("ArrowLeft");
+  await at(8.2);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  assert.match(await el(".record-bar strong").innerText(), /Partial take/);
+  assert.ok(await action("Save take").isEnabled());
+  await page.setViewportSize({ width: 375, height: 820 });
+  const tops = await el(".take-actions button").evaluateAll((buttons) =>
+    buttons.map((b) => b.getBoundingClientRect().top),
+  );
+  assert.equal(new Set(tops).size, 1);
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.setViewportSize({ width: 1120, height: 850 });
+  await action("Save take").click();
+  const partial = selected(await snapshot()).notes;
+  assert.ok(partial.some((n) => n.beat === 15 && n.lane === 0));
+  assert.deepEqual(
+    partial.filter((n) => n.beat >= 16),
+    selected(original).notes.filter((n) => n.beat >= 16),
+  );
+  await click("#undo-note");
+  assert.deepEqual((await snapshot()).accepted, original.accepted);
+  await click("#editor [data-mode=Create]");
+  await action("Record").click();
   await at(7.98);
   await page.keyboard.down("ArrowLeft");
   await page.keyboard.press("ArrowRight");
+  await at(8.18);
+  const blue = await el("#generated").evaluate((canvas) => {
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width,
+      h = canvas.height;
+    return [-1, 1].map((side) => {
+      const strip = ctx.getImageData(
+        w / 2 + side * 1.5 * Math.min(70 * devicePixelRatio, w / 5),
+        0,
+        1,
+        h,
+      ).data;
+      for (let i = 0; i < strip.length; i += 4)
+        if (strip[i] === 96 && strip[i + 1] === 172 && strip[i + 2] === 255)
+          return true;
+      return false;
+    });
+  });
+  assert.deepEqual(blue, [true, true]);
   await at(8.48);
   await page.keyboard.press("ArrowDown");
   await at(8.88);
@@ -130,7 +182,6 @@ export async function testStudio(page) {
   await action("Save take").click();
   const saved = await snapshot();
   assert.equal(saved.selected, original.selected);
-  const selected = (p) => p.accepted.charts.find((c) => c.meter === p.selected);
   const events = selected(saved).notes;
   assert.ok(
     events.some((n) => n.beat === 15 && n.lane === 0 && n.endBeat === 17),

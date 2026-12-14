@@ -25,6 +25,7 @@ interface Host {
   marks: () => { start?: number; end?: number };
   onSnap?: () => void;
   validate?: (notes: Step[]) => void;
+  minimumHold?: () => number;
   update: (chart: GeneratedChart) => void;
 }
 
@@ -175,6 +176,12 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     )
       return paint();
     try {
+      if (to && release !== undefined && release > to.beat) {
+        const minimum = host.minimumHold?.() ?? 0;
+        if (release - to.beat < minimum)
+          release =
+            release - to.beat >= minimum - 0.125 ? to.beat + minimum : to.beat;
+      }
       const { notes, warning } = changeNotes(
         chart.notes,
         host.grid(),
@@ -440,11 +447,15 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   });
   function move(key: string, resize: boolean) {
     if (resize && selected && (key === "ArrowUp" || key === "ArrowDown")) {
-      const release = Math.max(
-        selected.beat,
-        (selected.endBeat ?? selected.beat) +
-          (key === "ArrowUp" ? -step : step),
-      );
+      const minimum = host.minimumHold?.() ?? 0;
+      const length = (selected.endBeat ?? selected.beat) - selected.beat;
+      const next =
+        key === "ArrowUp"
+          ? length <= minimum
+            ? 0
+            : length - step
+          : Math.max(length + step, minimum);
+      const release = selected.beat + Math.max(0, next);
       apply(selected, selected, release);
       if (selected) reveal(selected.endBeat ?? selected.beat);
       return;

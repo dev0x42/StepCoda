@@ -15,7 +15,7 @@ Set **Holds** to control freeze starts and **Steps during freezes** to choose ho
 
 A jump with two freezes counts as one jump and two hold starts. **Jumps** at 0 excludes both types of jump hold. **Holds** at 0 excludes every freeze. **Pattern counts & stamina** links to the first example of each variation in the current chart. The example counts can overlap when a long freeze contains several steps and a shorter hold.
 
-In Watch, open **Pattern counts & stamina**. Each row shows the requested setting, the number of matches and the rate per minute between the first and last landings. The same passage may count toward more than one pattern. Manual edits update the counts and can exceed generation limits.
+In the chart studio, open **Pattern counts & stamina**. Each row shows the requested setting, the number of matches and the rate per minute between the first and last landings. The same passage may count toward more than one pattern. Manual edits update the counts and can exceed generation limits.
 
 ## What the app counts
 
@@ -44,6 +44,6 @@ For example, at 120 BPM, Left–Right repeated four times on consecutive eighths
 | Maximum fast run | Auto or 0.5–30 s | Measure from first to last landing while successive gaps stay at or below 350 ms. |
 | Minimum recovery | Auto or 0.25–5 s | After at least eight fast landings, allow this much time with both feet free before the next landing. A continuing hold delays the start of recovery. |
 
-Both sliders move in quarter-second steps. Auto leaves that limit unconstrained. Use the arrow keys for small changes and Enter to select the displayed slider position. In Watch, select a run, recovery or flagged violation to jump to the passage with a short lead-in. A chart with no sustained run followed by another landing has no recovery gap to measure.
+Both sliders move in quarter-second steps. Auto leaves that limit unconstrained. Use the arrow keys for small changes and Enter to select the displayed slider position. In **Pattern counts & stamina**, select a run, recovery or flagged violation to jump to the passage with a short lead-in. A chart with no sustained run followed by another landing has no recovery gap to measure.
 
 The current difficulty safeguard is provisional. For a chart with at least 32 rows before thinning and exclusions or cuts for stamina, the generator flags a result that retains less than 85% of the initial rows on meter 10 or 70% on lower meters. Retry changes the seed under the same rules. If a meter keeps failing, try a longer run, shorter recovery or fewer exclusions on that meter. Successful meters remain available.

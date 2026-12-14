@@ -1,5 +1,5 @@
 import { division } from "./rhythm.ts";
-import { timeAtBeat, type Chart, type Timing } from "./song.ts";
+import { timeAtBeat, type Chart, type Timing, type Lane } from "./song.ts";
 import { beatAtTime } from "./timing.ts";
 // Pointing up before rotation, in DDR lane order left, down, up, right.
 const rotations = [-Math.PI / 2, Math.PI, 0, Math.PI / 2];
@@ -47,6 +47,7 @@ export function drawChart(
   now: number,
   play?: Pick<import("./judge.ts").Judge, "outcomes" | "pressed">,
   marks?: { start?: number; end?: number },
+  liveKeys?: ReadonlyMap<Lane, { beat: number }>,
 ) {
   const ctx = canvas.getContext("2d")!;
   const { width, height } = canvas.getBoundingClientRect();
@@ -60,8 +61,14 @@ export function drawChart(
   ctx.clearRect(0, 0, width, height);
   const laneWidth = Math.min(70, width / 5);
   const left = (width - 4 * laneWidth) / 2;
-  const target = play ? Math.min(96, height * 0.24) : 38;
-  const speed = (height - target) / 2.4;
+  // Recording needs room above the targets so a tap remains visible after
+  // its timestamp. Keep scrolling at the same pace as the ordinary player.
+  const target = liveKeys
+    ? height * 0.6
+    : play
+      ? Math.min(96, height * 0.24)
+      : 38;
+  const speed = (height - (liveKeys ? 38 : target)) / 2.4;
 
   const yAt = (beat: number) => target + (timeAtBeat(grid, beat) - now) * speed;
   ctx.fillStyle = "#162a2399";
@@ -75,7 +82,7 @@ export function drawChart(
     ctx.stroke();
   }
   for (
-    let beat = Math.max(0, Math.floor(beatAtTime(grid, now - 0.5)));
+    let beat = Math.max(0, Math.floor(beatAtTime(grid, now - target / speed)));
     beat <= beatAtTime(grid, now + 2.5);
     beat++
   ) {
@@ -111,19 +118,28 @@ export function drawChart(
       target,
       laneWidth * 0.65,
       lane,
-      play?.pressed.has(lane as import("./song.ts").Lane) ?? false,
+      play?.pressed.has(lane as Lane) ?? false,
     );
   for (const note of selected.notes) {
     const y = yAt(note.beat);
     if (y > height + laneWidth) break;
-    const endY = note.endBeat === undefined ? y : yAt(note.endBeat);
+    const held = liveKeys?.get(note.lane)?.beat === note.beat;
+    const endY = held
+      ? target
+      : note.endBeat === undefined
+        ? y
+        : yAt(note.endBeat);
     const state = play?.outcomes.get(note);
-    if (state === "hit" || endY < (play ? -laneWidth / 2 : target - 2))
+    if (
+      state === "hit" ||
+      endY < (play || liveKeys ? -laneWidth / 2 : target - 2)
+    )
       continue;
     const x = left + (note.lane + 0.5) * laneWidth;
     const color = division(note.beat).color;
-    const headY = play && state !== "holding" ? y : Math.max(target, y);
-    if (note.endBeat !== undefined) {
+    const headY =
+      liveKeys || (play && state !== "holding") ? y : Math.max(target, y);
+    if (held || note.endBeat !== undefined) {
       ctx.fillStyle = color;
       ctx.globalAlpha = 0.6;
       ctx.fillRect(
@@ -137,4 +153,15 @@ export function drawChart(
     }
     arrow(ctx, x, headY, laneWidth * 0.65, note.lane, true, color);
   }
+  if (liveKeys)
+    for (const [lane, key] of liveKeys)
+      arrow(
+        ctx,
+        left + (lane + 0.5) * laneWidth,
+        target,
+        laneWidth * 0.65,
+        lane,
+        true,
+        division(key.beat).color,
+      );
 }

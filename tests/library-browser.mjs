@@ -7,8 +7,7 @@ import {
   copyFile,
   readFile,
 } from "node:fs/promises";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { zipSync } from "fflate";
 import { songFiles } from "../app/src/export.ts";
 import { charts, song } from "../app/src/song.ts";
@@ -16,7 +15,7 @@ import { readProject } from "../app/src/project.ts";
 import { savePack } from "../app/src/pack.ts";
 
 export async function testLibrary(page) {
-  const folder = await mkdtemp(join(tmpdir(), "ddr-browser-"));
+  const folder = await mkdtemp(resolve("test-results", "library-"));
   try {
     const project = readProject(
       await readFile("test-results/Review - Mix.ddr.json", "utf8"),
@@ -67,7 +66,11 @@ export async function testLibrary(page) {
     const choose = (name) => rows.filter({ hasText: name }).first().click();
     await open();
     await page.waitForSelector("#library-pick:enabled");
-    await el("library-folder").setInputFiles(folder);
+    const picker = page.waitForEvent("filechooser");
+    await el("library-pick").click();
+    const chooser = await picker;
+    assert.equal(await chooser.element().getAttribute("id"), "library-folder");
+    await chooser.setFiles(folder);
     await el("library-search").fill("Two songs");
     assert.equal(await rows.count(), 1);
     await choose("Two songs");

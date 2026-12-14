@@ -2,8 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { unzipSync, strFromU8 } from "fflate";
+import { estimateDifficulty } from "../app/src/difficulty.ts";
 import { charts, song, timeAtBeat } from "../app/src/song.ts";
 import { packSong, chartSlots, serializeSSC } from "../app/src/export.ts";
+
+test("the four demo ratings round their actual estimates at normal speed", () => {
+  assert.deepEqual(charts.map((chart) => chart.meter), [4, 5, 6, 7]);
+  for (const chart of charts) {
+    const { estimate } = estimateDifficulty(chart, song.timing);
+    assert.equal(chart.meter, Math.round(estimate));
+  }
+});
 
 // Independent score landmarks for the encoded 16-second MP3.
 const landmarks = [

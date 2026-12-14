@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -25,6 +26,20 @@ const encoder = "node_modules/@breezystack/lamejs/dist/lamejs.js";
 const encoderHash =
   "1c5f944911ccf2f6e29ab36c2e568363210ab16f50c0d76077060f40ecf91d28";
 const upstream = "1fb0ef5fa177413107e2e107d054a9b994e3f79c";
+const launchFiles = new Set([
+  ".github/ISSUE_TEMPLATE/bug.yml",
+  ".github/ISSUE_TEMPLATE/chart.yml",
+  ".github/ISSUE_TEMPLATE/feature.yml",
+  ".github/dependabot.yml",
+  ".github/workflows/verify.yml",
+  "docs/download.svg",
+]);
+// Only demo captures reviewed for personal data belong in the source ZIP.
+const screenshots = new Map([
+  ["docs/screenshots/editor.png", "63e17da34d183594998f36f3a6ffe1c6b8c8958e5503b9a171fb05295a1eee2c"],
+  ["docs/screenshots/generator.png", "39a8e29106095245a4d9b2d97b46db3981f35df550128823256d01cb4267c831"],
+  ["docs/screenshots/packs.png", "3d01f3bbec807b320fb96f2749732a08e4bd53e4acb56c9bf14c4281dedae37d"],
+]);
 
 function files(dir) {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -72,12 +87,16 @@ export function checkSource() {
     );
     assert(
       path === "app/public/" + demo ||
+        launchFiles.has(path) ||
+        screenshots.has(path) ||
         /^(LICENSE|\.gitignore|THIRD-PARTY-NOTICES\.txt|scripts\/release-files\.txt|(?:package(?:-lock)?|tsconfig|app\/src\/profiles)\.json|.+\.(md|html|ts|css|mjs|py))$/.test(
           path,
         ),
       "Review file type for " + path,
     );
-    regular(path);
+    const bytes = regular(path);
+    if (screenshots.has(path))
+      assert.equal(sha(bytes), screenshots.get(path), "Review screenshot " + path);
   }
   const body = read(notices[1]);
   const lock = json("package-lock.json").packages;
@@ -199,6 +218,12 @@ function packageEncoder(root) {
   const zip = zipSync(entries, { mtime: new Date(2000, 0, 1), level: 9 });
   mkdirSync("release", { recursive: true });
   writeFileSync("release/" + name, zip);
+  const sums = "release/SHA256SUMS";
+  const lines = existsSync(sums)
+    ? read(sums).split("\n").filter((line) => line && !line.endsWith("  " + name))
+    : [];
+  lines.push(sha(zip) + "  " + name);
+  writeFileSync(sums, lines.join("\n") + "\n");
   console.log(sha(zip) + "  " + name);
 }
 

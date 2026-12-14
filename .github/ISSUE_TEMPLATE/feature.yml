@@ -1,0 +1,21 @@
+name: Feature idea
+description: Suggest a workflow or improvement for players and chart creators.
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: Describe the idea in words. Please leave out private files and copyrighted media.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Tell us when this comes up and how you handle it today.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: A short example using the demo or a fictional song is welcome.
+    validations:
+      required: true

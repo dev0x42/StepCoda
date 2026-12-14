@@ -66,18 +66,18 @@ const hook: Cue[] = [
   [7.5, "L"],
 ];
 const variations: Record<number, Cue[]> = {
-  7: [],
-  8: [
+  4: [],
+  5: [
     [3.5, "D"],
     [6.5, "R"],
   ],
-  9: [
+  6: [
     [0.5, "D"],
     [2.5, "R"],
     [3.5, "U"],
     [6.5, "R"],
   ],
-  10: [
+  7: [
     [0.5, "D"],
     [1, "U"],
     [2.5, "R"],
@@ -121,4 +121,4 @@ function fixtureChart(meter: number): Chart {
   };
 }
 
-export const charts = [7, 8, 9, 10].map(fixtureChart);
+export const charts = Object.keys(variations).map(Number).map(fixtureChart);

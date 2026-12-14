@@ -194,7 +194,9 @@ Use these landmarks for all four fixture charts. The MP3 has a pickup at 0.25 se
 
 The fixture audio is included in a fresh checkout. To recreate it, run `python3 scripts/make_fixture.py --ffmpeg /path/to/ffmpeg` using an encoder with libmp3lame.
 
-The [implementation plan](./IMPLEMENTATION_PLAN.md) records phase status and verification. The [application plan](./PLAN.md) covers the full intended workflow.
+## Working on the app
+
+Start with [CLAUDE.md](./CLAUDE.md) for the project design, source map and phased development workflow. Use the [playtesting guide](./docs/playtesting.md) to compare chart revisions on a pad.
 
 ## License
 

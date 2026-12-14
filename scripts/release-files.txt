@@ -1,8 +1,7 @@
 .gitignore
+CLAUDE.md
 GLOSSARY.md
-IMPLEMENTATION_PLAN.md
 LICENSE
-PLAN.md
 README.md
 THIRD-PARTY-NOTICES.txt
 app/index.html

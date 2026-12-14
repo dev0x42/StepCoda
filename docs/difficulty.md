@@ -48,6 +48,18 @@ Mean absolute error was **0.64 meters**. The signed mean was **+0.22** and 81% o
 
 The 10 profile comes from only six calibration charts. No independent 10 was available. Only three evaluation charts reached 150 seconds. Keep fresh recordings aside for future tuning and testing.
 
+## Generator 4.4 comparison
+
+Generator 4.4 added landings on strong vocal phrases for meters 7–9 on songs lasting 45–150 seconds. It kept the recovery phrases and the estimator unchanged. The table shows mean decimal estimates on 33 recordings. Each pair is one recording and one target meter.
+
+| Target | Pairs | 4.3 seed 0 | 4.4 seed 0 | 4.4 seeds 0–2 |
+| --- | ---: | ---: | ---: | ---: |
+| 7 | 24 | 5.80 | 6.48 | 6.49 |
+| 8 | 10 | 7.09 | 7.53 | 7.53 |
+| 9 | 8 | 8.13 | 8.34 | 8.35 |
+
+The estimates moved closer to the targets and still averaged about half a meter low. These songs informed tuning. Collect blind pad ratings on fresh songs before changing the weights or increasing sustained effort. Check late-song fatigue separately.
+
 ## Check two versions on the pad
 
 Use two saved projects with the same audio fingerprint and an accepted chart at the same meter. Play both full charts before looking at the estimates. Swap the order on a second session. Record a personal meter for each and where the difference was most noticeable. See the [pad log](release.md#check-the-game-and-pad).

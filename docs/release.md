@@ -41,7 +41,7 @@ To verify the three application files on a Mac, run `shasum -a 256 -c SHA256SUMS
 
 ## Check the game and pad
 
-1. In a separate StepMania 5 test library, extract Signal Relay.zip under `Songs/`. Reload songs and try each of 7, 8, 9 and 10. Check the [timing landmarks](guide.md#listening-and-lane-checks), including the hold and tempo change. Extract Demo pack.zip there too and check both entries in Friday Night. Test the all-ten-meter case separately and record which Edit slots the theme shows.
+1. In a separate StepMania 5 test library, extract Signal Relay.zip under `Songs/`. Reload songs and try each of 4, 5, 6 and 7. Check the [timing landmarks](guide.md#listening-and-lane-checks), including the hold and tempo change. Extract Demo pack.zip there too and check both entries in Friday Night. Test the all-ten-meter case separately and record which Edit slots the theme shows.
 2. Choose a steady dance song, a vocal-led song, a syncopated song and a recording with tempo drift. Include one full-length song to check fatigue. Keep each MP3 and its project together locally.
 3. Generate 7–10 with **Jumps** set to **0**. Check the first verse and last chorus against the click. Watch 7 and practice the chorus of 9 on the keyboard. Try a variation of 9. Save the project at the passage, download the ZIP and check all four meters in the game.
 4. Dance the full chart at the chosen meter. Record a timestamp, musical cue, incoming foot and any missed accent, awkward exit or missing recovery. Reopen the project with the matching MP3 and verify the same meter and passage. Retest after an edit. Compare the edited pack passage in StepMania 5 and ITGmania.

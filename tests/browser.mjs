@@ -59,10 +59,10 @@ try {
   );
   const previewEstimate = page.locator("#preview-difficulty strong");
   const demoEstimate = await previewEstimate.innerText();
-  assert.match(demoEstimate, /^Target 7 · Estimated \d+\.\d$/);
+  assert.equal(demoEstimate, "Target 4 · Estimated 4.1");
   const count = await page.getByRole("radio").count();
   assert.equal(count, 4);
-  for (const meter of [7, 8, 9, 10]) {
+  for (const [meter, estimate] of [[4, 4.1], [5, 4.7], [6, 5.5], [7, 7.2]]) {
     await page
       .locator("#meters")
       .getByText(String(meter), { exact: true })
@@ -71,10 +71,11 @@ try {
       await page.locator("#meter-label").textContent(),
       "Meter " + meter,
     );
+    assert.equal(await previewEstimate.innerText(), `Target ${meter} · Estimated ${estimate}`);
   }
   assert.match(
     await page.locator("#preview-difficulty summary").innerText(),
-    /Only 6 reference 10s/,
+    /Short sample/,
   );
   await page.locator("#play").click();
   await page.waitForFunction(
@@ -110,7 +111,7 @@ try {
   );
   assert.deepEqual(
     [...ssc.matchAll(/#METER:(\d+);/g)].map((m) => +m[1]),
-    [7, 8, 9, 10],
+    [4, 5, 6, 7],
   );
   await page.locator("#seek").fill("0");
   await page.screenshot({ path: "test-results/preview.png" });
@@ -252,6 +253,8 @@ try {
         await page.locator("#view").innerText(),
         "Edit · Meter " + meter,
       );
+      if (meter === 10)
+        assert.match(await page.locator("#difficulty summary").innerText(), /Only 6 reference 10s/);
       assert.equal(await page.locator("#position").inputValue(), "6");
       console.log(meter, await page.locator("#chart-details").innerText());
     }

@@ -2,6 +2,7 @@
 
 ## 0.4.0 — Public beta (unreleased)
 
+- The four Signal Relay preview charts and their ZIP now use meters 4–7, rounded from their difficulty estimates. The steps and music are unchanged.
 - Start with a three-step guide to making a chart, with demo screenshots of the editor, pattern controls and song packs.
 - Report a bug, suggest a feature or describe how a passage felt on a pad using dedicated forms.
 - Review the contribution and security guides. Pull requests check the source inventory, tests, build and Chrome workflows.

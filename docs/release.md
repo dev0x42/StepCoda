@@ -13,6 +13,8 @@ npm run release
 
 The release command runs unit tests, builds the site, then drives Chrome against the production build. The site test permits requests only to its temporary loopback server. A separate test opens the portable HTML in an empty folder with Chrome offline, generates demo steps, reopens a saved project, loads an MP3 and exports a speed-adjusted ZIP. It blocks service workers, external DNS resolution and WebSockets, and fails on external requests. It does not change your system network settings.
 
+Local runs open the folder chooser and select a real test directory. On GitHub's Linux runner the browser opens the chooser but Playwright times out transferring a directory. CI sets `STEPCODA_TEST_FILELIST=1` to supply the same files and nested paths through a browser FileList. Both runs exercise the library's change handler, search, relinking and preview. Check native folder selection locally before release.
+
 Check the files in `test-results/` after the default run.
 
 | Playable file | Editable project | Expected result |

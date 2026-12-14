@@ -25,3 +25,5 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run verify
+        env:
+          STEPCODA_TEST_FILELIST: "1"

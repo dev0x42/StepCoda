@@ -23,7 +23,7 @@ Reopen either editable project using `app/public/audio/signal-relay.mp3`. One co
 
 ## Review what ships
 
-For a player who wants to start immediately, share **DDR Song Creator.html**. Open it directly in desktop Chrome. It contains the demo, styles, scripts, worker modules and license notices. The original LAME module is independently replaceable. To substitute a compatible module, replace the base64 value after `data:text/javascript;base64,` in the `portableEncoder` declaration with the base64 of the replacement ES module. Test a speed-adjusted export after replacing it.
+For a player who wants to start immediately, share **StepCoda.html** with access to the [app and encoder sources](encoder.md). Open it directly in desktop Chrome. It contains the demo, styles, scripts, worker modules and license notices. The original LAME module is independently replaceable. To substitute a compatible module, replace the base64 value after `data:text/javascript;base64,` in the `portableEncoder` declaration with the base64 of the replacement ES module. Test a speed-adjusted export after replacing it.
 
 The command `npm run portable` builds just the portable copy from the verified static assets. For a complete release, use `npm run release`. It writes the HTML file, two archives and `SHA256SUMS` into `release/`. The source archive contains only the paths in [the release inventory](../scripts/release-files.txt). Add new source files to that list in sorted order. For a Git checkout, compare `git ls-files` with the inventory before pushing. A new dependency or a change to the demo recording requires a review of the notices or expected recording hash. Keep personal audio, charts, project saves, screenshots and exports outside the inventory.
 
@@ -35,7 +35,7 @@ python3 -m http.server 4173 --bind 127.0.0.1
 
 Visit [the local site](http://127.0.0.1:4173/) and stop the server with Ctrl+C. The site ZIP needs a web server to load its separate modules. Use the standalone HTML for direct opening. For a manual offline check, disconnect from the internet while leaving the local server running, reload, then generate, edit, save, reopen and export a song and a pack.
 
-To verify all three files on a Mac, run `shasum -a 256 -c SHA256SUMS` inside `release/`. To compare builds, repeat the release command from the same sources with the same toolchain and compare the two checksum files. The archives use fixed timestamps. Browser test downloads and screenshots are excluded.
+To verify the three application files on a Mac, run `shasum -a 256 -c SHA256SUMS` inside `release/`. To compare builds, repeat the release command from the same sources with the same toolchain and compare the two checksum files. The archives use fixed timestamps. Browser test downloads and screenshots are excluded.
 
 ## Check the game and pad
 

@@ -168,6 +168,22 @@ input("project-file").onchange = async () => {
 export function requestAudio(project: Project) {
   beginFileRead();
   dismissProject();
+  // Only the artist tag changed. Reconnect previously bundled demo
+  // projects without changing fingerprint checks for user recordings.
+  if (
+    project.source.name === "Signal Relay - DDR Song Creator.mp3" &&
+    project.source.sha256 ===
+      "7be592ab15725eeca6e07400befa971d9b9542b6468f905ae5b5908c1557fac8"
+  ) {
+    project = {
+      ...project,
+      source: { ...project.source, name: demoName, sha256: demoSha256 },
+      metadata:
+        project.metadata.artist === "DDR Song Creator"
+          ? { ...project.metadata, artist: demo.artist }
+          : project.metadata,
+    };
+  }
   linking = project;
   get("project-name").textContent = linking.metadata.title || "Saved project";
   get("project-prompt").textContent =

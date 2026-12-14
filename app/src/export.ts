@@ -158,13 +158,13 @@ export function packSong(
   files: Record<string, Uint8Array> = {},
 ) {
   const { music, score, ssc } = songFiles(
-    "DDR Song Creator/" + song.title + "/",
+    "StepCoda/" + song.title + "/",
     charts,
     song,
   );
   const extra = Object.fromEntries(
     Object.entries(files).map(([name, data]) => [
-      "DDR Song Creator/" + song.title + "/" + name,
+      "StepCoda/" + song.title + "/" + name,
       [data, { level: 0 }] as [Uint8Array, { level: 0 }],
     ]),
   );

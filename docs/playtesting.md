@@ -1,4 +1,28 @@
-# Phase 7 pad tests and generator baseline
+# Generator comparisons and pad tests
+
+## Generator 4.5 on Dance Pack 3
+
+Auto now looks for one energetic passage leading into a scheduled break. At meter 8 it can connect two eight-beat phrases. At 9 and 10 it can connect up to three. It checks the duration on the actual tempo map and leaves space at the edges. On songs of 100 seconds or more, quieter phrases lose some lower-priority steps. Selecting a Streams frequency, maximum run or minimum recovery takes precedence over this automatic pacing. These changes start at 45 seconds of audio and meter 8.
+
+Auto also allows more frequent freezes at 8–10 and more jumps on strong beats at 9–10. Each jump still needs room to land and move away. The generator keeps the same two-foot checks. Version 4.5 leaves the decimal estimator and previously saved steps alone.
+
+We generated from the audio for 46 recordings, matching the meters of 50 authored singles charts. Each generator used seeds 0, 1 and 2 with recommended settings. The first pass used detected timing. Original notes were used for scoring only. Each value below is a mean over song and meter pairs with equal weight per seed.
+
+| Meter | Charts | Landings/s, original | 4.4 | 4.5 | Longest run, original | 4.4 | 4.5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 25 | 3.16 | 3.40 | 3.33 | 9.83 s | 3.52 s | 6.09 s |
+| 9 | 20 | 3.92 | 4.06 | 3.99 | 20.03 s | 5.50 s | 9.45 s |
+| 10 | 5 | 4.72 | 5.22 | 5.08 | 23.80 s | 6.78 s | 10.99 s |
+
+Across 150 paired trials the mean absolute difference from the original decreased from 0.436 to 0.401 landings/s and from 11.36 to 10.73 seconds for the longest run. The landing-time F1 score changed little, from 70.2% to 70.5%. Each landing can match one original landing within 80 ms. F1 is twice the matched count divided by the sum of both landing counts. It ignores panel choices. The comparison measures rhythm and exertion. It cannot establish which version feels better to dance.
+
+Repeating generation with the authored tempo maps reduced the pace difference from 0.481 to 0.433 landings/s between versions. This second pass covers 39 charts, excluding 11 with stops. The comparison reader treats rolls as holds and skips mines. Among the 19 upper-meter Song References charts used as a cross-check, the longest-run difference fell from 6.76 to 5.22 seconds, while the difference in freeze counts grew from 6.9 to 7.6. Both collections informed tuning.
+
+The 9s and 10s still have shorter runs and fewer jumps than many originals. On 10s, the mean jump count rose from 13.8 to 22.9 against 58.4 in the originals. Five examples give limited guidance. Pay particular attention to the first step out of the longest run and whether a late chorus feels tiring. Before increasing stamina demands, compare more songs on a pad.
+
+For the [local pack audit](../README.md#optional-reference-checks), repeat the command with seeds 0, 1 and 2. The JSON includes each chart under `results[].pairs` with the original, automatic and optional reference-timing passes. Use the per-chart results for means. The command's `summary` reports medians. The browser still takes MP3s for generation.
+
+## Phase 7 baseline
 
 **Start with the gaps between runs.** In seven of the eight meter 9 recordings, the generated chart had less recovery than the original. Yet the median longest fast run was only 3.55 seconds, compared with 9.26 seconds in the originals. A sequence of short runs can still keep someone working for most of a song. Test a real break before making every run shorter or increasing overall density.
 

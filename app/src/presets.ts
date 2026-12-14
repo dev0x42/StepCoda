@@ -14,7 +14,7 @@ export interface Preset extends StyleSettings {
   name: string;
 }
 
-const format = "ddr-song-creator-style";
+const format = "stepcoda-style";
 const version = 1;
 export const maxStyleBytes = 32768;
 
@@ -51,8 +51,8 @@ export function exportStyle(preset: Preset) {
 }
 
 function decode(item: ReturnType<typeof encode>) {
-  if (item?.format !== format)
-    throw new Error("Choose a DDR Song Creator style file.");
+  if (item?.format !== format && item?.format !== "ddr-song-creator-style")
+    throw new Error("Choose a StepCoda style file.");
   if (item.version !== version)
     throw new Error("Unsupported style version. Choose a version 1 style.");
   if (

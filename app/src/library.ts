@@ -174,7 +174,7 @@ export function initLibrary(
       scores = zipSongs(data);
     } catch {
       throw new Error(
-        "Choose a DDR Song Creator song or pack ZIP with SSC and MP3 files.",
+        "Choose a StepCoda song or pack ZIP with SSC and MP3 files.",
       );
     }
     const play = (name: string, signal: AbortSignal) => {

@@ -22,7 +22,7 @@ import { varyHolds } from "./holds.ts";
 import { limitStamina, staminaReport } from "./stamina.ts";
 import { customize, randomFor } from "./customize.ts";
 
-export const generatorVersion = "4.4";
+export const generatorVersion = "4.5";
 export interface GeneratedChart extends Chart {
   notes: Step[];
   seed: number;
@@ -416,29 +416,80 @@ const spacing = [0.49, 0.42, 0.35, 0.28, 0.235, 0.2, 0.17, 0.15, 0.14, 0.12];
 const burstSpacing = [0.13, 0.12, 0.105, 0.09];
 const maxFills = [1, 3, 7, 12];
 
+type PlannedPhrase = Phrase & { motif: string; recovery: boolean };
+
+// Give one musical peak a connected run. Finish just before a scheduled
+// recovery and require energy throughout, so a single hit cannot win.
+function featuredRun(
+  plan: PlannedPhrase[],
+  grid: Timing,
+  meter: number,
+  duration: number,
+  typical: number,
+) {
+  const limit = meter === 8 ? 8 : meter === 9 ? 12 : 16;
+  let best = 0;
+  let run: { start: number; end: number } | undefined;
+  for (let end = 3; end < plan.length; end += 4) {
+    const to = timeAtBeat(grid, plan[end].start);
+    if (to > duration - 1) continue;
+    for (let count = meter === 8 ? 2 : 3; count >= 2; count--) {
+      const start = plan[end - count].start;
+      const from = timeAtBeat(grid, start);
+      const parts = plan.slice(end - count, end);
+      if (
+        from < 1.5 ||
+        to - from > limit ||
+        parts.some((p) => p.recovery || p.energy < typical * 0.8)
+      )
+        continue;
+      const strength = Math.min(...parts.map((p) => p.energy)) * count;
+      if (strength > best) {
+        run = { start, end: plan[end].start };
+        best = strength;
+      }
+    }
+  }
+  return run;
+}
+
 function arrange(
   grid: Timing,
   attacks: Attack[],
   duration: number,
-  plan: (Phrase & { motif: string; recovery: boolean })[],
+  plan: PlannedPhrase[],
   typical: number,
   meter: number,
   prefs: Style,
   seed: number,
 ) {
   const target = profiles[String(meter) as keyof typeof profiles];
+  const upper = meter >= 8 && duration >= 45;
+  const autoRuns =
+    upper &&
+    prefs.Streams === undefined &&
+    prefs.maxRun === undefined &&
+    prefs.minRecovery === undefined;
+  const run = autoRuns
+    ? featuredRun(plan, grid, meter, duration, typical)
+    : undefined;
   const chance = randomFor(seed + 41, meter);
-  const jumpSpacing = cooldown(
-    prefs.Jumps,
-    meter === 7 ? 3.2 : 60 / target.jumpsPerMinute,
-    1.8,
-  );
+  // Reserve more two-foot accents on hard charts. A faster cooldown
+  // still requires an audible beat and room to land and leave the jump.
+  const autoJumps = upper && meter >= 9 && prefs.Jumps === undefined;
+  const normalGap = meter === 7 ? 3.2 : 60 / target.jumpsPerMinute;
+  const jumpSpacing = autoJumps
+    ? meter === 9
+      ? 2.45
+      : 1.85
+    : cooldown(prefs.Jumps, normalGap, 1.8);
   const nextDelay = () =>
     typeof prefs.Jumps === "number"
       ? Math.max(1.8, jumpSpacing * (0.75 + 0.5 * chance()))
       : jumpSpacing;
   let jumpDelay = nextDelay();
-  const holdDelay = cooldown(prefs.Holds, 12, 4);
+  const holdDelay =
+    upper && prefs.Holds === undefined ? 8 : cooldown(prefs.Holds, 12, 4);
   const numericHolds = typeof prefs.Holds === "number";
   const notes: Step[] = [];
   const feet = new Footwork();
@@ -462,17 +513,24 @@ function arrange(
     const from = timeAtBeat(grid, part.start);
     const span = timeAtBeat(grid, part.start + 8) - from;
     const { motif, recovery } = part;
+    const featured = run && part.start >= run.start && part.start < run.end;
+    const beforeRun = !recovery && part.start + 8 === run?.start;
+    const endRun = part.start + 8 === run?.end;
     const openStream =
       typeof prefs.Streams === "number" && prefs.Streams > 5
         ? chance() < (prefs.Streams - 5) / 5
         : prefs.Streams === "Often";
-    const breaks = relief(
-      meter,
-      part.start,
-      recovery,
-      duration > 150,
-      openStream ? "Often" : prefs.Streams,
-    );
+    const breaks = featured
+      ? []
+      : relief(
+          meter,
+          part.start,
+          recovery,
+          duration > 150,
+          openStream ? "Often" : prefs.Streams,
+        );
+    // Leave space to enter and exit the run.
+    if ((beforeRun || endRun) && !breaks.includes(15)) breaks.push(15);
     const rate =
       meter === 7
         ? recovery
@@ -505,13 +563,27 @@ function arrange(
     const voice =
       part.vocals.filter((v) => v >= 0.26).length >= 2 ? focus / 10 : 0;
     const vocal = (slot: number) => voice * part.vocals[slot * 2];
-    // Above ~171 BPM a whole beat still falls inside the fast-run
-    // window. Clear the weak beat and its pickups before ranking candidates,
-    // so stronger accents can take their place elsewhere in the phrase.
     const fast = timeAtBeat(grid, part.start + 1) - from <= 0.35;
+    if (featured) {
+      // Eighth notes are sufficient at normal tempos. At high BPM keep
+      // the normal note budget and let intervening quarter notes connect.
+      if (!fast) desired = Math.max(desired, 16);
+    } else if (
+      autoRuns &&
+      duration >= 100 &&
+      !recovery &&
+      part.energy < typical
+    ) {
+      // On longer songs ease off between peaks, keeping more vocal pickups.
+      desired = Math.max(8, desired - (vocalAccent && meter === 9 ? 1 : 2));
+    }
+    // Above ~171 BPM a whole beat still falls inside the fast-run
+    // window. Clear the weak beat and its pickups before ranking candidates.
     const phase = part.start % 32;
     const clearBeat = (slot: number) => {
       if (!fast || meter < 7 || openStream) return false;
+      if (beforeRun || endRun) return slot >= 13;
+      if (featured) return false;
       const middle = Math.abs(slot - 6) <= 1;
       const ending = slot >= 13;
       if (recovery) return middle;
@@ -547,7 +619,11 @@ function arrange(
     // A tight stream can crowd out every two-foot accent. Reserve a
     // landing and exit on a strong beat, leaving the faster notes elsewhere.
     const landing =
-      meter >= 8 && !recovery && span < 8 * 0.44 && Number.isFinite(jumpDelay)
+      meter >= 8 &&
+      !recovery &&
+      (!featured || fast) &&
+      (span < 8 * 0.44 || (autoJumps && meter === 10)) &&
+      Number.isFinite(jumpDelay)
         ? candidates
             .filter(
               (c) =>

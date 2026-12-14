@@ -41,11 +41,15 @@ test("style files round trip all preferences and omit unrelated project fields",
     source: { sha256: "private" },
   });
   assert.deepEqual(JSON.parse(json), {
-    format: "ddr-song-creator-style",
+    format: "stepcoda-style",
     version: 1,
     ...saved,
   });
   assert.deepEqual(importStyle(json), saved);
+  assert.deepEqual(
+    importStyle(json.replace("stepcoda-style", "ddr-song-creator-style")),
+    saved,
+  );
   const shared = makePreset("Auto", { ...saved, follow: true }, false);
   assert(!shared.prefs.overrides);
   assert.deepEqual(importStyle(exportStyle(shared)), shared);

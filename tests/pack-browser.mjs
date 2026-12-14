@@ -150,7 +150,7 @@ export async function testPack(page) {
       track ? "Alive (Nightmare) - Kid Cudi.mp3" : "First - Artist.mp3",
     ),
     fake,
-    await asFile(fixture, "Signal Relay - DDR Song Creator.mp3"),
+    await asFile(fixture, "Signal Relay - StepCoda.mp3"),
   ]);
   assert.equal(await rows.count(), 3);
   assert.match(await rows.nth(1).innerText(), /recognize/);

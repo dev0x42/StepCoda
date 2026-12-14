@@ -40,10 +40,10 @@ function* singles(source) {
 
 export function readReference(file) {
   const source = readFileSync(file, "latin1").replace(/\/\/[^\r\n]*/g, "");
-  const key = (source.match(/#MUSIC:([^;]+);/i)?.[1] ?? basename(file))
-    .trim()
-    .toLowerCase()
-    .replace(/\.[^.]+$/, "");
+  const music = (
+    source.match(/#MUSIC:([^;]+);/i)?.[1] ?? basename(file)
+  ).trim();
+  const key = music.toLowerCase().replace(/\.[^.]+$/, "");
   const split =
     key === "bumble bee" ||
     createHash("sha256").update(key).digest()[0] % 5 === 0
@@ -58,6 +58,7 @@ export function readReference(file) {
     throw new Error("Unsupported timing in " + file);
   const beatZero = -Number(source.match(/#OFFSET:([^;]+);/i)?.[1] ?? 0);
   return {
+    music,
     split,
     key,
     grid: { beatZero, tempos },

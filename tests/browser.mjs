@@ -46,7 +46,7 @@ try {
   );
   const duration = await page.locator("audio").evaluate((a) => a.duration);
   assert.ok(Math.abs(duration - 16) < 0.08);
-  assert.equal(await page.title(), "DDR Song Creator");
+  assert.equal(await page.title(), "StepCoda");
   assert.equal(await page.locator("#preview-artist").innerText(), "Demo song");
   assert.equal(
     await page.locator(".sleeve use").getAttribute("href"),
@@ -95,8 +95,8 @@ try {
     new Uint8Array(await readFile("test-results/Signal Relay.zip")),
   );
   assert.deepEqual(Object.keys(files).sort(), [
-    "DDR Song Creator/Signal Relay/signal-relay.mp3",
-    "DDR Song Creator/Signal Relay/signal-relay.ssc",
+    "StepCoda/Signal Relay/signal-relay.mp3",
+    "StepCoda/Signal Relay/signal-relay.ssc",
   ]);
   assert.equal(
     Buffer.compare(

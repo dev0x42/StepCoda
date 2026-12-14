@@ -14,8 +14,9 @@ export async function testPortable(browser) {
     serviceWorkers: "block",
   });
   try {
-    const path = join(folder, "DDR Song Creator.html");
-    await writeFile(path, portableHtml(checkSite()));
+    const path = join(folder, "StepCoda.html");
+    const html = portableHtml(checkSite());
+    await writeFile(path, html);
     const address = pathToFileURL(path).href;
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
@@ -32,6 +33,20 @@ export async function testPortable(browser) {
       return readFile(await (await ready).path());
     };
     await page.goto(address);
+    const notice = await el(".credits pre").textContent();
+    for (const phrase of [
+      "GNU LESSER GENERAL PUBLIC LICENSE",
+      "GNU GENERAL PUBLIC LICENSE",
+      "1fb0ef5fa177413107e2e107d054a9b994e3f79c",
+    ]) {
+      assert(notice.includes(phrase));
+    }
+    assert.match(await el(".credits").innerText(), /LAME.*LGPL v3/);
+    const pkg = JSON.parse(await readFile("package.json", "utf8"));
+    assert.equal(
+      await el(".credits a").getAttribute("href"),
+      "https://github.com/dev0x42/StepCoda/releases/tag/v" + pkg.version,
+    );
     const fixture = await readFile("app/public/audio/signal-relay.mp3");
     const demo = readZip(await download("#download"));
     assert.deepEqual(Buffer.from(demo.audio), fixture);
@@ -49,6 +64,40 @@ export async function testPortable(browser) {
     assert.deepEqual(
       JSON.parse(await download("#save-project")).accepted,
       JSON.parse(project).accepted,
+    );
+    const legacy = JSON.parse(project);
+    legacy.format = "DDR Song Creator";
+    legacy.source.name = "Signal Relay - DDR Song Creator.mp3";
+    legacy.metadata.artist = "DDR Song Creator";
+    legacy.source.sha256 =
+      "7be592ab15725eeca6e07400befa971d9b9542b6468f905ae5b5908c1557fac8";
+    // Substitute a compatible module in a local copy. The message proves
+    // that the speed worker actually loaded it during offline export.
+    const module = await readFile(
+      "node_modules/@breezystack/lamejs/dist/lamejs.js",
+    );
+    const original = module.toString("base64");
+    assert.equal(html.split(original).length, 2);
+    const alternate = Buffer.concat([
+      module,
+      Buffer.from('\nconsole.info("Replacement encoder loaded");\n'),
+    ]);
+    await writeFile(path, html.replace(original, alternate.toString("base64")));
+    let replaced = false;
+    page.on("console", (m) => {
+      if (m.text() === "Replacement encoder loaded") replaced = true;
+    });
+    await page.reload();
+    await el("#project-file").setInputFiles({
+      name: "old.ddr.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(legacy)),
+    });
+    await el("#generated").waitFor();
+    assert.equal(await el("#song-artist").inputValue(), "StepCoda");
+    assert.deepEqual(
+      JSON.parse(await download("#save-project")).accepted,
+      legacy.accepted,
     );
     await el("#demo").click();
     await el("#file").setInputFiles({
@@ -72,6 +121,7 @@ export async function testPortable(browser) {
       [126, 157.5],
     );
     assert.notDeepEqual(Buffer.from(fast.audio), fixture);
+    assert.ok(replaced, "The speed export should load the replacement module");
     assert.deepEqual(errors, []);
     console.log(
       "Portable HTML passed offline demo, project reopen, local MP3 and 105% ZIP.",

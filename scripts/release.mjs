@@ -21,6 +21,10 @@ const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const read = (path) => readFileSync(path, "utf8");
 const json = (path) => JSON.parse(read(path));
 const pkg = json("package.json");
+const encoder = "node_modules/@breezystack/lamejs/dist/lamejs.js";
+const encoderHash =
+  "1c5f944911ccf2f6e29ab36c2e568363210ab16f50c0d76077060f40ecf91d28";
+const upstream = "1fb0ef5fa177413107e2e107d054a9b994e3f79c";
 
 function files(dir) {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -101,7 +105,24 @@ export function checkSource() {
     ),
   );
   assert.equal(pkg.license, "MIT");
-  assert(read("LICENSE").includes("DDR Song Creator contributors"));
+  assert.equal(
+    sha(regular(encoder)),
+    encoderHash,
+    "Review the new encoder and corresponding source",
+  );
+  for (const item of [
+    upstream,
+    encoderHash,
+    "GNU LESSER GENERAL PUBLIC LICENSE",
+    "GNU GENERAL PUBLIC LICENSE",
+    "/releases/tag/v" + pkg.version,
+  ]) {
+    assert(
+      body.includes(item),
+      "Missing encoder notice or source information: " + item,
+    );
+  }
+  assert(read("LICENSE").includes("StepCoda contributors"));
   return paths;
 }
 
@@ -124,7 +145,7 @@ export function checkSite(root = "dist") {
     );
   assert.deepEqual(
     regular(root + "/" + assets.find((p) => p.startsWith("assets/lamejs-"))),
-    regular("node_modules/@breezystack/lamejs/dist/lamejs.js"),
+    regular(encoder),
   );
   for (const path of [...notices, demo])
     assert.deepEqual(
@@ -135,8 +156,54 @@ export function checkSite(root = "dist") {
   return paths;
 }
 
+// Package only the JS library and its actual build inputs, leaving out
+// unrelated Java code, test recordings and example projects.
+function packageEncoder(root) {
+  checkSource();
+  const names = [
+    "LICENSE",
+    "README.md",
+    "package.json",
+    "pnpm-lock.yaml",
+    "tsconfig.json",
+    "type.d.ts",
+    "vite.config.ts",
+    ...files(resolve(root, "src/js")).map((f) => "src/js/" + f),
+  ].sort();
+  const hash = createHash("sha256");
+  const entries = Object.fromEntries(
+    names.map((name) => {
+      const bytes = regular(resolve(root, name));
+      hash
+        .update(name + "\0")
+        .update(bytes)
+        .update("\0");
+      return ["lamejs-1.2.7/" + name, bytes];
+    }),
+  );
+  assert.equal(
+    hash.digest("hex"),
+    "2a8e8d1073ad52fe1e472461059069a331df92683a0fd7676c66c2f86f18fc6d",
+    "Use the reviewed lamejs source at " + upstream,
+  );
+  assert.equal(
+    sha(regular(resolve(root, "dist/lamejs.js"))),
+    encoderHash,
+    "Rebuild the source with the pinned dependencies",
+  );
+  entries["lamejs-1.2.7/BUILD.md"] = regular("docs/encoder.md");
+  entries["lamejs-1.2.7/THIRD-PARTY-NOTICES.txt"] = regular(
+    "THIRD-PARTY-NOTICES.txt",
+  );
+  const name = "lamejs-1.2.7-source.zip";
+  const zip = zipSync(entries, { mtime: new Date(2000, 0, 1), level: 9 });
+  mkdirSync("release", { recursive: true });
+  writeFileSync("release/" + name, zip);
+  console.log(sha(zip) + "  " + name);
+}
+
 function writePortable(site) {
-  const name = "DDR Song Creator.html";
+  const name = "StepCoda.html";
   const bytes = Buffer.from(portableHtml(site));
   mkdirSync("release", { recursive: true });
   writeFileSync("release/" + name, bytes);
@@ -181,6 +248,11 @@ if (import.meta.main) {
       break;
     case "package":
       packageRelease();
+      break;
+    case "encoder":
+      if (!process.argv[3])
+        throw new Error("Supply the built lamejs source directory.");
+      packageEncoder(process.argv[3]);
       break;
     case "portable":
       writePortable(checkSite());

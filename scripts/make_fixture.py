@@ -54,5 +54,5 @@ if sys.byteorder != "little":
 out = Path(__file__).resolve().parents[1] / "app/public/audio/signal-relay.mp3"
 subprocess.run([args.ffmpeg, "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(rate),
                 "-ac", "1", "-i", "pipe:0", "-codec:a", "libmp3lame", "-b:a", "160k",
-                "-metadata", "title=Signal Relay", "-metadata", "artist=DDR Song Creator", str(out)],
+                "-metadata", "title=Signal Relay", "-metadata", "artist=StepCoda", str(out)],
                input=pcm.tobytes(), check=True)

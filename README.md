@@ -1,10 +1,12 @@
-# DDR Song Creator
+# StepCoda
 
 Open a local MP3, check the beat against the recording, and generate full-length singles charts for any combination of classic meters 1–10 on one four-arrow pad. The app also includes **Signal Relay**, an original 16-second demo with four hand-authored charts for testing selection and timing.
 
+StepCoda was previously called DDR Song Creator. Existing projects, packs and styles still open. The file extensions are unchanged. If you use the standalone app, export any styles saved in the old browser page and import them in StepCoda.
+
 ## Quick start
 
-[Download DDR-Song-Creator.html](https://github.com/dev0x42/ddr-song-creator/releases/latest/download/DDR-Song-Creator.html) from the [latest release](https://github.com/dev0x42/ddr-song-creator/releases/latest) and open it in desktop Chrome. That one file works offline. You can put it anywhere and use it without installing Node.js or running a server. Your music stays on your device.
+[Download StepCoda.html](https://github.com/dev0x42/StepCoda/releases/latest/download/StepCoda.html) from the [latest release](https://github.com/dev0x42/StepCoda/releases/latest) and open it in desktop Chrome. That one file works offline. You can put it anywhere and use it without installing Node.js or running a server. Your music stays on your device.
 
 - **Try the demo.** Signal Relay is the 16-second demo song. Press **▶ Play** to watch the included charts, or choose **Generate demo steps** to try the full editor. You can save and reopen a demo project without finding an MP3.
 - **Make your own song.** Choose **Open MP3**, select a recording and listen to the generated steps. **Download ZIP** creates a playable song. **Save project** keeps an editable copy. Keep your original MP3 alongside the project.
@@ -19,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. To make a standalone copy for someone else, run `npm run portable` after `npm ci` and send just `release/DDR Song Creator.html`. The portable file is a build output. Downloading the source code alone gives you the files to build it.
+Open the URL printed by Vite. To make a standalone copy for someone else, run `npm run portable` after `npm ci` to create `release/StepCoda.html`. When sharing a build, provide the [corresponding source files](docs/encoder.md) too. The portable file is a build output. Downloading the source code alone gives you the files to build it.
 
 ## Generate your first charts
 
@@ -55,7 +57,7 @@ Opening a song reads it where it is. To keep music available between sessions, c
 | Put in Songs | What you can do |
 | --- | --- |
 | MP3s | Choose **Generate** to analyze a recording and make charts. |
-| A song or pack ZIP exported by DDR Song Creator | Choose **Open ZIP**. For a pack, select a song to watch or practice. Playback starts muted. |
+| A song or pack ZIP exported by StepCoda | Choose **Open ZIP**. For a pack, select a song to watch or practice. Playback starts muted. |
 | An extracted export with an SSC beside its MP3 | Choose **Preview** to play its existing steps or **Generate** on the MP3 for a fresh chart. |
 | A `.ddr.json` or `.ddrpack.json` project and its original MP3s | Choose **Edit song** or **Edit pack** to resume work. Keep the original audio filenames. The app checks matching recordings by fingerprint and prompts for any missing audio. |
 
@@ -114,7 +116,7 @@ Adjusted export runs locally and can be cancelled. The app renders from the orig
 
 ## Practice without ITG
 
-Use **Open ZIP** to play an export from DDR Song Creator directly in your browser. Leave the ZIP intact. The preview reads its SSC, tempo changes and MP3 locally. It starts muted and preserves the exported panel positions. Opening a ZIP replaces the current session, so download any charts you want to keep first. This reader accepts a single SSC and MP3 with dance-single taps, jumps, hand steps and holds. It does not support arbitrary third-party packs, stops, warps or chart-specific timing.
+Use **Open ZIP** to play an export from StepCoda directly in your browser. Leave the ZIP intact. The preview reads its SSC, tempo changes and MP3 locally. It starts muted and preserves the exported panel positions. Opening a ZIP replaces the current session, so download any charts you want to keep first. This reader accepts a single SSC and MP3 with dance-single taps, jumps, hand steps and holds. It does not support arbitrary third-party packs, stops, warps or chart-specific timing.
 
 Select a meter and press ▶ to watch. For a hands-on check, select **Play** mode, start playback and use the four arrow keys as the notes reach their targets. Hit arrows disappear. Missed arrows scroll past the targets. Press both keys for jumps. Keep a hold down until the tail reaches the target. The nearest eligible head within 135 ms is judged per lane. Within 45 ms counts as on time. Releasing a hold more than 90 ms early drops it. The figures are practice feedback only. The game and physical pad remain the checks for actual grading, fatigue and footing.
 
@@ -187,6 +189,8 @@ The profiler groups charts by normalized music filename and reserves roughly a f
 
 For an independent pack of SM files, run `node scripts/rate.mjs --pack "/path/to/pack"` to compare every classic singles estimate with the authored rating. See the [Dance Pack 3 comparison](docs/difficulty.md#dance-pack-3).
 
+To compare **generated steps** with existing 8s, 9s and 10s, run `node scripts/playtest.mjs --pack "/path/to/pack" 0`. This local analysis tool uses FFmpeg and accepts a matching MP3 or OGG beside each SM file. The last number selects the variation seed. See the [Dance Pack 3 generation results](docs/playtesting.md#generator-45-on-dance-pack-3) for the 4.4 and 4.5 comparison. Keep reports with song names and media outside Git.
+
 For a short pad test and a feedback template, see [First pad session](./docs/playtesting.md#first-pad-session). For a comparison across the held-out library, see the [Phase 7 baseline and playtest passages](./docs/playtesting.md). The report separates automatic timing from a second run using the original tempo maps.
 
 ## Verify the build
@@ -226,4 +230,4 @@ Start with [CLAUDE.md](./CLAUDE.md) for the project design, source map and phase
 
 ## License
 
-The [MIT license](./LICENSE) covers the project's original code, documentation, Signal Relay recording and hand-authored demo charts. See [third-party notices](./THIRD-PARTY-NOTICES.txt) for bundled components. The project license does not cover music or other material you import. Playable ZIPs include the recording, so check the contents before sharing them.
+The [MIT license](./LICENSE) covers the project's original code, documentation, Signal Relay recording and hand-authored demo charts. Speed-adjusted MP3 export uses LAME under the GNU LGPL v3. See [encoder source and replacement instructions](docs/encoder.md) and [third-party notices](./THIRD-PARTY-NOTICES.txt) for bundled components. The project license does not cover music or other material you import. Playable ZIPs include the recording, so check the contents before sharing them.

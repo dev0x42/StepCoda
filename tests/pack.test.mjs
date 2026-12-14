@@ -50,6 +50,22 @@ async function song(id, title = "Echo", artist = "Band") {
     },
   };
 }
+test("old pack and project format tags still load without regenerating accepted notes", async () => {
+  const entry = await song("legacy");
+  const raw = JSON.parse(savePack({ name: "My pack", entries: [entry] }));
+  raw.format = "DDR Song Creator pack";
+  raw.entries[0].project.format = "DDR Song Creator";
+  const restored = readPack(JSON.stringify(raw));
+  assert.deepEqual(
+    restored.entries[0].project.accepted,
+    entry.project.accepted,
+  );
+  assert.equal(
+    restored.entries[0].project.source.sha256,
+    entry.project.source.sha256,
+  );
+});
+
 test("pack paths stay under one root and resolve name, case and artist collisions", async () => {
   const entries = await Promise.all([
     song("a", "Echo"),

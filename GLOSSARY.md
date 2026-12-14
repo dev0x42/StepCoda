@@ -1,4 +1,4 @@
-# DDR Song Creator
+# StepCoda
 
 The project turns music into playable StepMania songs.
 

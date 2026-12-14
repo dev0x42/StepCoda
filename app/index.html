@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#ecede7" />
-    <title>DDR Song Creator</title>
+    <title>StepCoda</title>
   </head>
   <body>
     <header class="mast">
@@ -16,7 +16,7 @@
               d="M1 15 10 5l4 4-4 3h8v6h-8l4 3-4 4zM39 15 30 5l-4 4 4 3h-8v6h8l-4 3 4 4z"
             /></svg
         ></span>
-        DDR Song Creator
+        StepCoda
       </div>
       <button id="song-packs">Song Packs</button>
       <label class="quiet"
@@ -290,9 +290,9 @@
             <summary>Install in StepMania</summary>
             <p>
               Extract the ZIP into your StepMania <code>Songs</code> directory.
-              Reload your songs, open the DDR Song Creator pack, and select
-              Signal Relay. Look for 7, 8, 9 and 10 in the four regular slots
-              from Easy through Challenge.
+              Reload your songs, open the StepCoda pack, and select Signal
+              Relay. Look for 7, 8, 9 and 10 in the four regular slots from Easy
+              through Challenge.
             </p>
           </details>
         </div>
@@ -620,6 +620,19 @@
         </div>
       </dialog>
     </template>
+    <footer class="credits">
+      Speed-adjusted MP3 exports use LAME (lamejs 1.2.7) under the GNU LGPL v3.
+      <a
+        href="https://github.com/dev0x42/StepCoda/releases/tag/v0.3.0"
+        target="_blank"
+        rel="noopener noreferrer"
+        >App and encoder source</a
+      >
+      <details>
+        <summary>License and third-party notices</summary>
+        <pre>__STEP_CODA_NOTICES__</pre>
+      </details>
+    </footer>
     <audio id="audio" preload="auto" src="./audio/signal-relay.mp3"></audio>
     <script type="module" src="./src/main.ts"></script>
   </body>

@@ -31,7 +31,7 @@ test("all ten requested meters remain distinct in their selection slots", () => 
   assert.equal(slots.filter((s) => s === "Edit").length, 5);
   const contents = unzipSync(packSong(ten, new Uint8Array()));
   const ssc = strFromU8(
-    contents["DDR Song Creator/Signal Relay/signal-relay.ssc"],
+    contents["StepCoda/Signal Relay/signal-relay.ssc"],
   );
   assert.deepEqual(
     [...ssc.matchAll(/#METER:(\d+);/g)].map((m) => Number(m[1])),
@@ -45,7 +45,7 @@ test("all ten requested meters remain distinct in their selection slots", () => 
 test("actual package reparses to every intended SSC row, including cross-measure holds", () => {
   const mp3 = new Uint8Array(readFileSync("app/public/audio/signal-relay.mp3"));
   const files = unzipSync(packSong(charts, mp3));
-  const dir = "DDR Song Creator/Signal Relay/";
+  const dir = "StepCoda/Signal Relay/";
   assert.deepEqual(Object.keys(files).sort(), [
     dir + "signal-relay.mp3",
     dir + "signal-relay.ssc",

@@ -24,11 +24,11 @@ export function timeAtBeat(timing: Timing, beat: number): number {
 }
 
 export const demoSha256 =
-  "7be592ab15725eeca6e07400befa971d9b9542b6468f905ae5b5908c1557fac8";
+  "81d623fe1a9303aa7790fb730a44319f42d3695023dca8a1ca4c4a4f8b7b920d";
 
 export const song = {
   title: "Signal Relay",
-  artist: "DDR Song Creator",
+  artist: "StepCoda",
   audioFile: "signal-relay.mp3",
   timing: {
     beatZero: 0.5,

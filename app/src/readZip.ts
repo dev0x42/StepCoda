@@ -4,7 +4,7 @@ import type { Chart, Lane, Note, Timing } from "./song.ts";
 
 function reject(): never {
   throw new Error(
-    "Choose a DDR Song Creator ZIP containing one SSC and its MP3.",
+    "Choose a StepCoda ZIP containing one SSC and its MP3.",
   );
 }
 function field(source: string, name: string) {

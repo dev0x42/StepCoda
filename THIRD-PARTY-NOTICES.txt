@@ -1,4 +1,4 @@
-DDR Song Creator third-party notices
+StepCoda third-party notices
 
 The browser uses fflate to read and write ZIP files. The production build includes Vite runtime helpers.
 
@@ -64,7 +64,29 @@ See package-lock.json for dependency versions and the installed packages for the
 
 @breezystack/lamejs 1.2.7 (LGPL-3.0) by Alex Zhukov and contributors
 Speed-adjusted MP3 export uses the LAME encoder from https://lame.sourceforge.net/
-Module source and build instructions at https://github.com/shijinyu/lamejs
+The library and its use are covered by the GNU Lesser General Public
+License version 3. The LGPL and GPL texts follow below. The StepCoda
+MIT license applies only to the project's original work.
+
+The unmodified ES module is loaded separately. You can replace it with a
+compatible modified version and reverse engineer to debug modifications.
+See docs/encoder.md in the application source for build and relinking steps.
+The application and encoder sources accompany the download under Assets.
+https://github.com/dev0x42/StepCoda/releases/tag/v0.3.0
+Upstream source for the included module
+https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c
+SHA-256 of dist/lamejs.js
+1c5f944911ccf2f6e29ab36c2e568363210ab16f50c0d76077060f40ecf91d28
+
+LAME source copyright notices include
+Copyright (c) 1999-2000 Mark Taylor
+Copyright (c) 1999-2005 Takehiro Tominaga
+Copyright (c) 2000-2005 Alexander Leidinger
+Copyright (c) 2000-2008 Robert Hegemann
+Copyright (c) 2001 David Robinson and Glen Sawyer
+Copyright (c) 2001 Naoki Shibata
+Copyright (c) 2001-2005 Gabriel Bouvigne
+See the original source files for the individual notices.
 License at https://www.gnu.org/licenses/lgpl-3.0.html
 
 Can I use LAME in my commercial program?

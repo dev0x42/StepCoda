@@ -63,16 +63,5 @@ const portableSpeed = "data:text/javascript;charset=utf-8," + encodeURIComponent
     `src="./${demo}"`,
     `src="data:audio/mpeg;base64,${read(demo).toString("base64")}"`,
   );
-  const notices = ["LICENSE", "THIRD-PARTY-NOTICES.txt"]
-    .map((file) => read(file).toString())
-    .join("\n\n");
-  const escaped = notices.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
-  return replace(
-    html,
-    "</body>",
-    `<footer style="width:min(90%,1050px);margin:24px auto">
-  <details><summary>License and third-party notices</summary>
-  <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${escaped}</pre></details>
-</footer></body>`,
-  );
+  return html;
 }

@@ -223,7 +223,7 @@ zip.onchange = async () => {
   } catch {
     if (!current()) return;
     element("failure").textContent =
-      "Choose a DDR Song Creator ZIP with one SSC and one playable MP3 (up to 100 MB) plus optional visuals.";
+      "Choose a StepCoda ZIP with one SSC and one playable MP3 (up to 100 MB) plus optional visuals.";
   }
 };
 

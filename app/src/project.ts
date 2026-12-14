@@ -59,7 +59,7 @@ export async function fingerprint(data: ArrayBuffer) {
 }
 
 export const maxProjectBytes = 16 * 1024 * 1024;
-const format = "DDR Song Creator";
+const format = "StepCoda";
 export function serializeProject(project: Project) {
   // Keep attachment bytes in memory only. Saved song and pack projects
   // reconnect the originals by fingerprint, just like their MP3s.
@@ -166,7 +166,10 @@ export function restoreCharts(set: SavedSet): Batch {
 export function readProject(text: string): Project {
   try {
     const p = JSON.parse(text) as Project & { format: string; version: number };
-    check(p.format === format && p.version === 1);
+    check(
+      (p.format === format || p.format === "DDR Song Creator") &&
+        p.version === 1,
+    );
     if (p.exportPercent !== undefined)
       check(
         Number.isInteger(p.exportPercent) &&

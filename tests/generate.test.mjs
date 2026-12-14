@@ -7,7 +7,7 @@ import { readZip } from "../app/src/readZip.ts";
 import { handRows, rowsOf } from "../app/src/patterns.ts";
 import { holdDetails } from "../app/src/holds.ts";
 import { packSong, serializeSSC } from "../app/src/export.ts";
-import { effort } from "../app/src/effort.ts";
+import { effort, measureEffort } from "../app/src/effort.ts";
 
 const all = Array.from({ length: 10 }, (_, i) => i + 1);
 function rhythm(bpms, meters = all) {
@@ -184,6 +184,40 @@ test("full-length recommended charts leave recovery gaps at slow and fast tempos
     assert.ok(nine.runSeconds < 13, "overlong 9 at " + bpm);
     assert.ok(set[0].stats.fastRowShare < nine.fastRowShare);
     assert.ok(nine.rowsPerSecond < set[3].stats.rowsPerSecond);
+  }
+});
+
+test("Auto connects the strongest phrases before a break at 8–10 and honors shorter user limits", () => {
+  for (const bpm of [120, 150]) {
+    const grid = { beatZero: 2, tempos: [{ beat: 0, bpm }] };
+    const attacks = Array.from({ length: 1024 }, (_, i) => ({
+      time: timeAtBeat(grid, i / 4),
+      weight: (i >= 256 && i < 352 ? 1.8 : 1) * (i % 4 === 0 ? 1 : 0.45),
+    }));
+    const render = (prefs) =>
+      generateCharts(
+        grid,
+        attacks,
+        timeAtBeat(grid, 256),
+        [8, 9, 10],
+        0,
+        prefs,
+      );
+    for (const chart of render({})) {
+      const { moments, stats } = measureEffort(chart, grid);
+      const start = chart.meter === 8 ? 72 : 64;
+      assert.equal(moments.run, timeAtBeat(grid, start));
+      assert.ok(
+        Math.abs(moments.run + stats.runSeconds - timeAtBeat(grid, 87)) < 1e-6,
+      );
+      assert.ok(!chart.notes.some((n) => n.beat > 87 && n.beat < 88));
+      assert.deepEqual(handRows(chart.notes), []);
+    }
+    for (const chart of render({ maxRun: 3.5, Jumps: 0, Holds: 0 })) {
+      assert.ok(chart.stats.runSeconds <= 3.500001);
+      assert.equal(chart.counts.Jumps, 0);
+      assert.equal(chart.counts.Holds, 0);
+    }
   }
 });
 

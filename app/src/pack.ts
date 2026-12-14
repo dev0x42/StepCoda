@@ -85,7 +85,7 @@ export function batchProject(
 
 export function savePack(pack: Pack) {
   return JSON.stringify({
-    format: "DDR Song Creator pack",
+    format: "StepCoda pack",
     version: 1,
     name: pack.name,
     selected: pack.selected,
@@ -101,7 +101,8 @@ export function readPack(text: string): Pack {
   try {
     const raw = JSON.parse(text);
     if (
-      raw.format !== "DDR Song Creator pack" ||
+      (raw.format !== "StepCoda pack" &&
+        raw.format !== "DDR Song Creator pack") ||
       raw.version !== 1 ||
       typeof raw.name !== "string" ||
       raw.name.length > 80 ||

@@ -1,7 +1,7 @@
-// Local reference audit. The automatic pass sees the MP3 and requested
+// Local reference audit. The automatic pass sees the audio and requested
 // meters only. The second pass borrows timing, never the authored arrows.
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join, basename } from "node:path";
+import { dirname, join } from "node:path";
 import { analyzeMP3 } from "./analyze-mp3.mjs";
 import { readReference } from "./reference.mjs";
 import { generateBatch, generatorVersion } from "../app/src/generate.ts";
@@ -71,12 +71,18 @@ function score(batch, meter, grid, reference) {
   return { ...stats, ...overlap(times, reference.times) };
 }
 
-function evaluate(mp3, ref, style) {
-  const meters = [
-    ...new Set(ref.charts.map((c) => c.meter).filter((m) => m >= 7)),
-  ];
-  const { timing, attacks, vocals, duration, review } = analyzeMP3(mp3);
-  const auto = generateBatch(timing, attacks, duration, meters, 0, {}, vocals);
+function evaluate(song, analysis, ref, style, seed) {
+  const meters = [...new Set(ref.charts.map((c) => c.meter))];
+  const { timing, attacks, vocals, duration, review } = analysis;
+  const auto = generateBatch(
+    timing,
+    attacks,
+    duration,
+    meters,
+    seed,
+    {},
+    vocals,
+  );
   const trial =
     style &&
     generateBatch(
@@ -84,29 +90,27 @@ function evaluate(mp3, ref, style) {
       attacks,
       duration,
       meters,
-      0,
+      seed,
       style.follow ? {} : style.prefs,
       vocals,
     );
   const checked = ref.stops.length
     ? null
-    : generateBatch(ref.grid, attacks, duration, meters, 0, {}, vocals);
-  const pairs = ref.charts
-    .filter((c) => meters.includes(c.meter))
-    .map((chart) => {
-      const original = measure(chart, ref.grid, ref.stops);
-      return {
-        meter: chart.meter,
-        original: original.stats,
-        auto: score(auto, chart.meter, timing, original),
-        ...(trial && { trial: score(trial, chart.meter, timing, original) }),
-        referenceTiming: checked
-          ? score(checked, chart.meter, ref.grid, original)
-          : null,
-      };
-    });
+    : generateBatch(ref.grid, attacks, duration, meters, seed, {}, vocals);
+  const pairs = ref.charts.map((chart) => {
+    const original = measure(chart, ref.grid, ref.stops);
+    return {
+      meter: chart.meter,
+      original: original.stats,
+      auto: score(auto, chart.meter, timing, original),
+      ...(trial && { trial: score(trial, chart.meter, timing, original) }),
+      referenceTiming: checked
+        ? score(checked, chart.meter, ref.grid, original)
+        : null,
+    };
+  });
   return {
-    song: basename(mp3),
+    song,
     timing,
     review,
     authoredTiming: ref.grid,
@@ -215,31 +219,54 @@ export function effortAudit(results) {
   );
 }
 
-export function audit(root, style) {
+export function audit(
+  root,
+  style,
+  { pack = false, seed = 0, decode = analyzeMP3 } = {},
+) {
+  if (!Number.isSafeInteger(seed) || seed < 0)
+    throw new Error("Invalid variation seed.");
+  const meters = pack ? [8, 9, 10] : [7, 8, 9, 10];
   const results = [];
   for (const rel of readdirSync(root, { recursive: true })
     .filter((s) => /\.sm$/i.test(s))
     .sort()) {
     const path = join(root, rel);
     const ref = readReference(path);
-    if (ref.split !== "evaluation" || !ref.charts.some((c) => c.meter >= 7))
-      continue;
+    if (!pack && ref.split !== "evaluation") continue;
+    const charts = ref.charts.filter((c) => meters.includes(c.meter));
+    if (!charts.length) continue;
     const dir = dirname(path);
+    const music = pack ? ref.music.toLowerCase() : ref.key + ".mp3";
     const candidates = readdirSync(dir).filter(
-      (name) => name.toLowerCase() === ref.key + ".mp3",
+      (name) => /\.(mp3|ogg)$/i.test(name) && name.toLowerCase() === music,
     );
     if (candidates.length !== 1)
-      throw new Error("Expected one matching MP3 for " + rel);
-    const mp3 = join(dir, candidates[0]);
-    results.push(evaluate(mp3, ref, style));
+      throw new Error("Expected one matching MP3 or OGG for " + rel);
+    // Different songs in a pack often share the filename Music.ogg.
+    const song = pack ? join(dirname(rel), candidates[0]) : candidates[0];
+    results.push(
+      evaluate(
+        song,
+        decode(join(dir, candidates[0])),
+        { ...ref, charts },
+        style,
+        seed,
+      ),
+    );
   }
-  if (!results.length) throw new Error("No held-out meter 7–10 pairs found.");
+  if (!results.length)
+    throw new Error(
+      pack
+        ? "No meter 8–10 pairs found."
+        : "No held-out meter 7–10 pairs found.",
+    );
   const summary = Object.fromEntries(
-    [7, 8, 9, 10].map((m) => [m, summarize(results, m, !!style)]),
+    meters.map((m) => [m, summarize(results, m, !!style)]),
   );
   return {
     generatorVersion,
-    seed: 0,
+    seed,
     style,
     summary,
     effort: effortAudit(results),
@@ -250,8 +277,22 @@ export function audit(root, style) {
 if (import.meta.main) {
   const [root = "Song References", option, path, ...extra] =
     process.argv.slice(2);
-  if (option !== undefined && (option !== "--style" || !path || extra.length))
-    throw new Error("Use playtest.mjs DIRECTORY [--style FILE.ddrstyle.json]");
-  const style = path && importStyle(readFileSync(path, "utf8"));
-  console.log(JSON.stringify(audit(root, style), null, 2));
+  if (root === "--pack") {
+    if (!option || extra.length)
+      throw new Error("Use playtest.mjs --pack DIRECTORY [SEED]");
+    console.log(
+      JSON.stringify(
+        audit(option, undefined, { pack: true, seed: Number(path ?? 0) }),
+        null,
+        2,
+      ),
+    );
+  } else {
+    if (option !== undefined && (option !== "--style" || !path || extra.length))
+      throw new Error(
+        "Use playtest.mjs DIRECTORY [--style FILE.ddrstyle.json]",
+      );
+    const style = path && importStyle(readFileSync(path, "utf8"));
+    console.log(JSON.stringify(audit(root, style), null, 2));
+  }
 }

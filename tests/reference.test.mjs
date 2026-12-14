@@ -1,7 +1,7 @@
-import { measure, overlap, summarize } from "../scripts/playtest.mjs";
+import { audit, measure, overlap, summarize } from "../scripts/playtest.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -47,6 +47,42 @@ test("profiling keeps an entire song out of calibration and handles stops and mu
   );
   assert.equal(new Set(report.rows.map((row) => row.estimate)).size, 1);
   assert.equal(report.byMeter[7].charts, 1);
+});
+
+test("pack audit pairs repeated OGG filenames by folder and keeps authored arrows out of generation", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ddr-audit-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const folder of ["One", "Two"]) {
+    const dir = join(root, folder);
+    mkdirSync(dir);
+    writeFileSync(join(dir, "Music.ogg"), "");
+    const chart = (meter, rows) =>
+      "#NOTES:dance-single::Hard:" + meter + ":0,0,0,0,0:\n" + rows + ";";
+    writeFileSync(
+      join(dir, "song.sm"),
+      "#MUSIC:music.OGG;#BPMS:0=120;" +
+        chart(7, "1000\n0001") +
+        chart(8, folder === "One" ? "1000\n0001" : "1000\n0100\n0010\n0001"),
+    );
+  }
+  const decode = () => ({
+    timing: { beatZero: 0, tempos: [{ beat: 0, bpm: 120 }] },
+    duration: 64,
+    attacks: Array.from({ length: 256 }, (_, i) => ({
+      time: i / 4,
+      weight: 1,
+    })),
+    vocals: [],
+  });
+  const report = audit(root, undefined, { pack: true, decode, seed: 2 });
+  assert.equal(report.seed, 2);
+  assert.equal(report.summary[8].songs, 2);
+  assert.equal(report.summary[8].auto.compared, 2);
+  assert.equal(report.summary[7], undefined);
+  const [a, b] = report.results.map((r) => r.pairs[0]);
+  assert.notEqual(a.original.rows, b.original.rows);
+  assert.equal(a.auto.rows, b.auto.rows);
+  assert.equal(a.auto.runSeconds, b.auto.runSeconds);
 });
 
 test("paired audit counts distinct landings, measures stops and matches an accent only once", () => {

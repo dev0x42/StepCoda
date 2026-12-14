@@ -10,6 +10,20 @@
 body {
   margin: 0;
 }
+.credits {
+  width: min(90%, 1050px);
+  margin: 32px auto;
+  color: #415b55;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+.credits a {
+  color: inherit;
+}
+.credits pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 button,
 input,
 summary {

@@ -8,11 +8,13 @@ StepCoda was previously called DDR Song Creator. Existing projects, packs and st
 
 ## Quick start
 
-[Download StepCoda.html](https://github.com/dev0x42/StepCoda/releases/latest/download/StepCoda.html) from the [latest release](https://github.com/dev0x42/StepCoda/releases/latest) and open it in desktop Chrome. That one file works offline. You can put it anywhere and use it without installing Node.js or running a server. Your music stays on your device.
+[Open StepCoda in desktop Chrome](https://dev0x42.github.io/StepCoda/). Your browser processes the music on your device. For offline use, [download StepCoda.html](https://github.com/dev0x42/StepCoda/releases/latest/download/StepCoda.html) and open the saved file. Neither option needs an account or a local server.
+
+The website and downloaded file have separate browser storage. To switch between them, save your project, keep the original media and export any [saved styles](#save-and-reuse-a-style) you want to transfer.
 
 - **Try the demo.** Signal Relay is the 16-second demo song. Press **▶ Play** to watch the included charts, or choose **Generate demo steps** to try the full editor. You can save and reopen a demo project without finding an MP3.
 - **Make your own song.** Choose **Open MP3**, select a recording and listen to the generated steps. **Download ZIP** creates a playable song. **Save project** keeps an editable copy. Keep your original MP3 alongside the project.
-- **Browse a collection.** Choose **Library → Choose folder**. The portable version asks you to select the folder again after reopening. To scan a local `Songs/` folder automatically, use the local server below.
+- **Browse a collection.** Choose **Library → Choose folder**. The website and offline file ask you to select the folder again after reopening. To scan a local `Songs/` folder automatically, use the local server below.
 
 ## Run locally
 

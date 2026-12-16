@@ -1,0 +1,57 @@
+name: Publish StepCoda on GitHub Pages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'release' && !github.event.release.prerelease && startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Verify the latest released app and both source archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          echo "Publishing $tag"
+          mkdir downloads site
+          cd downloads
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern StepCoda.html --pattern SHA256SUMS \
+            --pattern "stepcoda-${tag#v}-source.zip" --pattern 'lamejs-*-source.zip'
+          for file in StepCoda.html "stepcoda-${tag#v}-source.zip" lamejs-*-source.zip; do
+            test -s "$file"
+            sha256sum "$file" | grep -Fx -f - SHA256SUMS
+          done
+          cp StepCoda.html ../site/index.html
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

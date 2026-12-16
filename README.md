@@ -2,15 +2,19 @@
 
 Turn an MP3 into a four-arrow dance chart for **StepMania 5** or **ITGmania**. Generate a few difficulties, try the chorus on your keyboard and record your own steps where you want the song to feel different.
 
-[![Download StepCoda.html](docs/download.svg)](https://github.com/dev0x42/StepCoda/releases/latest/download/StepCoda.html)
+## [Open StepCoda in your browser →](https://dev0x42.github.io/StepCoda/)
 
-**Free and open source.** Open one file in desktop Chrome. No installation, account or internet connection needed to play. Your songs stay on your device.
+**Free and open source.** Open the app in desktop Chrome. No installation or account needed. Your songs stay on your device.
+
+For offline use, download the single HTML file and open it in Chrome.
+
+[![Download StepCoda.html](docs/download.svg)](https://github.com/dev0x42/StepCoda/releases/latest/download/StepCoda.html)
 
 [Latest release and source files](https://github.com/dev0x42/StepCoda/releases/latest) · [User guide](docs/guide.md) · [What's new](CHANGELOG.md)
 
 ## Make your first chart
 
-1. Open **StepCoda.html** and choose **Generate demo steps**. Try the 16-second original song *Signal Relay*, or choose **Open MP3** for your own music.
+1. [Open StepCoda](https://dev0x42.github.io/StepCoda/) and choose **Generate demo steps**. Try the 16-second original song *Signal Relay*, or choose **Open MP3** for your own music.
 2. Pick a meter, press **Play** and listen. Use **Change meters, patterns & timing** to adjust the beat or choose any combination of classic difficulties 1–10. Loop a tricky part to edit it, compare variations or record a take with the arrow keys.
 3. Choose **Download ZIP**, extract it into your game's `Songs/` folder and reload songs. Choose **Save project** as well if you'd like to edit it later. Keep the original MP3 alongside your project.
 

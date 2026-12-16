@@ -3,6 +3,7 @@
 .github/ISSUE_TEMPLATE/feature.yml
 .github/dependabot.yml
 .github/pull_request_template.md
+.github/workflows/pages.yml
 .github/workflows/verify.yml
 .gitignore
 CHANGELOG.md

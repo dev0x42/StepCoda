@@ -41,6 +41,14 @@ Visit [the local site](http://127.0.0.1:4173/) and stop the server with Ctrl+C. 
 
 To verify the three application files on a Mac, run `shasum -a 256 -c SHA256SUMS` inside `release/`. To compare builds, repeat the release command from the same sources with the same toolchain and compare the two checksum files. The archives use fixed timestamps. Browser test downloads and temporary screenshots are excluded.
 
+## Publish the browser app
+
+[GitHub Pages](https://dev0x42.github.io/StepCoda/) serves the same HTML as the latest download. The [Pages workflow](../.github/workflows/pages.yml) runs when a regular versioned release is published. It verifies the HTML and both source archives against `SHA256SUMS`, then uploads just the HTML as `index.html`. Pull requests, pushes to main, drafts and prereleases leave the live site alone.
+
+Attach all four assets before publishing. For a retry or a change to which release is Latest, run **Actions → Publish StepCoda on GitHub Pages → Run workflow** from `main`. The workflow always reads the current latest release. Confirm that the public page matches the released HTML and can generate and export the demo in a fresh browser.
+
+For a new repository, select GitHub Actions as the Pages source, allow the `main` branch and `v*` tags in the `github-pages` environment, and update the site links for your account.
+
 ## Check the game and pad
 
 1. In a separate StepMania 5 test library, extract Signal Relay.zip under `Songs/`. Reload songs and try each of 4, 5, 6 and 7. Check the [timing landmarks](guide.md#listening-and-lane-checks), including the hold and tempo change. Extract Demo pack.zip there too and check both entries in Friday Night. Test the all-ten-meter case separately and record which Edit slots the theme shows.

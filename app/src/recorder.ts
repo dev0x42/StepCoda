@@ -245,7 +245,7 @@ export function recorder(host: Host) {
     },
     get preview() {
       return (
-        draft ?? (take && { meter: take.original.meter, notes: take.notes })
+        draft ?? (take && { ...take.original, notes: take.notes })
       );
     },
     validate(notes: Step[]) {

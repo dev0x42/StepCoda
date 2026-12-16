@@ -1,3 +1,5 @@
+import type { Scale } from "./scale.ts";
+
 export type Lane = 0 | 1 | 2 | 3;
 export interface Note {
   beat: number;
@@ -5,6 +7,7 @@ export interface Note {
   endBeat?: number;
 }
 export interface Chart {
+  scale?: Scale;
   meter: number;
   notes: Note[];
 }

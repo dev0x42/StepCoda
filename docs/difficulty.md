@@ -4,6 +4,25 @@
 
 Expand the estimate to see the largest differences from the target profile. If the harder-chart adjustment changes the displayed decimal, the first row explains it and links to the busiest 16 seconds. The time buttons open the relevant passage with a one-second lead-in. While reviewing a replacement, **Current → New** compares the two versions directly. A change can leave the rounded number unchanged.
 
+## Modern 1–19
+
+StepCoda shows both estimates for the same steps. The selected scale determines the primary estimate and the explanation. The [DDRGuide glossary](https://ddrguide.com/glossary/) describes the modern range. A fixed multiplier would miss differences within a Classic level. For example, the two Classic 10s in our PARANOIA survivor MAX reference match Modern 15 and 16 in the [DDR WORLD directory](https://oshikatsu-techo.com/games/dance-dance-revolution/works/ddr-world/music-notes).
+
+The [Modern profiler](../scripts/modern.mjs) matches local SM singles against published single-player ratings in [part one](https://oshikatsu-techo.com/games/dance-dance-revolution/works/ddr-world/music-notes) and [part two](https://oshikatsu-techo.com/games/dance-dance-revolution/works/ddr-world/music-notes-2) of that directory. It requires a normalized title, difficulty slot and count of distinct landing rows. A jump counts once. It skips conflicting ratings and duplicate matches. A match cannot guarantee identical arrows. We kept supported timing maps and 40–180 active seconds. All charts with the same normalized title stay together in a deterministic split.
+
+Of 959 matched charts across 237 titles, 710 contributed to the [numeric profiles](../app/src/modern.json). The remaining 249 were held out. Chewi’s Simfiles supplied a separate community comparison using the authored ratings. Only the SM copy was read when a song also had an SSC.
+
+| Evaluation set | Charts | Mean absolute error in levels |
+| --- | ---: | ---: |
+| Held-out matches | 249 | 0.67 |
+| Chewi’s Simfiles | 2,489 | 0.84 |
+
+The Modern score uses the effort measurements below, plus the busiest 16 seconds and rhythmic spread within a beat. It interpolates between Modern medians from 2 through 17. The model extrapolates 1 from levels 2–3 and extends the average interval from 13–17 for 18 and 19. It caps the estimate at 19. We had four calibration charts at 17, one at 18 and none at 1 or 19. The community comparison had just four 18s averaging 17.1 and one 19 estimated at 18.7. Treat the ends of the range with care.
+
+Modern generation uses a separate landing rate, subdivision spacing and jump frequency for each target. Higher levels can place sixteenths alongside the main pulse. The generator keeps recovery phrases and checks footwork. Slow music can leave a chart below target. A local check generated all 19 levels for 18 recordings from Chewi’s pack, with 342 successful charts and no identical step sequences on the same recording. This checks generation and leaves pad comfort and musical fit for player feedback.
+
+To check a separate pack, run `node scripts/modern.mjs --audit "/path/to/pack"`. To rebuild profiles, run `node scripts/modern.mjs ratings.json "Song References" "/path/to/second-pack" > profiles.local.json`. Supply a local JSON array of rows like `["Example", "EXPERT", 13, 400]`, with title, uppercase SP slot, published meter and landing count. The reported error uses the currently installed estimator. Keep catalogs, charts and music local.
+
 ## Where the number comes from
 
 The [estimator](../app/src/difficulty.ts) scores landings on the actual tempo map. It uses the same inputs for generated, edited, saved and imported charts. It ignores the meter label, seed, style and intended foot when computing the number. The selected meter determines which reference profile explains the result.
@@ -16,7 +35,7 @@ The [estimator](../app/src/difficulty.ts) scores landings on the actual tempo ma
 | Coordination | Multi-panel landings per minute, the most in four seconds, fraction of available foot time spent holding, landings during holds and returns to the same panel within 350 ms. |
 | Duration | Time from first to last landing. The length adjustment grows with sustained work and tapers off for very short and long charts. Intro and outro silence add no difficulty. |
 
-The calculation uses a weighted sum with pace as the largest input. The same formula scores the ten median [calibration profiles](../app/src/profiles.json) from 635 singles on 167 recordings. The number falls proportionally between neighboring scores. It bottoms out at 1.0 and can extend above 10.0 using the last interval. One landing alone has no measurable pace. A short demo, a long song or an estimate near 10 gets an extra caution.
+The Classic calculation uses a weighted sum with pace as the largest input. The same formula scores the ten median [calibration profiles](../app/src/profiles.json) from 635 singles on 167 recordings. The number falls proportionally between neighboring scores. It bottoms out at 1.0 and can extend above 10.0 using the last interval. One landing alone has no measurable pace. A short demo, a long song or an estimate near 10 gets an extra caution.
 
 The weights are provisional design choices. Earlier Alive pad feedback identified fatigue from repeated eighths, difficulty differences with tempo and a particularly demanding 10. That motivated using elapsed time, repeated runs and breaks together. We lack matched pad scores for the current versions. The model cannot infer how a player crosses over, changes feet or uses hands.
 

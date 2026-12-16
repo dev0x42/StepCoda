@@ -10,6 +10,7 @@ export function showDifficulty(
 ) {
   const {
     estimate,
+    alternate,
     baseEstimate,
     peakWindowStart,
     reasons,
@@ -21,15 +22,32 @@ export function showDifficulty(
   const summary = document.createElement("summary");
   const reading = document.createElement("strong");
   reading.textContent =
-    "Target " + chart.meter + " · Estimated " + (estimate?.toFixed(1) ?? "—");
+    (chart.scale === "modern" ? "Modern target " : "Target ") +
+    chart.meter +
+    " · Estimated " +
+    (estimate?.toFixed(1) ?? "—");
   const note = document.createElement("span");
   const warnings = ["Provisional"];
-  if (chart.meter === 10 || (estimate ?? 0) >= 9.5)
+  const modern = chart.scale === "modern";
+  if (modern && estimate !== undefined && estimate < chart.meter - 1.5)
+    warnings.push("Below target");
+  if (modern && (!referenceCount || chart.meter >= 18))
+    warnings.push("Extrapolated");
+  else if (modern && referenceCount < 10) warnings.push("Few references");
+  else if (!modern && (chart.meter === 10 || (estimate ?? 0) >= 9.5))
     warnings.push("Only " + topCount + " reference 10s");
   if (stats.activeSeconds < 45 || rows < 16) warnings.push("Short sample");
   else if (stats.activeSeconds > 150) warnings.push("Long song");
   note.textContent = warnings.join(" · ");
-  summary.append(reading, note);
+  summary.append(reading);
+  if (alternate !== undefined) {
+    const other = document.createElement("span");
+    other.textContent =
+      (modern ? "Classic estimate " : "Modern estimate ") +
+      alternate.toFixed(1);
+    summary.append(other);
+  }
+  summary.append(note);
   if (comparison) {
     const line = document.createElement("span");
     line.className = "effort-change";
@@ -44,12 +62,15 @@ export function showDifficulty(
       "Add steps at two or more different times to estimate effort.";
     return;
   }
-  basis.textContent =
-    "Compared with " +
-    referenceCount +
-    " reference charts at meter " +
-    chart.meter +
-    ".";
+  basis.textContent = !referenceCount
+    ? "No matched reference at this level. Factors use the nearest available level."
+    : "Compared with " +
+      referenceCount +
+      (modern
+        ? " modern reference charts at meter "
+        : " reference charts at meter ") +
+      chart.meter +
+      ".";
   const factors = document.createElement("div");
   factors.className = "effort-factors";
   panel.append(factors);

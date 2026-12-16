@@ -1,3 +1,4 @@
+import { scaleTag } from "./scale.ts";
 import { missingVisual, slots, visualFiles } from "./visuals.ts";
 import { prepareExport } from "./speed.ts";
 import { Zip, ZipPassThrough, ZipDeflate } from "fflate";
@@ -13,7 +14,7 @@ import {
 import { generateBatch } from "./generate.ts";
 import type { decodeTrack } from "./audio.ts";
 
-export type Choices = Pick<Configuration, "meters" | "prefs">;
+export type Choices = Pick<Configuration, "meters" | "prefs" | "scale">;
 export type Job = Choices & { name: string; sha256: string };
 export type Entry = { id: string; file?: File } & (
   | { project: Project; job?: never }
@@ -41,6 +42,7 @@ export function batchProject(
   const { timing, review, attacks } = analysis;
   const { meters, prefs } = job;
   const settings = {
+    ...scaleTag(job.scale),
     grid: timing,
     settings: { base: timing, pins: [] },
     meters,
@@ -62,6 +64,7 @@ export function batchProject(
       0,
       prefs,
       analysis.vocals,
+      job.scale,
     );
     if (batch.charts.length) {
       project.accepted = {
@@ -126,7 +129,7 @@ export function readPack(text: string): Pack {
         throw new Error();
       checkChoices(job);
       const { name, sha256, meters, prefs } = job;
-      return { id, job: { name, sha256, meters, prefs } };
+      return { id, job: { name, sha256, meters, prefs, ...scaleTag(job.scale) } };
     });
     if (raw.selected !== undefined && !ids.has(raw.selected)) throw new Error();
     return { name: raw.name, entries, selected: raw.selected };
@@ -269,7 +272,7 @@ export async function packZip(
       });
       const { music, score, ssc } = songFiles(
         root + "/" + folder + "/",
-        set.charts,
+        set.charts.map(c => ({ ...c, scale: set.scale })),
         { ...song, visuals: p.visuals },
       );
       const audio = new ZipPassThrough(music);

@@ -1,3 +1,4 @@
+import { testModern } from "./modern-browser.mjs";
 import { testVisuals } from "./visuals-browser.mjs";
 import { testPortable } from "./portable-browser.mjs";
 import { testStudio } from "./studio-browser.mjs";
@@ -508,13 +509,14 @@ try {
   await testPassages(page);
   await testLibrary(page);
   await testVisuals(page);
+  await testModern(page);
   await testPortable(browser);
   assert.deepEqual(errors, []);
   console.log(
     "Production app completed with only the local preview server allowed.",
   );
   console.log(
-    "Browser passed: demo, custom subsets, all ten meters, playback, pause, seeking, ZIP contents, mobile width.",
+    "Browser passed: demo, custom subsets, Classic and Modern meters, playback, pause, seeking, ZIP contents, mobile width.",
   );
 } finally {
   await browser?.close();

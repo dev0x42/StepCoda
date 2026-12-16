@@ -10,11 +10,11 @@ function entries(source, tag) {
     .map((pair) => pair.split("=").map(Number));
 }
 
-function* singles(source) {
+function* singles(source, modern) {
   const pending = new Map();
   const pattern =
-    /#NOTES:\s*dance-single:[^:]*:[^:]*:\s*(\d+):[^:]*:([^;]+);/gi;
-  for (const [, rating, body] of source.matchAll(pattern)) {
+    /#NOTES:\s*dance-single:[^:]*:([^:]*):\s*(\d+):[^:]*:([^;]+);/gi;
+  for (const [, difficulty, rating, body] of source.matchAll(pattern)) {
     pending.clear();
     const notes = [];
     for (const [measure, bar] of body.trim().split(",").entries()) {
@@ -33,13 +33,20 @@ function* singles(source) {
         }
       }
     }
-    if (notes.length && +rating >= 1 && +rating <= 10)
-      yield { meter: +rating, notes };
+    if (notes.length && +rating >= 1 && (modern || +rating <= 10))
+      yield {
+        meter: +rating,
+        notes,
+        ...(modern ? { difficulty: difficulty.trim() } : {}),
+      };
   }
 }
 
-export function readReference(file) {
-  const source = readFileSync(file, "latin1").replace(/\/\/[^\r\n]*/g, "");
+export function readReference(file, { modern = false } = {}) {
+  const source = readFileSync(file, modern ? "utf8" : "latin1").replace(
+    /\/\/[^\r\n]*/g,
+    "",
+  );
   const music = (
     source.match(/#MUSIC:([^;]+);/i)?.[1] ?? basename(file)
   ).trim();
@@ -63,6 +70,7 @@ export function readReference(file) {
     key,
     grid: { beatZero, tempos },
     stops,
-    charts: [...singles(source)],
+    charts: [...singles(source, modern)],
+    ...(modern ? { title: source.match(/#TITLE:([^;]+);/i)?.[1]?.trim() } : {}),
   };
 }

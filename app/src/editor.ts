@@ -1,3 +1,5 @@
+import { meterPicker } from "./meterPicker.ts";
+import { scaleTag } from "./scale.ts";
 import { visualEditor } from "./visualView.ts";
 import { missingVisual, visualFiles } from "./visuals.ts";
 import { recorder } from "./recorder.ts";
@@ -373,24 +375,18 @@ function showTrack(
   const build = get("generate") as HTMLButtonElement;
   const requested = get("requested");
   const available = get("available");
-  function choice(meter: number, preview: boolean, checked: boolean) {
+  function choice(meter: number, checked: boolean) {
     const label = document.createElement("label");
     const control = document.createElement("input");
-    control.type = preview ? "radio" : "checkbox";
-    control.name = preview ? "preview-meter" : "requested-meter";
+    control.type = "radio";
+    control.name = "preview-meter";
     control.value = String(meter);
     control.checked = checked;
     label.append(control, String(meter));
     return label;
   }
-  requested.replaceChildren(
-    ...Array.from({ length: 10 }, (_, i) => choice(i + 1, false, i >= 6)),
-  );
-  const selectedMeters = () =>
-    Array.from(
-      requested.querySelectorAll<HTMLInputElement>("input:checked"),
-      (box) => Number(box.value),
-    );
+  const picker = meterPicker(requested, "scale");
+  const selectedMeters = picker.meters;
   interface SetState extends Configuration {
     review: Variations;
     history: Settings[];
@@ -456,7 +452,7 @@ function showTrack(
       open(mark) {
         if (active?.review.candidate || pending) return false;
         const target = charts.find((c) => c.meter === mark.meter);
-        if (!target) return false;
+        if (!target || (target.scale ?? "classic") !== (mark.scale ?? "classic")) return false;
         select(target);
         available.querySelector<HTMLInputElement>(
           'input[value="' + mark.meter + '"]',
@@ -470,6 +466,7 @@ function showTrack(
   function sameInputs(prefs: Preferences, meter: number) {
     return (
       active &&
+      (active.scale ?? "classic") === picker.scale &&
       JSON.stringify(styleFor(active.prefs, meter)) ===
         JSON.stringify(styleFor(prefs, meter)) &&
       JSON.stringify(active.grid) === JSON.stringify(player.grid)
@@ -512,6 +509,7 @@ function showTrack(
     get("impact").textContent = !active
       ? ""
       : [
+          (active.scale ?? "classic") !== picker.scale ? "Changing the scale regenerates every selected chart. Review before keeping." : "",
           added.length ? "Add " + added.join(", ") + "." : "",
           removed.length ? "Remove " + removed.join(", ") + "." : "",
           replaced.length
@@ -618,7 +616,7 @@ function showTrack(
     const hands = chart.edited ? handRows(chart.notes).length : 0;
     get("view").textContent =
       workspace +
-      " · Meter " +
+      (chart.scale === "modern" ? " · Modern " : " · Meter ") +
       selected +
       (review.candidate ? (chart === review.candidate ? " · B" : " · A") : "");
     keyboard.modes.inert = !!review.candidate || pending;
@@ -646,8 +644,8 @@ function showTrack(
       chart,
       player.grid,
       seek,
-      current && proposal && current !== proposal
-        ? compareDifficulty(current.stats, proposal.stats)
+      current && proposal && current !== proposal && current.scale === proposal.scale
+        ? compareDifficulty(current.stats, proposal.stats, chart.scale)
         : undefined,
     );
     const style = styleFor(active!.prefs, selected);
@@ -869,7 +867,7 @@ function showTrack(
     get("meter-preview").hidden = get("variations").hidden = !watch;
     get("cancel-settings").hidden = watch || !active;
     available.replaceChildren(
-      ...charts.map((c) => choice(c.meter, true, c === chart)),
+      ...charts.map((c) => choice(c.meter, c === chart)),
     );
     get("sections")
       .querySelectorAll<HTMLButtonElement>(".remove-tempo")
@@ -909,6 +907,7 @@ function showTrack(
   function generate() {
     try {
       const grid = player.grid;
+      const scale = picker.scale;
       const { meters, prefs, changed, unchanged, preview, apply } =
         requestPlan();
       const render = (list: number[], seed = 0) =>
@@ -920,6 +919,7 @@ function showTrack(
           seed,
           prefs,
           analysis.vocals,
+          scale,
         );
       if (!active || preview || apply) {
         const batch = changed.length
@@ -940,6 +940,7 @@ function showTrack(
         if (preview) previousSet = active;
         pending = !!active && preview;
         active = {
+          ...scaleTag(scale),
           review,
           prefs,
           grid,
@@ -974,8 +975,7 @@ function showTrack(
     settings = set.settings;
     player.grid = set.grid;
     player.seek(player.position);
-    for (const box of requested.querySelectorAll("input"))
-      box.checked = set.meters.includes(Number(box.value));
+    picker.set(set.scale, set.meters);
     controls.set(set.prefs);
     refresh();
   }
@@ -1054,6 +1054,7 @@ function showTrack(
     )
       return;
     const accepted = active && {
+      ...scaleTag(active.scale),
       settings: active.settings,
       grid: active.grid,
       meters: active.meters,
@@ -1075,6 +1076,7 @@ function showTrack(
       : {
           settings,
           grid: player.grid,
+          ...scaleTag(picker.scale),
           meters: selectedMeters(),
           prefs: controls.read(),
         };
@@ -1491,10 +1493,12 @@ function showTrack(
             seed,
             set.prefs,
             analysis.vocals,
+            set.scale,
           ),
         set.seeds,
       );
       active = {
+        ...scaleTag(set.scale),
         settings: set.settings,
         grid: set.grid,
         prefs: set.prefs,
@@ -1536,6 +1540,7 @@ function showTrack(
     player.dispose();
     observer.disconnect();
     controls.dispose();
+    picker.dispose();
     get("difficulty").replaceChildren();
     get("failed").replaceChildren();
     for (const id of [

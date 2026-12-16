@@ -1,3 +1,4 @@
+import { modernReference, modernProfiles, type Scale } from "./scale.ts";
 import { measureEffort } from "./effort.ts";
 import profiles from "./profiles.json" with { type: "json" };
 import type { Chart, Timing } from "./song.ts";
@@ -8,10 +9,12 @@ const references = Object.values(profiles);
 // Combine related measurements before comparing against the reference ladder.
 // The weights are provisional. Caps keep a single burst in a short clip
 // from counting as an entire song of jumps, repeats or active freezes.
-function factors(s: Metrics) {
+function factors(s: Metrics, scale: Scale = "classic") {
   return {
     pace: 0.6 * s.rowsPerSecond,
     peak: 0.055 * s.peakTwoSeconds,
+    phrase: scale === "modern" ? 0.025 * s.peakSixteenSeconds : 0,
+    rhythm: scale === "modern" ? 0.85 * s.beatSpread : 0,
     sustained: 0.54 * s.fastRowShare,
     run: 0.12 * Math.log1p(s.runSeconds),
     recovery: -0.17 * Math.log1p(10 * s.recovery),
@@ -31,14 +34,14 @@ function score(s: Metrics) {
   return Object.values(factors(s)).reduce((sum, n) => sum + n, 0);
 }
 const ladder = references.map(score);
-function meterFor(points: number) {
+function meterFor(points: number, anchors = ladder) {
   // Interpolate between adjacent medians, extending the last interval
   // for charts that feel harder than 10. SSC still uses the chosen meter.
   let i = 1;
-  while (i < ladder.length - 1 && points > ladder[i]) i++;
+  while (i < anchors.length - 1 && points > anchors[i]) i++;
   return Math.max(
     1,
-    i + (points - ladder[i - 1]) / (ladder[i] - ladder[i - 1]),
+    i + (points - anchors[i - 1]) / (anchors[i] - anchors[i - 1]),
   );
 }
 
@@ -76,18 +79,41 @@ export function rawDifficulty(s: Metrics) {
   return base + upperAdjustment(s, base);
 }
 
-function decimal(s: Metrics) {
-  return s.activeSeconds > 0 ? Number(rawDifficulty(s).toFixed(1)) : undefined;
+// Calibrate against actual modern charts. Sustained peak pace and off-beat
+// rhythm matter especially above the range of the classic reference set.
+function modernScore(s: Metrics) {
+  return Object.values(factors(s, "modern")).reduce((sum, n) => sum + n, 0);
+}
+const modernLadder = modernProfiles.map((p) => (p ? modernScore(p) : 0));
+modernLadder[0] = 2 * modernLadder[1] - modernLadder[2];
+// Smooth the sparse upper tail. A single 18 must not invert the ladder.
+const highStep = (modernLadder[16] - modernLadder[12]) / 4;
+for (let i = 17; i < 19; i++) modernLadder[i] = modernLadder[i - 1] + highStep;
+
+export function modernDifficulty(s: Metrics) {
+  return Math.min(19, meterFor(modernScore(s), modernLadder));
 }
 
-export function compareDifficulty(current: Metrics, proposed: Metrics) {
-  const before = decimal(current),
-    after = decimal(proposed);
+function decimal(s: Metrics, scale: Scale = "classic") {
+  if (!(s.activeSeconds > 0)) return;
+  const rating = scale === "modern" ? modernDifficulty(s) : rawDifficulty(s);
+  return Number(rating.toFixed(1));
+}
+
+export function compareDifficulty(
+  current: Metrics,
+  proposed: Metrics,
+  scale: Scale = "classic",
+) {
+  const before = decimal(current, scale),
+    after = decimal(proposed, scale);
   if (before === undefined || after === undefined) return;
-  const a = factors(current),
-    b = factors(proposed);
+  const a = factors(current, scale),
+    b = factors(proposed, scale);
   const changes = {
     pace: ["Fewer landings per second", "More landings per second"],
+    phrase: ["Lighter busiest passage", "Denser busiest passage"],
+    rhythm: ["Less rhythmic variation", "More rhythmic variation"],
     peak: ["Lower peak speed", "Higher peak speed"],
     sustained: ["Less time in sustained runs", "More time in sustained runs"],
     run: ["Shorter longest run", "Longer maximum run"],
@@ -114,6 +140,7 @@ export function compareDifficulty(current: Metrics, proposed: Metrics) {
       ? "Similar effort"
       : changes[largest][delta(largest) > 0 ? 1 : 0];
   if (
+    scale !== "modern" &&
     before !== after &&
     Math.abs(adjustmentChange) > Math.abs(newBase - oldBase)
   )
@@ -144,13 +171,19 @@ export function estimateDifficulty(
     longestGap,
     longestGapStart,
   } = measureEffort(chart, grid, stops);
-  const estimate = decimal(s);
+  const modern = chart.scale === "modern";
+  const estimate = decimal(s, chart.scale);
+  const alternate = decimal(s, modern ? "classic" : "modern");
   const baseEstimate =
-    estimate === undefined ? undefined : Number(baseDifficulty(s).toFixed(1));
+    estimate === undefined || modern
+      ? undefined
+      : Number(baseDifficulty(s).toFixed(1));
   // Only the explanation uses the requested meter.
-  const typical = references[chart.meter - 1];
-  const actual = factors(s),
-    reference = factors(typical);
+  const typical = modern
+    ? modernReference(chart.meter)
+    : references[chart.meter - 1];
+  const actual = factors(s, chart.scale),
+    reference = factors(typical, chart.scale);
   const percent = (n: number) => (n * 100).toFixed(1) + "%";
   const reasons: {
     key: keyof typeof actual;
@@ -181,6 +214,22 @@ export function estimateDifficulty(
       " typical",
     moments.peak,
   );
+  if (modern) {
+    add(
+      "phrase",
+      s.peakSixteenSeconds +
+        " landings in the busiest 16 s vs " +
+        typical.peakSixteenSeconds +
+        " typical",
+      moments.phrase,
+    );
+    add(
+      "rhythm",
+      percent(s.beatSpread) +
+        " outside the most common beat position vs " +
+        percent(typical.beatSpread),
+    );
+  }
   add(
     "sustained",
     percent(s.fastRowShare) +
@@ -248,7 +297,10 @@ export function estimateDifficulty(
     peakWindowStart: moments.phrase,
     stats: s,
     reasons,
-    referenceCount: typical.count,
+    alternate,
+    referenceCount: modern
+      ? (modernProfiles[chart.meter - 1]?.count ?? 0)
+      : typical.count,
     topCount: references[9].count,
     rows,
   };

@@ -185,3 +185,22 @@ test("the timestamp and duration of a fast run use the same 350 ms tolerance", (
   assert.equal(stats.longestStart, 1);
   assert(stats.runSeconds > 1);
 });
+
+test("modern references match single-player difficulty and jump rows, ignoring ambiguous ratings", async (t) => {
+  const { matchRatings, summarize, evaluate } = await import("../scripts/modern.mjs");
+  const root = mkdtempSync(join(tmpdir(), "modern-reference-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const body = Array(25).fill("1001\n0100\n0010\n0001").join(",\n");
+  const song = "#TITLE:Example!;#BPMS:0=120;#NOTES:dance-single::Hard:9::" + body + ";#NOTES:dance-single::Challenge:16::" + body + ";";
+  writeFileSync(join(root, "fixture.sm"), song);
+  const ratings = [["example", "EXPERT", 13, 100], ["Example", "CHALLENGE", 15, 100]];
+  const rows = matchRatings(ratings, [root, root]);
+  assert.deepEqual(rows.map(r => r.meter), [13, 15]);
+  assert.equal(rows[0].test, rows[1].test);
+  assert.equal(matchRatings([...ratings, ["example", "EXPERT", 14, 100]], [root]).length, 1);
+  assert.deepEqual(matchRatings([["example", "EXPERT", 13, 125]], [root]), []);
+  const audit = matchRatings(null, [root]);
+  assert.deepEqual(audit.map(r => r.meter), [9, 16]);
+  assert.equal(evaluate(audit).evaluated, 2);
+  assert.ok(summarize(audit).every(p => p === null));
+});

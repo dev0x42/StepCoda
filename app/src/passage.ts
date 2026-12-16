@@ -1,3 +1,4 @@
+import { validMeter, type Scale } from "./scale.ts";
 import { timeAtBeat, type Chart, type Timing } from "./song.ts";
 import { beatAtTime } from "./timing.ts";
 
@@ -33,6 +34,7 @@ export const tags = [
   "Feels great",
 ] as const;
 export interface Bookmark {
+  scale?: Scale;
   time: number;
   meter: number;
   seed: number;
@@ -60,9 +62,7 @@ export function validBookmark(b: Bookmark, duration: number) {
     Number.isFinite(b.time) &&
     b.time >= 0 &&
     b.time <= duration &&
-    Number.isInteger(b.meter) &&
-    b.meter >= 1 &&
-    b.meter <= 10 &&
+    validMeter(b.meter, b.scale) &&
     Number.isSafeInteger(b.seed) &&
     b.seed >= 0 &&
     typeof b.signature === "string" &&

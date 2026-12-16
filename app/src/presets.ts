@@ -97,7 +97,7 @@ export function previewStyle(
     (m) => effective(before, m) !== effective(after, m),
   );
   const changes = [];
-  for (let meter = 0; meter <= 10; meter++) {
+  for (let meter = 0; meter <= 19; meter++) {
     const value = (s: StyleSettings, key: StyleKey) => {
       const setting = meter ? s.prefs.overrides?.[meter]?.[key] : s.prefs[key];
       if (setting === undefined && meter) return "Shared";

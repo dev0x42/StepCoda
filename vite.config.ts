@@ -4,6 +4,9 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 
 const appRoot = fileURLToPath(new URL("./app/", import.meta.url));
+const { version } = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+);
 export default defineConfig({
   root: appRoot,
   plugins: [
@@ -15,7 +18,9 @@ export default defineConfig({
           .join("\n\n")
           .replaceAll("&", "&amp;")
           .replaceAll("<", "&lt;");
-        return html.replace("__STEP_CODA_NOTICES__", () => notices);
+        return html
+          .replace("__STEP_CODA_VERSION__", version)
+          .replace("__STEP_CODA_NOTICES__", () => notices);
       },
     },
     {

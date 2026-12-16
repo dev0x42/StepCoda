@@ -77,7 +77,7 @@ export function validStyle(value: unknown, shared = true): boolean {
         typeof v === "object" &&
         !Array.isArray(v) &&
         Object.entries(v).every(
-          ([m, s]) => /^(?:[1-9]|10)$/.test(m) && validStyle(s, false),
+          ([m, s]) => /^(?:[1-9]|1[0-9])$/.test(m) && validStyle(s, false),
         )
       );
     if (!styleKeys.includes(key as StyleKey)) return false;

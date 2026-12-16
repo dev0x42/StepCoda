@@ -90,7 +90,7 @@ export function checkSource() {
       path === "app/public/" + demo ||
         launchFiles.has(path) ||
         screenshots.has(path) ||
-        /^(LICENSE|\.gitignore|THIRD-PARTY-NOTICES\.txt|scripts\/release-files\.txt|(?:package(?:-lock)?|tsconfig|app\/src\/profiles)\.json|.+\.(md|html|ts|css|mjs|py))$/.test(
+        /^(LICENSE|\.gitignore|THIRD-PARTY-NOTICES\.txt|scripts\/release-files\.txt|(?:package(?:-lock)?|tsconfig|app\/src\/(?:profiles|modern))\.json|.+\.(md|html|ts|css|mjs|py))$/.test(
           path,
         ),
       "Review file type for " + path,

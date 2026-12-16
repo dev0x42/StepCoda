@@ -1,5 +1,10 @@
 # StepCoda release notes
 
+## [0.5.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.5.0) — Modern difficulty
+
+- Choose Classic 1–10 or Modern 1–19 when generating songs and packs. Classic remains the default. Modern uses separate rhythm and difficulty profiles.
+- See estimates on both scales for the same steps. Preview a scale change before replacing a set. Projects and ZIPs keep the selected scale and integer meters.
+
 ## [0.4.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.4.0) — Beta
 
 - The four Signal Relay preview charts and their ZIP now use meters 4–7, rounded from their difficulty estimates. The steps and music are unchanged.

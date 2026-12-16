@@ -14,7 +14,7 @@ The text file that links a song's music, timing information, and one or more **c
 A recognizable arrangement of **chart** events, such as a jump, a gallop, or a staircase.
 
 **Meter**\
-The numeric difficulty of one **chart** on the classic 1–10 scale used by the reference collection. A player can request several meters for the same song.
+The integer difficulty of one **chart** on the selected scale, Classic 1–10 or Modern 1–19. A player can request several meters on one scale for the same song. The decimal estimates describe the steps and leave the exported meter unchanged.
 
 **Difficulty label**\
 The named category of a **chart** in StepMania, such as Medium or Hard. Two **charts** with different **meters** can belong to the same category.

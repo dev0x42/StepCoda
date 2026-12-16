@@ -1,12 +1,27 @@
 # StepCoda
 
-This is a working local web app for making StepMania 5 and ITGmania charts from full MP3s. The player uses one physical four-arrow pad and picks any combination of classic DDR meters 1–10. The goal is a song that feels good to sing and dance along to, with recognizable hooks, comfortable foot transitions and time to recover.
+StepCoda is a free, open-source browser app for making StepMania 5 and ITGmania charts from full MP3s. The player uses one physical four-arrow pad and picks one scale per song and any combination of Classic 1–10 or Modern 1–19 meters. The goal is a song that feels good to sing and dance along to, with recognizable hooks, comfortable foot transitions and time to recover.
 
 Start with the [user guide](docs/guide.md) for controls and file formats. See the [glossary](GLOSSARY.md) and [dance patterns](ddr-stepmania-patterns.md) for terminology.
 
+## Session handoff and phase plan
+
+This is the living plan. Update this section when a phase changes. Use [release notes](CHANGELOG.md) and Git history for completed work.
+
+- **Current milestone** — Phase 10, Modern difficulty, is implemented for [v0.5.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.5.0). Phase 9 covered public launch. [GitHub Pages](https://dev0x42.github.io/StepCoda/) serves the latest published standalone HTML. A push to main alone leaves the site unchanged.
+- **What changed** — Classic 1–10 remains the default and uses generator 4.5. Modern 1–19 uses generator 5.0 with separate rhythm and effort profiles. Both estimates use the actual steps. A scale change previews a complete replacement. Preserve the accepted set until the player keeps it. Missing scale fields mean Classic. Modern needs an explicit scale even for a set entirely below 11. Packs may mix songs on different scales.
+- **Verified** — 119 automated tests plus Chrome coverage for projects, pack ZIPs, switching scales and offline use. See [Modern calibration](docs/difficulty.md#modern-119) for reference matching, error measurements and limitations. Generation produced 342 distinct charts across 18 recordings, one per level per song. This leaves physical pad feel and game import to verify.
+- **Next decision** — Phase 11 has no agreed feature scope. Start with the player's latest feedback. If the priority is further calibration, use the checks below before adjusting generation or estimation.
+
+## Suggested next checks
+
+1. **Compare on a pad.** Start with familiar songs. Play Classic 7–10 and Modern 10, 11, 13 and 15 at original speed. Record scale, meter, seed, time, fatigue, vocal alignment and hold exits before checking the estimate. Revisit the [first pad session](docs/playtesting.md#first-pad-session) for late-song recovery.
+2. **Investigate outliers.** Modern levels 1, 18 and 19 use extrapolation. Slow songs can land well below the hardest targets. Check original charts with `node scripts/modern.mjs --audit "/path/to/pack"`. Keep fresh evaluation songs separate from tuning data. Compare several seeds and look at sustained runs, recovery and jump load alongside the decimal. Preserve Classic 5–7 behavior.
+3. **Check game compatibility.** In StepMania 5 and ITGmania, check a Modern set entirely below 11, one with more than five meters, a mixed pack and a speed-adjusted song. Check Edit slot visibility, exported integers and sync at the start, a tempo change and the end. See the [release guide](docs/release.md).
+
 ## Implement new work in phases
 
-1. Read the relevant code, tests and guide. Reproduce the problem or describe the observable behavior the player wants. For a chart issue, capture the song time, meter, seed, speed and preceding steps.
+1. Read the relevant code, tests and guide. Reproduce the problem or describe the observable behavior the player wants. For a chart issue, capture the song time, scale, meter, seed, speed and preceding steps.
 2. Break substantial work into small phases that each deliver a testable behavior. State the scope and how to verify each phase in the conversation. Keep simple fixes to one phase.
 3. Implement one phase at a time. Add a regression test, run the relevant checks and fix failures before relying on the change. Verify each phase yourself and continue without waiting for routine sign-off. Ask when a product decision would materially change the result.
 4. Finish with the full checks below. Update the relevant guide and this file when the design changes. Summarize what passed and what still needs listening, game import or physical pad testing. Keep completed phase history in Git.
@@ -30,6 +45,7 @@ The UI uses Vite, TypeScript, DOM controls, Canvas and Web Audio. Analysis, gene
 | --- | --- |
 | Demo, ZIP preview and opening a song | `main.ts`, `readZip.ts`, `editor.ts`, `../index.html` |
 | Audio, beat detection and corrections | `audio.ts`, `analysis.worker.ts`, `analyze.ts`, `vocals.ts`, `timing.ts`, `song.ts` |
+| Difficulty scale and level selection | `scale.ts`, `meterPicker.ts`, `difficultyView.ts`, `modern.json`, `profiles.json` |
 | Chart generation and effort | `generate.ts`, `customize.ts`, `patterns.ts`, `holds.ts`, `stamina.ts`, `effort.ts`, `difficulty.ts` |
 | Settings and saved styles | `preferences.ts`, `presets.ts`, `styleDialog.ts` |
 | Edit, rendering and playback | `arrowEditor.ts`, `edit.ts`, `watch.ts`, `rhythm.ts`, `transport.ts` |
@@ -52,8 +68,6 @@ The UI uses Vite, TypeScript, DOM controls, Canvas and Web Audio. Analysis, gene
 
 ## Local files and remaining checks
 
-The optional `Songs/` library is read-only through Vite dev and preview middleware in `scripts/library.mjs`. Static hosting and portable HTML use browser file selection. Keep personal music, pictures, videos, `Song References/`, projects, test outputs and private packs out of Git and release archives. Only the original Signal Relay MP3 ships. The generator uses aggregate `profiles.json` and works without the reference collection.
+The optional `Songs/` library is read-only through Vite dev and preview middleware in `scripts/library.mjs`. Static hosting and portable HTML use browser file selection. Keep personal music, pictures, videos, `Song References/`, projects, test outputs and private packs out of Git and release archives. Only the original Signal Relay MP3 ships. The generator uses aggregate `profiles.json` and `modern.json` and works without the reference collection.
 
-For changes to 8–10, compare the [generator 4.5 results](docs/playtesting.md#generator-45-on-dance-pack-3) using `node scripts/playtest.mjs --pack "/path/to/pack" 0` with FFmpeg. Repeat with seeds 1 and 2. Check short songs in Song References alongside longer pack tracks. Keep the 5–7 paths stable.
-
-Phases 1–8 are implemented. The [harder-chart adjustment](docs/difficulty.md#harder-charts) uses measured effort, independent of the meter label. Keep the before-and-after checks for 5–7 and 8–10 on both reference collections. The main outstanding work is validation on real music and hardware. Start with the [pad comparisons](docs/playtesting.md#first-pad-session), especially late-song fatigue on Alive 9. Check vocal placement, free-foot exits, fresh meter 10 examples and speed-adjusted sync in both games. Rate charts before looking at the estimates. Keep fresh evaluation songs separate from tuning data. Browser checks alone cannot establish musical fit or comfort.
+For changes to Classic 8–10, compare the [generator 4.5 results](docs/playtesting.md#generator-45-on-dance-pack-3) using `node scripts/playtest.mjs --pack "/path/to/pack" 0` with FFmpeg. Repeat with seeds 1 and 2. Check short songs in Song References alongside longer pack tracks. Keep the 5–7 paths stable.

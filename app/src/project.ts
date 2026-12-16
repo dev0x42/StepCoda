@@ -1,3 +1,4 @@
+import { maxMeter, validMeter, scaleTag, type Scale } from "./scale.ts";
 import { validVisuals, type Visuals } from "./visuals.ts";
 import { validBookmark, type Bookmark } from "./passage.ts";
 import {
@@ -24,6 +25,7 @@ export interface Settings {
   pins: Anchor[];
 }
 export interface Configuration {
+  scale?: Scale;
   settings: Settings;
   grid: Timing;
   prefs: Preferences;
@@ -31,7 +33,7 @@ export interface Configuration {
 }
 type SavedChart = Pick<
   GeneratedChart,
-  "meter" | "notes" | "version" | "seed" | "edited"
+  "meter" | "scale" | "notes" | "version" | "seed" | "edited"
 >;
 export interface SavedSet extends Configuration {
   charts: SavedChart[];
@@ -70,9 +72,6 @@ export function serializeProject(project: Project) {
 
 function check(ok: unknown): asserts ok {
   if (!ok) throw new Error("Invalid project data");
-}
-function validMeter(m: number) {
-  return Number.isInteger(m) && m >= 1 && m <= 10;
 }
 function validSeed(n: number) {
   return Number.isSafeInteger(n) && n >= 0 && n < Number.MAX_SAFE_INTEGER;
@@ -131,21 +130,27 @@ function config(c: Configuration, duration: number) {
   );
   checkChoices(c);
 }
-export function checkChoices(c: Pick<Configuration, "meters" | "prefs">) {
+export function checkChoices(
+  c: Pick<Configuration, "meters" | "prefs" | "scale">,
+) {
   check(
     Array.isArray(c.meters) &&
-      c.meters.length <= 10 &&
-      c.meters.every((m, i) => validMeter(m) && (!i || m > c.meters[i - 1])),
+      maxMeter(c.scale) > 0 &&
+      c.meters.length <= maxMeter(c.scale) &&
+      c.meters.every(
+        (m, i) => validMeter(m, c.scale) && (!i || m > c.meters[i - 1]),
+      ),
   );
   check(validStyle(c.prefs));
 }
 
 // Manual edits and reopened projects use the same event-derived statistics.
 export function describeChart(
-  { meter, notes, seed, version, edited }: SavedChart,
+  { meter, scale, notes, seed, version, edited }: SavedChart,
   grid: Timing,
 ): GeneratedChart {
   return {
+    ...scaleTag(scale),
     meter,
     notes,
     seed,
@@ -159,7 +164,9 @@ export function describeChart(
 export function restoreCharts(set: SavedSet): Batch {
   return {
     failed: set.failed,
-    charts: set.charts.map((chart) => describeChart(chart, set.grid)),
+    charts: set.charts.map((chart) =>
+      describeChart({ ...chart, scale: set.scale }, set.grid),
+    ),
   };
 }
 
@@ -189,7 +196,7 @@ export function readProject(text: string): Project {
       Number.isFinite(p.position) &&
         p.position >= 0 &&
         p.position <= duration &&
-        validMeter(p.selected),
+        validMeter(p.selected, (p.accepted ?? p.draft)?.scale),
     );
     for (const field of [p.metadata.title, p.metadata.artist])
       check(typeof field === "string" && field.length <= 256);
@@ -238,6 +245,7 @@ export function readProject(text: string): Project {
       for (const failure of set.failed)
         check(typeof failure.reason === "string");
       for (const c of set.charts) {
+        check(c.scale === undefined || c.scale === set.scale);
         check(c.edited === undefined || typeof c.edited === "boolean");
         check(
           typeof c.version === "string" &&

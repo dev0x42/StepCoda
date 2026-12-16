@@ -1,3 +1,5 @@
+import { meterPicker } from "./meterPicker.ts";
+import { scaleTag } from "./scale.ts";
 import "./packs.css";
 import { slots, missingVisual } from "./visuals.ts";
 import { decodeTrack } from "./audio.ts";
@@ -153,6 +155,7 @@ export function initPacks() {
         meta.textContent = [
           p?.visuals ? slots.filter((s) => p.visuals?.[s]).join(", ") : "",
           p?.metadata.artist,
+          (p?.draft ?? p?.accepted ?? entry.job)?.scale === "modern" ? "Modern" : "",
           meters.length ? "Meters " + meters.join(", ") : "Choose meters",
           p?.accepted?.charts.some((c) => c.edited) ? "Edited" : "",
           p?.bookmarks?.length
@@ -535,32 +538,22 @@ export function initPacks() {
     );
   });
   const meters = get("pack-meters");
+  const picker = meterPicker(meters, "pack-scale");
   const patterns = patternControls(optionsChanged, "pack-");
   function choices(): Choices {
     return {
-      meters: Array.from(
-        meters.querySelectorAll<HTMLInputElement>("input:checked"),
-        (box) => +box.value,
-      ),
+      ...scaleTag(picker.scale),
+      meters: picker.meters(),
       prefs: patterns.read(),
     };
   }
   function optionsChanged() {
     const c = choices();
     get("batch-label").textContent =
-      "New MP3s · " +
+      "New MP3s · " + (c.scale === "modern" ? "Modern · " : "") +
       (c.meters.length ? "Meters " + c.meters.join(", ") : "Select meters") +
       " · " +
       (Object.keys(c.prefs).length ? "Custom patterns" : "Recommended");
-  }
-  for (let meter = 1; meter <= 10; meter++) {
-    const label = document.createElement("label"),
-      box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = meter >= 7;
-    box.value = String(meter);
-    label.append(box, String(meter));
-    meters.append(label);
   }
   patterns.syncMeters();
   meters.onchange = optionsChanged;

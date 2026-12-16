@@ -20,8 +20,8 @@ body:
   - type: input
     id: passage
     attributes:
-      label: Target meter, estimated difficulty and song time
-      placeholder: "Target 8, estimated 8.2, 1:10–1:18 before the chorus"
+      label: Scale, target meter, estimated difficulty and song time
+      placeholder: "Modern 12, estimated 12.2, 1:10–1:18 before the chorus"
     validations:
       required: true
   - type: textarea
@@ -29,7 +29,7 @@ body:
     attributes:
       label: Generation and playback settings
       description: Include the version, BPM, speed, style or slider changes, variation or seed if known, and game or theme if relevant.
-      placeholder: "v0.4.0, 135 BPM, 100% speed, recommendations, first generation"
+      placeholder: "v0.5.0, 135 BPM, 100% speed, recommendations, first generation"
   - type: textarea
     id: feel
     attributes:

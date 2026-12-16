@@ -1,3 +1,10 @@
+import {
+  maxMeter,
+  modernPlan,
+  scaleTag,
+  validMeter,
+  type Scale,
+} from "./scale.ts";
 import { timeAtBeat, type Chart, type Timing, type Lane } from "./song.ts";
 import type { VocalCue } from "./vocals.ts";
 import type { Attack } from "./analyze.ts";
@@ -23,6 +30,7 @@ import { limitStamina, staminaReport } from "./stamina.ts";
 import { customize, randomFor } from "./customize.ts";
 
 export const generatorVersion = "4.5";
+const modernVersion = "5.0";
 export interface GeneratedChart extends Chart {
   notes: Step[];
   seed: number;
@@ -233,6 +241,7 @@ export function generateCharts(
   seed = 0,
   prefs: Preferences = {},
   vocals: VocalCue[] = [],
+  scale: Scale = "classic",
 ) {
   const batch = generateBatch(
     grid,
@@ -242,6 +251,7 @@ export function generateCharts(
     seed,
     prefs,
     vocals,
+    scale,
   );
   if (batch.failed.length) throw new Error(batch.failed[0].reason);
   return batch.charts;
@@ -255,14 +265,14 @@ export function generateBatch(
   seed = 0,
   preferences: Preferences = {},
   vocals: VocalCue[] = [],
+  scale: Scale = "classic",
 ): Batch {
   if (!Number.isSafeInteger(seed) || seed < 0)
     throw new Error("Invalid variation seed.");
-  if (
-    !meters.length ||
-    meters.some((m) => !Number.isInteger(m) || m < 1 || m > 10)
-  )
-    throw new Error("Choose at least one meter from 1 to 10.");
+  if (!meters.length || meters.some((m) => !validMeter(m, scale)))
+    throw new Error(
+      "Choose at least one meter from 1 to " + maxMeter(scale) + ".",
+    );
   if (!validStyle(preferences))
     throw new Error("Invalid pattern or stamina setting.");
   const parts = phrases(grid, attacks, duration, vocals);
@@ -284,9 +294,11 @@ export function generateBatch(
     };
   });
   const batch: Batch = { charts: [], failed: [] };
-  for (const meter of [...new Set(meters)].sort((a, b) => a - b)) {
+  for (const level of [...new Set(meters)].sort((a, b) => a - b)) {
     try {
-      const prefs = styleFor(preferences, meter);
+      const prefs = styleFor(preferences, level);
+      const planForLevel = scale === "modern" ? modernPlan(level) : undefined;
+      const meter = planForLevel?.tier ?? level;
       const raw = arrange(
         grid,
         attacks,
@@ -296,6 +308,7 @@ export function generateBatch(
         meter,
         prefs,
         seed,
+        planForLevel,
       );
       const rows = rowsOf(raw, grid);
       const original = rows.length;
@@ -350,15 +363,20 @@ export function generateBatch(
                 "."),
         );
       batch.charts.push({
-        meter,
+        meter: level,
+        ...scaleTag(scale),
         notes,
-        version: generatorVersion,
+        version: planForLevel ? modernVersion : generatorVersion,
         seed,
         counts: totals,
-        stats: effort({ meter, notes }, grid),
+        stats: effort({ meter: level, notes }, grid),
       });
     } catch (error) {
-      batch.failed.push({ meter, seed, reason: (error as Error).message });
+      batch.failed.push({
+        meter: level,
+        seed,
+        reason: (error as Error).message,
+      });
     }
   }
   return batch;
@@ -462,10 +480,12 @@ function arrange(
   meter: number,
   prefs: Style,
   seed: number,
+  modern?: ReturnType<typeof modernPlan>,
 ) {
   const target = profiles[String(meter) as keyof typeof profiles];
   const upper = meter >= 8 && duration >= 45;
   const autoRuns =
+    !modern &&
     upper &&
     prefs.Streams === undefined &&
     prefs.maxRun === undefined &&
@@ -477,12 +497,17 @@ function arrange(
   // Reserve more two-foot accents on hard charts. A faster cooldown
   // still requires an audible beat and room to land and leave the jump.
   const autoJumps = upper && meter >= 9 && prefs.Jumps === undefined;
-  const normalGap = meter === 7 ? 3.2 : 60 / target.jumpsPerMinute;
-  const jumpSpacing = autoJumps
-    ? meter === 9
-      ? 2.45
-      : 1.85
-    : cooldown(prefs.Jumps, normalGap, 1.8);
+  const normalGap = modern
+    ? 60 / modern.jumps
+    : meter === 7
+      ? 3.2
+      : 60 / target.jumpsPerMinute;
+  const jumpSpacing =
+    autoJumps && !modern
+      ? meter === 9
+        ? 2.45
+        : 1.85
+      : cooldown(prefs.Jumps, normalGap, 1.8);
   const nextDelay = () =>
     typeof prefs.Jumps === "number"
       ? Math.max(1.8, jumpSpacing * (0.75 + 0.5 * chance()))
@@ -493,6 +518,9 @@ function arrange(
   const numericHolds = typeof prefs.Holds === "number";
   const notes: Step[] = [];
   const feet = new Footwork();
+  const minGap = modern?.minGap ?? spacing[meter - 1];
+  const burstGap = modern?.minGap ?? burstSpacing[meter - 7];
+  let carry = 0;
   let previous = -Infinity,
     lastJump = -Infinity,
     lastHold = -Infinity;
@@ -520,19 +548,21 @@ function arrange(
       typeof prefs.Streams === "number" && prefs.Streams > 5
         ? chance() < (prefs.Streams - 5) / 5
         : prefs.Streams === "Often";
-    const breaks = featured
-      ? []
-      : relief(
-          meter,
-          part.start,
-          recovery,
-          duration > 150,
-          openStream ? "Often" : prefs.Streams,
-        );
+    const breaks =
+      featured || (modern && prefs.Streams === undefined)
+        ? []
+        : relief(
+            meter,
+            part.start,
+            recovery,
+            duration > 150,
+            openStream ? "Often" : prefs.Streams,
+          );
     // Leave space to enter and exit the run.
     if ((beforeRun || endRun) && !breaks.includes(15)) breaks.push(15);
-    const rate =
-      meter === 7
+    const rate = modern
+      ? modern.pace * (recovery ? 0.69 + modern.push : 1.13 + modern.push)
+      : meter === 7
         ? recovery
           ? 2.05
           : 3.25
@@ -549,8 +579,11 @@ function arrange(
       !recovery;
     const vocalAccent =
       prefs.vocalFocus !== 0 && part.vocals.filter((v) => v >= 0.4).length >= 2;
-    let desired = Math.max(1, Math.round(span * rate));
-    if (compact && vocalAccent && part.energy >= typical * 0.65) {
+    // Carry fractional landings into the next phrase. Adjacent levels
+    // can differ by less than one row per phrase at the same tempo.
+    let desired = Math.max(1, Math.round(span * rate + carry));
+    if (modern) carry = Math.max(-0.5, span * rate + carry - desired);
+    if (!modern && compact && vocalAccent && part.energy >= typical * 0.65) {
       desired++;
       if (meter < 9) desired++;
       if (prefs.Streams === undefined && breaks.length === 3)
@@ -581,7 +614,7 @@ function arrange(
     // window. Clear the weak beat and its pickups before ranking candidates.
     const phase = part.start % 32;
     const clearBeat = (slot: number) => {
-      if (!fast || meter < 7 || openStream) return false;
+      if (modern || !fast || meter < 7 || openStream) return false;
       if (beforeRun || endRun) return slot >= 13;
       if (featured) return false;
       const middle = Math.abs(slot - 6) <= 1;
@@ -594,31 +627,47 @@ function arrange(
         return (phase === 8 && (ending || middle)) || (phase === 0 && ending);
       return false;
     };
-    const candidates = part.accents
-      .map((accent, slot) => {
+    // Rank subdivisions with the main beats on Modern. At a slower tempo,
+    // waiting until after the eighths are filled caps several levels at
+    // the same rhythm and crowds out sung pickups.
+    const divisions = modern && modern.level >= 10 ? 2 : 1;
+    const candidates = Array.from(
+      { length: part.accents.length * divisions },
+      (_, index) => {
+        const slot = index / divisions;
+        const accent = Number.isInteger(slot)
+          ? part.accents[slot]
+          : part.fills[Math.floor(slot)];
         const beat = part.start + slot / 2;
         const seconds = timeAtBeat(grid, beat);
         const priority =
-          (slot % 4 === 0 ? 1.1 : slot % 2 === 0 ? 0.65 : 0) +
+          (slot % 4 === 0
+            ? 1.1
+            : slot % 2 === 0
+              ? 0.65
+              : Number.isInteger(slot)
+                ? 0
+                : -0.55) +
           accent / peak +
           3.5 * vocal(slot) +
           (slot === 0 ? 3 * voice : 0);
         return { slot, beat, seconds, priority, accent };
-      })
-      .filter(
-        (c) =>
-          !clearBeat(c.slot) &&
-          c.seconds >= 1.5 &&
-          c.seconds < duration - 0.25 &&
-          (!recovery || c.slot < (meter === 6 || meter === 8 ? 11 : 13)) &&
-          (c.slot % 2 === 0 ||
-            (meter >= 4 &&
-              (c.accent > 0 || vocal(c.slot) > 0.16 || meter >= 8))) &&
-          hasMusic(c.seconds),
-      );
+      },
+    ).filter(
+      (c) =>
+        !clearBeat(c.slot) &&
+        c.seconds >= 1.5 &&
+        c.seconds < duration - 0.25 &&
+        (!recovery || c.slot < (meter === 6 || meter === 8 ? 11 : 13)) &&
+        (c.slot % 2 === 0 ||
+          (meter >= 4 &&
+            (c.accent > 0 || vocal(c.slot) > 0.16 || meter >= 8))) &&
+        hasMusic(c.seconds),
+    );
     // A tight stream can crowd out every two-foot accent. Reserve a
     // landing and exit on a strong beat, leaving the faster notes elsewhere.
     const landing =
+      (!modern || !autoJumps || part.start % 32 !== 8) &&
       meter >= 8 &&
       !recovery &&
       (!featured || fast) &&
@@ -648,11 +697,9 @@ function arrange(
       )
         continue;
       if (
-        meter !== 7 &&
-        (cue.seconds - previous < spacing[meter - 1] ||
-          chosen.some(
-            (c) => Math.abs(c.seconds - cue.seconds) < spacing[meter - 1],
-          ))
+        (modern || meter !== 7) &&
+        (cue.seconds - previous < minGap ||
+          chosen.some((c) => Math.abs(c.seconds - cue.seconds) < minGap))
       )
         continue;
       chosen.push(cue);
@@ -689,6 +736,7 @@ function arrange(
       if (breaks.includes(chosen[i].slot) && canRest(i)) chosen.splice(i, 1);
     }
     if (
+      !modern &&
       meter >= 7 &&
       !recovery &&
       part.energy >= typical * (meter === 7 ? 0.85 : 0.65)
@@ -715,7 +763,7 @@ function arrange(
             continue;
         } else if (
           Math.min(seconds - cue.seconds, following.seconds - seconds) <
-          burstSpacing[meter - 7]
+          burstGap
         )
           continue;
         // Prefer audible pickups. On higher meters continue a fast
@@ -751,11 +799,7 @@ function arrange(
       const { seconds, beat } = cue;
       const gap = seconds - previous;
       const burst = i > 0 && beat - chosen[i - 1].beat === 0.25;
-      if (
-        gap <
-        (burst && meter >= 7 ? burstSpacing[meter - 7] : spacing[meter - 1])
-      )
-        continue;
+      if (gap < (burst && meter >= 7 ? burstGap : minGap)) continue;
       const next = chosen[i + 1]?.seconds ?? from + span;
       const jump =
         cue.slot % 4 === 0 &&
@@ -770,7 +814,10 @@ function arrange(
         lastJump = seconds;
         jumpDelay = nextDelay();
       } else {
-        const note = feet.step(beat, motif[i % motif.length]);
+        const note = feet.step(
+          beat,
+          motif[(i + (modern?.level ?? 0)) % motif.length],
+        );
         // A second, shorter freeze can frame the start of a quiet phrase.
         // Release halfway between the free-foot tap and the next step.
         if (

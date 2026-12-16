@@ -36,6 +36,8 @@ app/src/library.css
 app/src/library.ts
 app/src/main.ts
 app/src/metadata.ts
+app/src/meterPicker.ts
+app/src/modern.json
 app/src/pack.ts
 app/src/packManager.ts
 app/src/packs.css
@@ -52,6 +54,7 @@ app/src/project.ts
 app/src/readZip.ts
 app/src/recorder.ts
 app/src/rhythm.ts
+app/src/scale.ts
 app/src/section.ts
 app/src/song.ts
 app/src/speed.ts
@@ -90,6 +93,7 @@ scripts/analyze-mp3.mjs
 scripts/compare.mjs
 scripts/library.mjs
 scripts/make_fixture.py
+scripts/modern.mjs
 scripts/playtest.mjs
 scripts/portable.mjs
 scripts/profile.mjs
@@ -105,6 +109,8 @@ tests/edit.test.mjs
 tests/generate.test.mjs
 tests/library-browser.mjs
 tests/library.test.mjs
+tests/modern-browser.mjs
+tests/modern.test.mjs
 tests/pack-browser.mjs
 tests/pack.test.mjs
 tests/passage-browser.mjs

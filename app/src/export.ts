@@ -1,3 +1,4 @@
+import { validMeter } from "./scale.ts";
 import { visualTags, type Visuals } from "./visuals.ts";
 import { metadata, type Metadata } from "./metadata.ts";
 import { strToU8, zipSync } from "fflate";
@@ -12,12 +13,13 @@ export function chartSlots(charts: Chart[]) {
   const ordered = charts
     .map(({ meter }, index) => ({ meter, index }))
     .sort((a, b) => a.meter - b.meter);
+  const scale = charts[0]?.scale ?? "classic";
   if (
-    ordered.some(
-      ({ meter }) => !Number.isInteger(meter) || meter < 1 || meter > 10,
+    charts.some(
+      (c) => (c.scale ?? "classic") !== scale || !validMeter(c.meter, scale),
     )
   )
-    throw new Error("Expected a classic meter between 1 and 10.");
+    throw new Error("Expected valid meters from one difficulty scale.");
   const result = charts.map(() => "Edit");
   if (ordered.length > slots.length) {
     // Keep both ends of a large selection visible, with regular slots
@@ -30,10 +32,19 @@ export function chartSlots(charts: Chart[]) {
     let next = 0;
     ordered.forEach(({ meter, index }, i) => {
       const lastAvailable = slots.length - (ordered.length - i);
-      const slot = Math.min(
-        lastAvailable,
-        Math.max(next, preferredSlot[meter - 1]),
-      );
+      const preferred =
+        scale === "modern"
+          ? meter <= 3
+            ? 0
+            : meter <= 6
+              ? 1
+              : meter <= 10
+                ? 2
+                : meter <= 14
+                  ? 3
+                  : 4
+          : preferredSlot[meter - 1];
+      const slot = Math.min(lastAvailable, Math.max(next, preferred));
       result[index] = slots[slot];
       next = slot + 1;
     });
@@ -112,6 +123,7 @@ export function serializeSSC(charts: Chart[], song: SongInfo = demo): string {
   const slots = chartSlots(charts);
   const header = [
     "#VERSION:0.83;",
+    ...(charts[0]?.scale === "modern" ? ["// StepCoda scale = modern"] : []),
     "#TITLE:" + song.title + ";",
     "#ARTIST:" + song.artist + ";",
     "#MUSIC:" + song.audioFile + ";",
@@ -133,7 +145,10 @@ export function serializeSSC(charts: Chart[], song: SongInfo = demo): string {
       "",
       "#NOTEDATA:;",
       "#STEPSTYPE:dance-single;",
-      "#CHARTNAME:Meter " + chart.meter + ";",
+      "#CHARTNAME:" +
+        (chart.scale === "modern" ? "Modern " : "Meter ") +
+        chart.meter +
+        ";",
       "#DESCRIPTION:Meter " + chart.meter + ";",
       "#DIFFICULTY:" + slots[i] + ";",
       "#METER:" + chart.meter + ";",

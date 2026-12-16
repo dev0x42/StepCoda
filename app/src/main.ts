@@ -90,7 +90,7 @@ const passages = passageControls(
     },
     open(mark) {
       const chart = charts.find((c) => c.meter === mark.meter);
-      if (!chart) return false;
+      if (!chart || (chart.scale ?? "classic") !== (mark.scale ?? "classic")) return false;
       selected = chart;
       renderMeters();
       return true;
@@ -127,7 +127,7 @@ function animate() {
 }
 
 function showMeter() {
-  element("meter-label").textContent = "Meter " + selected.meter;
+  element("meter-label").textContent = (selected.scale === "modern" ? "Modern " : "Meter ") + selected.meter;
   showDifficulty(element("preview-difficulty"), selected, timing, moveTo);
 }
 function renderMeters() {

@@ -1484,3 +1484,23 @@ details p {
   overflow: hidden;
   opacity: 0.55;
 }
+
+.scale-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  color: #4b6055;
+  font-size: 13px;
+  font-weight: 600;
+}
+.scale-picker select {
+  padding: 7px 10px;
+  border: 1px solid #bec8ba;
+  border-radius: 6px;
+  color: #254536;
+  background: #fff;
+  font: inherit;
+}

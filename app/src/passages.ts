@@ -214,7 +214,7 @@ export function passageControls(
       const open = document.createElement("button");
       open.textContent =
         stamp(mark.time) +
-        " · Meter " +
+        (mark.scale === "modern" ? " · Modern " : " · Meter ") +
         mark.meter +
         " · V" +
         (mark.seed + 1) +
@@ -250,6 +250,7 @@ export function passageControls(
       selected = range();
     saved.unshift({
       time,
+      ...(chart.scale ? { scale: chart.scale } : {}),
       meter: chart.meter,
       seed: chart.seed ?? 0,
       signature: signature(chart, host.grid()),

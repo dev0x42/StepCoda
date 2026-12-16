@@ -1,11 +1,10 @@
+import { maxMeter, scaleTag, validMeter } from "./scale.ts";
 import { slots, visualReferences, visualLimit, visualFile } from "./visuals.ts";
 import { unzipSync, strFromU8 } from "fflate";
 import type { Chart, Lane, Note, Timing } from "./song.ts";
 
 function reject(): never {
-  throw new Error(
-    "Choose a StepCoda ZIP containing one SSC and its MP3.",
-  );
+  throw new Error("Choose a StepCoda ZIP containing one SSC and its MP3.");
 }
 function field(source: string, name: string) {
   const value = source.match(new RegExp("#" + name + ":([^;]*);"))?.[1]?.trim();
@@ -112,7 +111,14 @@ export function readZip(data: Uint8Array, selected?: string) {
 export function readScore(text: string) {
   const [header, ...blocks] = text.split("#NOTEDATA:;");
   const music = field(header, "MUSIC");
-  if (!/^[^/\\]+\.mp3$/i.test(music) || !blocks.length || blocks.length > 10)
+  const scale = /^\/\/ StepCoda scale = modern\r?$/m.test(header)
+    ? "modern"
+    : "classic";
+  if (
+    !/^[^/\\]+\.mp3$/i.test(music) ||
+    !blocks.length ||
+    blocks.length > maxMeter(scale)
+  )
     reject();
   if (/#(?:STOPS|WARPS|DELAYS|TIMESIGNATURES):/.test(header)) reject();
   const timing: Timing = {
@@ -141,15 +147,17 @@ export function readScore(text: string) {
     const meter = Number(field(block, "METER"));
     if (
       seen.has(meter) ||
-      !Number.isInteger(meter) ||
-      meter < 1 ||
-      meter > 10 ||
+      !validMeter(meter, scale) ||
       field(block, "STEPSTYPE") !== "dance-single" ||
       /#(?:BPMS|STOPS|WARPS|DELAYS|OFFSET):/.test(block)
     )
       reject();
     seen.add(meter);
-    return { meter, notes: readNotes(field(block, "NOTES")) };
+    return {
+      ...scaleTag(scale),
+      meter,
+      notes: readNotes(field(block, "NOTES")),
+    };
   });
   return {
     visuals: visualReferences(header, timing),

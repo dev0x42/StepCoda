@@ -31,6 +31,7 @@ const launchFiles = new Set([
   ".github/ISSUE_TEMPLATE/chart.yml",
   ".github/ISSUE_TEMPLATE/feature.yml",
   ".github/dependabot.yml",
+  ".github/workflows/pages.yml",
   ".github/workflows/verify.yml",
   "docs/download.svg",
 ]);

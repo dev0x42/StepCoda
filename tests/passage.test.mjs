@@ -104,6 +104,24 @@ test("loop retries share one undo and a failed retry preserves both sides", () =
   assert.deepEqual(set.charts, [other, before]);
   assert(!set.canUndo(9));
 });
+test("finishing a comparison preserves undo across settings and resets only on a successful reroll", () => {
+  const render = (_, seed) => ({ charts: [{ ...(seed < 10 ? after : before), seed }], failed: [] });
+  const set = new Variations({ charts: [before], failed: [] }, render);
+  set.tryNext(9);
+  set.keep();
+  assert(set.canCompare(9));
+  set.finishComparison(9);
+  const preview = new Variations({ charts: [], failed: [] }, render);
+  preview.carryOver(set, [9]);
+  assert.throws(() => preview.tryNext(9), /repeats/);
+  assert(!preview.canCompare(9));
+  assert.equal(preview.beforeUndo(9), before);
+  preview.tryNext(9);
+  preview.keep();
+  assert(preview.canCompare(9));
+  assert(!set.canCompare(9));
+  assert(set.canUndo(9));
+});
 test("conflicting contacts, excluded patterns, and no alternative leave the original intact", () => {
   assert.equal(
     joinSection(before, chart([step(4, 2, 0)]), grid, range, {}),

@@ -935,7 +935,8 @@ function showTrack(
     get("replace-set").hidden = !pending;
     get("undo-set").hidden = !previousSet || pending || !!candidate;
     get("reroll").textContent = "Reroll " + selected;
-    get("compare-steps").hidden = get("undo-chart").hidden = !!candidate || !review.canUndo(selected);
+    get("compare-steps").hidden = !!candidate || !review.canCompare(selected);
+    get("undo-chart").hidden = !!candidate || !review.canUndo(selected);
     get("undo-chart").textContent = chart.edited
       ? "Restore previous " + selected
       : "Undo " + selected;
@@ -1261,14 +1262,15 @@ function showTrack(
         : candidate,
     );
   };
-  get("keep").onclick = () => {
-    active!.review.keep();
+  function resolveProposal(keep: boolean) {
+    const review = active!.review;
+    if (keep) review.keep();
+    else review.candidate = undefined;
+    if (section) review.finishComparison(selected);
     mode(true);
-  };
-  get("discard").onclick = () => {
-    active!.review.candidate = undefined;
-    mode(true);
-  };
+  }
+  get("keep").onclick = () => resolveProposal(true);
+  get("discard").onclick = () => resolveProposal(false);
   function showComparison(range?: Passage) {
     const review = active!.review;
     const proposal = review.candidate;
@@ -1315,11 +1317,15 @@ function showTrack(
   get("compare-proposal").onclick = get("compare-steps").onclick = () => showComparison(section);
   get("close-comparison").onclick = () => {
     const loop = !!loopComparison;
+    if (loop && !active!.review.candidate) {
+      active!.review.finishComparison(selected);
+      get("compare-steps").hidden = true;
+    }
     closeComparison();
     draw();
     get(loop ? "reroll-loop" : active?.review.candidate ? "compare-proposal" : "compare-steps").focus({ preventScroll: true });
   };
-  get("use-previous").onclick = get("undo-chart").onclick = () => {
+  get("use-previous").onclick = get("undo-chart").onclick = (event) => {
     const prior = active!.review.beforeUndo(selected);
     try {
       if (prior) checkLocks(chart!, prior.notes, locks());
@@ -1337,6 +1343,7 @@ function showTrack(
     )
       return;
     active!.review.undo(selected);
+    if (event.currentTarget === get("use-previous")) active!.review.finishComparison(selected);
     mode(true);
   };
   get("generate").onclick = generate;

@@ -21,6 +21,7 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+#roll-actions:has(#compare-steps[hidden]) #undo-chart { grid-column: 1 / -1; }
 #roll-feedback:empty { display: none; }
 #roll-feedback { margin-top: 8px; color: #853e13; }
 #editor :is(#reroll, #reroll-loop) {
@@ -205,7 +206,8 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
 }
 #decision.attention { border-color: #bc6b16; background: #ffedc3; }
 @media (prefers-reduced-motion: no-preference) {
-  #decision.attention :is(#keep,#discard,#keep-set,#revert) {
+  #decision.attention :is(#keep,#discard,#keep-set,#revert,#reroll-loop),
+  #compare-tools:has(#reroll-loop) button {
     animation: decision-cue 650ms ease-out 2;
   }
   @keyframes decision-cue {
@@ -261,6 +263,22 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
 #editor #compare-tools:has(#reroll-loop) button {
   flex-basis: auto;
   white-space: nowrap;
+}
+/* Keep each loop action recognizable in the player and the protected review bar. */
+#editor :is(#compare-tools, #decision):has(#reroll-loop) :is(#use-previous, #discard) {
+  background: #cce7fa;
+  border-color: #6298b9;
+  color: #173b55;
+}
+#editor :is(#compare-tools, #decision):has(#reroll-loop) :is(#close-comparison, #keep) {
+  background: #cfef9e;
+  border-color: #75a14d;
+  color: #193b26;
+}
+#editor :is(#compare-tools, #decision) #reroll-loop {
+  background: #ffda9c;
+  border-color: #c18336;
+  color: #56320b;
 }
 #comparison-key { flex-basis: 100%; font-size: 13px; color: #e3edda; }
 #split-preview {

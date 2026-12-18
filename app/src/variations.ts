@@ -22,6 +22,8 @@ export class Variations {
   candidate?: GeneratedChart;
   private seeds = new Map<number, number>();
   private history = new Map<number, GeneratedChart[]>();
+  // Choosing a version ends comparison without erasing earlier undo entries.
+  private finishedComparisons = new Set<number>();
   private render: (meter: number, seed: number) => Batch;
   seedState() {
     return Object.fromEntries(this.seeds);
@@ -46,6 +48,7 @@ export class Variations {
       this.charts.push(old);
       this.seeds.set(meter, previous.seeds.get(meter) ?? old.seed);
       this.history.set(meter, [...(previous.history.get(meter) ?? [])]);
+      if (previous.finishedComparisons.has(meter)) this.finishedComparisons.add(meter);
     }
     this.charts.sort((a, b) => a.meter - b.meter);
   }
@@ -120,11 +123,18 @@ export class Variations {
     const stack = this.history.get(next.meter) ?? [];
     if (!replaceLatest) stack.push(old);
     this.history.set(next.meter, stack);
+    this.finishedComparisons.delete(next.meter);
     this.charts = this.charts.map((c) => (c === old ? next : c));
     this.candidate = undefined;
   }
   canUndo(meter: number) {
     return !!this.history.get(meter)?.length;
+  }
+  canCompare(meter: number) {
+    return this.canUndo(meter) && !this.finishedComparisons.has(meter);
+  }
+  finishComparison(meter: number) {
+    this.finishedComparisons.add(meter);
   }
   beforeUndo(meter: number) {
     return this.history.get(meter)?.at(-1);

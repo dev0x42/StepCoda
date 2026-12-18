@@ -477,7 +477,7 @@ export function analyze(samples: Float32Array, rate: number): Analysis {
   const duration = samples.length / rate;
   if (features.attacks.length < 5 || duration < 2)
     throw new Error(
-      "Too few distinct beats. Choose a longer MP3 with an audible rhythm.",
+      "Too few distinct beats. Choose a longer recording with an audible rhythm.",
     );
   const primary = detectTiming(features.attacks, duration);
   const windows = Math.max(1, Math.round(duration / 8));

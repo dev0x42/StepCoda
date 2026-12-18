@@ -4,6 +4,20 @@
 
 Expand the estimate to see the largest differences from the target profile. If the harder-chart adjustment changes the displayed decimal, the first row explains it and links to the busiest 16 seconds. The time buttons open the relevant passage with a one-second lead-in. While reviewing a replacement, **Current → New** compares the two versions directly. A change can leave the rounded number unchanged.
 
+## Personal estimates
+
+[Rate a chart on a pad](guide.md#rate-a-chart-on-a-pad) to compare your own experience with the reference. For example, suppose three other Classic recordings each have a reference of 6.0 and you rated each 7.0. For a new chart with the same reference and demands, the personal estimate starts at 6.5. The reference stays 6.0. The original target, generator and export never use this correction.
+
+The [personal estimator](../app/src/personal.ts) uses only the current scale. It excludes the current recording, including all its chart variations. The app identifies recordings by a SHA-256 fingerprint of the original bytes. Renaming a file preserves the match. Changing tags or re-encoding can make the same song look like another recording. Use one copy per song when testing.
+
+- A rating contributes the difference between perceived and reference difficulty, capped at two levels in either direction to limit the effect of a single unusual play.
+- Closer reference levels carry more weight. If you flag a challenge, the comparison also considers the relevant demand. Stamina uses active seconds outside recovery, speed uses landings in the busiest two seconds, and technique uses jumps, landings during holds and quick panel returns per minute. These are approximate measures of the demands you felt.
+- Weight equals one divided by one plus the absolute level gap and the average relative difference across flagged demands. Without flags, only the level gap matters. The app averages weighted corrections and weights within each recording. This gives each recording at most one vote.
+- Three other recordings are required. The reference has the weight of three full votes, so three closely matched recordings can move the estimate halfway toward your ratings. The personal result stays within the scale and rounds to a tenth.
+- Confidence is a guide to the sample. A weighted mean absolute deviation above 0.75 levels across recording corrections gives low confidence. Otherwise, less than six full votes gives limited confidence and six or more gives moderate confidence. These are provisional thresholds. The warnings about short samples and sparse references still apply.
+
+**Compare prediction errors** checks every rated chart against the other recordings. At least four different recordings are needed on each scale because one is held out each time. Both columns report the mean absolute error in levels over the same charts. The export checker reports these as `referenceMAE` and `personalMAE`. Use separate songs for follow-up testing if you adjust your ratings or approach based on these results.
+
 ## Modern 1–19
 
 StepCoda shows both estimates for the same steps. The selected scale determines the primary estimate and the explanation. The [DDRGuide glossary](https://ddrguide.com/glossary/) describes the modern range. A fixed multiplier would miss differences within a Classic level. For example, the two Classic 10s in our PARANOIA survivor MAX reference match Modern 15 and 16 in the [DDR WORLD directory](https://oshikatsu-techo.com/games/dance-dance-revolution/works/ddr-world/music-notes).

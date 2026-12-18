@@ -263,8 +263,15 @@ legend {
 :is(#meters, .meter-list) input {
   position: absolute;
   opacity: 0;
-  width: 1px;
-  height: 1px;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: inherit;
+}
+:is(#meters, .meter-list) label:has(input:focus-visible) {
+  outline: 2px solid #347c62;
+  outline-offset: 2px;
 }
 #download {
   margin-top: 23px;
@@ -572,10 +579,6 @@ details p {
   border: 1px solid #a5c873;
   font-weight: 700;
 }
-#editor #back {
-  margin-block: 8px;
-  width: 100%;
-}
 #editor #sections > div {
   display: flex;
   gap: 6px;
@@ -611,7 +614,9 @@ details p {
   opacity: 0.55;
   cursor: default;
 }
+/* Keep the sticky grid still when a count wraps or an edit warning appears. */
 #chart-details {
+  min-height: 3em;
   line-height: 1.5;
 }
 
@@ -631,11 +636,29 @@ details p {
 .style-heading strong {
   flex: 1 1 100px;
 }
+.style-heading .custom-active {
+  flex-basis: 100%;
+  color: #395e4d;
+}
 :is(#editor, #pack) .style-heading button:not(#listen) {
   font-size: 13px;
   padding: 6px 7px;
   color: #254536;
   background: #edf4e5;
+}
+.style-heading [aria-expanded]::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  margin: 0 2px 3px 9px;
+  transform: rotate(45deg);
+}
+.style-heading [aria-expanded="true"]::after {
+  transform: rotate(225deg);
+  margin-bottom: 0;
 }
 .recommend {
   display: flex;
@@ -876,30 +899,14 @@ details p {
 #variations .row {
   margin-top: 8px;
 }
-#editor #keep,
-#editor #keep-set,
-#editor #reroll {
-  color: #fff;
-  background: #254536;
-}
-#compare,
-#replace-set,
-#failed:not(:empty) {
-  background: #edf3e7;
-  border-radius: 9px;
-  padding: 10px;
-}
-#compare p,
-#replace-set p {
-  margin: 0;
-  line-height: 1.5;
-}
 #editor #undo-set,
 #editor #cancel-settings {
   width: 100%;
   margin-top: 8px;
 }
 #failed:not(:empty) {
+  padding: 10px;
+  border-radius: 9px;
   margin-bottom: 12px;
   background: #fce8d9;
   font-size: 13px;
@@ -1053,6 +1060,7 @@ details p {
   overflow-wrap: anywhere;
   line-height: 1.45;
 }
+#editor #share-chart,
 #editor #save-project {
   width: 100%;
   margin-top: 8px;
@@ -1206,7 +1214,7 @@ details p {
   margin-top: 10px;
 }
 #edit-help,
-#edit-message:not(:empty),
+#edit-message,
 #edit-tools details {
   color: #c6d6c9;
   font-size: 13px;
@@ -1219,7 +1227,8 @@ details p {
   padding: 0;
   background: transparent;
 }
-#edit-message:not(:empty) {
+#edit-message {
+  min-height: 1lh;
   color: #ffbc91;
 }
 @media (max-width: 520px) {
@@ -1503,4 +1512,67 @@ details p {
   color: #254536;
   background: #fff;
   font: inherit;
+}
+
+#structure .overview {
+  position: relative;
+  height: 66px;
+  background: #192e28;
+  margin-top: 12px;
+  cursor: pointer;
+  overflow: hidden;
+}
+#structure .overview i {
+  position: absolute;
+  width: 2px;
+  height: 100%;
+  background: #ffab75;
+  pointer-events: none;
+}
+#structure select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px;
+  border-radius: 6px;
+  font: inherit;
+}
+#structure .row,
+#ranges .row {
+  flex-wrap: wrap;
+}
+#structure p {
+  margin: 6px 0;
+}
+#ranges .locks {
+  max-height: 150px;
+  overflow: auto;
+}
+#ranges select {
+  font: inherit;
+  padding: 7px;
+  border-radius: 6px;
+  max-width: 100%;
+}
+#recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 16px;
+  background: #e0edd2;
+  border: 1px solid #acbe9b;
+  border-radius: 12px;
+}
+#recovery select {
+  flex: 1 1 250px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px;
+  border-radius: 6px;
+  font: inherit;
+}
+#recovery p {
+  flex-basis: 100%;
 }

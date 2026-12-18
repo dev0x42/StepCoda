@@ -42,12 +42,23 @@ export async function testPassages(page) {
   await el("generated").waitFor();
   await el("available").locator('input[value="9"]').check();
   const original = await save();
+  const reroll = el("roll-actions").getByRole("button", { name: "Reroll loop" });
+  assert(await reroll.isHidden());
+  assert.equal(await tool("reroll-section").count(), 0);
   async function mark(start, end) {
     await el("position").fill(String(start));
     await tool("mark-start").click();
     await el("position").fill(String(end));
     await tool("mark-end").click();
   }
+  await el("position").fill("6.04");
+  await tool("mark-start").click();
+  assert(await reroll.isHidden());
+  await el("position").fill("10.14");
+  await tool("mark-end").click();
+  assert(await reroll.isVisible());
+  await tool("clear").click();
+  assert(await reroll.isHidden());
   await mark(6.04, 10.14);
   assert.match(await tool("bounds").innerText(), /0:06.0.*0:10.1/);
   await el("position").fill("8.4");
@@ -62,14 +73,40 @@ export async function testPassages(page) {
   assert.equal(marked.bookmarks[0].time, 8.4);
   assert.deepEqual(marked.accepted, original.accepted);
   await tool("notes").click();
-  await tool("reroll-section").click();
-  assert(await el("keep").isVisible(), await tool("feedback").innerText());
+  await reroll.click();
+  assert(await el("decision").isHidden());
+  assert(await el("edit-tools").isVisible());
+  assert.deepEqual(await el("roll-actions button:visible").allTextContents(),
+    ["Reroll 9", "Reroll loop", "Undo 9", "Compare"]);
+  await page.setViewportSize({width:375,height:800});
+  assert(await el("roll-actions").evaluate(row => row.scrollWidth <= row.clientWidth));
+  await page.setViewportSize({width:1120,height:850});
+  assert.notDeepEqual((await save()).accepted.charts, original.accepted.charts);
+  await click("undo-chart");
+  assert.deepEqual((await save()).accepted.charts, original.accepted.charts);
+
+  // Exercise the protected replacement flow for a chart with manual edits.
+  const edited = structuredClone(marked);
+  edited.accepted.charts.find(c => c.meter === 9).edited = true;
+  original.accepted.charts = edited.accepted.charts;
+  await page.reload();
+  await el("project-file").setInputFiles({
+    name: "edited.ddr.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(edited)),
+  });
+  await el("match").waitFor();
+  await el("project-audio").setInputFiles(fixture);
+  await el("generated").waitFor();
+  await mark(6.04, 10.14);
+  await reroll.click();
+  assert(await el("keep").isVisible(), await el("roll-feedback").innerText());
+  assert.match(await el("decision").innerText(), /Review loop changes/);
   assert(await el("save-project").isDisabled());
   assert.equal(await tool("b").getAttribute("aria-pressed"), "true");
   await el("position").fill("8.5");
   for (let i = 0; i < 2; i++) {
     const prior = await el("compare-label").innerText();
-    await tool("reroll-section").click();
+    await reroll.click();
     assert.notEqual(await el("compare-label").innerText(), prior);
     assert.equal(await pos(), 8.5);
   }
@@ -79,8 +116,8 @@ export async function testPassages(page) {
   assert.equal(await pos(), 8.5);
   await click("discard");
   assert.deepEqual((await save()).accepted.charts, original.accepted.charts);
-  await tool("reroll-section").click();
-  assert(await el("keep").isVisible(), await tool("feedback").innerText());
+  await reroll.click();
+  assert(await el("keep").isVisible(), await el("roll-feedback").innerText());
   await tool("alternate").check();
   await el("position").fill("9.9");
   await click("listen");
@@ -111,6 +148,7 @@ export async function testPassages(page) {
   await tool("notes").click();
   await tool("mark-entry button").first().click();
   assert.match(await tool("feedback").innerText(), /changed/);
+  page.once("dialog", dialog => dialog.accept());
   await click("undo-chart");
   assert.deepEqual((await save()).accepted.charts, original.accepted.charts);
   await page.reload();

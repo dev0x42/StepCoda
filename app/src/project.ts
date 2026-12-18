@@ -1,3 +1,4 @@
+import { validLocks, type MeterLocks } from "./locks.ts";
 import { maxMeter, validMeter, scaleTag, type Scale } from "./scale.ts";
 import { validVisuals, type Visuals } from "./visuals.ts";
 import { validBookmark, type Bookmark } from "./passage.ts";
@@ -16,13 +17,15 @@ import {
   type Preferences,
 } from "./patterns.ts";
 import { timeAtBeat, type Timing } from "./song.ts";
-import { withAnchors, type Anchor } from "./timing.ts";
+import { validSections, type SongSection } from "./structure.ts";
+import { beatAtTime, withAnchors, type Anchor } from "./timing.ts";
 import { effort } from "./effort.ts";
 import type { Analysis } from "./analyze.ts";
 
 export interface Settings {
   base: Timing;
   pins: Anchor[];
+  sections?: SongSection[];
 }
 export interface Configuration {
   scale?: Scale;
@@ -36,6 +39,7 @@ type SavedChart = Pick<
   "meter" | "scale" | "notes" | "version" | "seed" | "edited"
 >;
 export interface SavedSet extends Configuration {
+  locks?: MeterLocks;
   charts: SavedChart[];
   failed: FailedChart[];
   seeds: Record<number, number>;
@@ -79,7 +83,7 @@ function validSeed(n: number) {
 function timing(grid: Timing) {
   check(
     Number.isFinite(grid.beatZero) &&
-      grid.beatZero >= 0 &&
+      grid.beatZero >= -3600 &&
       grid.beatZero <= 86400,
   );
   check(
@@ -128,6 +132,8 @@ function config(c: Configuration, duration: number) {
         Math.abs(t.bpm - resolved.tempos[i].bpm) < 1e-8,
     ),
   );
+  if (c.settings.sections !== undefined)
+    check(validSections(c.settings.sections, beatAtTime(c.grid, duration)));
   checkChoices(c);
 }
 export function checkChoices(
@@ -235,6 +241,8 @@ export function readProject(text: string): Project {
           meters.every((m, i) => m === set.meters[i]),
       );
       check(set.charts.some((c) => c.meter === p.selected));
+      if (set.locks !== undefined)
+        check(validLocks(set.locks, set.charts, beatAtTime(set.grid, duration)));
       for (const item of [...set.charts, ...set.failed]) {
         check(
           validSeed(item.seed) &&

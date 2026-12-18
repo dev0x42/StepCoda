@@ -1,3 +1,5 @@
+import { testRatings } from "./ratings-browser.mjs";
+import { testImport } from "./import-browser.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -48,12 +50,50 @@ export async function testPortable(browser) {
       "https://github.com/dev0x42/StepCoda/releases/tag/v" + pkg.version,
     );
     const fixture = await readFile("app/public/audio/signal-relay.mp3");
-    const demo = readZip(await download("#download"));
+    const zip = await download("#download");
+    const demo = readZip(zip);
     assert.deepEqual(Buffer.from(demo.audio), fixture);
+    await el("#zip").setInputFiles({
+      name: "demo.zip", mimeType: "application/zip", buffer: zip,
+    });
+    await el("#title").filter({ hasText: "ZIP preview" }).waitFor();
+    await el("#preview .inspector summary").click();
+    assert.match(await el("#preview .inspector").innerText(), /Inferred/);
+    await el("#preview .inspector input[type=checkbox]").check();
+    await el("#preview .plot input").fill("8.5");
+    assert.equal(await el("#seek").inputValue(), "8.5");
+    await el("#preview [data-mode=Play]").click();
+    await el("#preview .pad summary").click();
+    await el("#preview .panels button").first().click();
+    await page.keyboard.press("a");
+    await page.keyboard.down("a");
+    await page.keyboard.down("ArrowRight");
+    assert.equal(await el("#preview .panels [data-down=true]").count(), 2);
+    await page.keyboard.up("ArrowRight");
+    await page.keyboard.up("a");
+    await el("#preview [data-mode=Edit]").click();
+    await el("#demo").click();
     await el("#generate-demo").click();
     await el("#generated").waitFor();
     assert.equal(await el("#song-title").inputValue(), "Signal Relay");
+    await el("#editor [data-mode=Play]").click();
+    await el("#editor .pad summary").click();
+    assert.match(await el("#editor .panels button").first().innerText(), /KeyA/);
+    await el("#editor .defaults").click();
+    await el("#editor [data-mode=Edit]").click();
+    await el("#structure summary").click();
+    await el("#structure select").selectOption("1");
+    assert.equal(await el("#position").inputValue(), "8.5");
+    await el("#ranges summary").click();
+    await el("#ranges .lock-range").click();
     const project = await download("#save-project");
+    await page.reload();
+    await el("#restore-local").click();
+    await el("#generated").waitFor();
+    assert.deepEqual(
+      JSON.parse(await download("#save-project")).accepted,
+      JSON.parse(project).accepted,
+    );
     await page.reload();
     await el("#project-file").setInputFiles({
       name: "demo.ddr.json",
@@ -65,6 +105,8 @@ export async function testPortable(browser) {
       JSON.parse(await download("#save-project")).accepted,
       JSON.parse(project).accepted,
     );
+    await testImport(page);
+    await testRatings(page);
     const legacy = JSON.parse(project);
     legacy.format = "DDR Song Creator";
     legacy.source.name = "Signal Relay - DDR Song Creator.mp3";

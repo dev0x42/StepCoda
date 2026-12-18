@@ -145,7 +145,7 @@ export function changeNotes(
     release === undefined
       ? source?.endBeat === undefined
         ? undefined
-        : beat + (source.endBeat - source.beat)
+        : (Math.round(beat * 48) + Math.round(source.endBeat * 48) - Math.round(source.beat * 48)) / 48
       : release === beat
         ? undefined
         : release;
@@ -157,8 +157,9 @@ export function changeNotes(
     beat < 0 ||
     !Number.isFinite(end) ||
     end < beat ||
-    snap(beat, 0.125) !== beat ||
-    snap(end, 0.125) !== end ||
+    !Number.isSafeInteger(beat * 48) ||
+    !Number.isSafeInteger(end * 48) ||
+    timeAtBeat(grid, beat) < -1e-7 ||
     timeAtBeat(grid, end) > duration
   )
     throw new Error("Keep the entire arrow on the song grid.");
@@ -232,7 +233,9 @@ export class EditHistory {
     this.past.push(chart);
     this.future = [];
   }
-  travel(chart: GeneratedChart, redo: boolean) {
+  travel(chart: GeneratedChart, redo: boolean, validate?: (notes: Step[]) => void) {
+    const target = (redo ? this.future : this.past).at(-1);
+    if (target) validate?.(target.notes);
     const next = (redo ? this.future : this.past).pop();
     if (next) (redo ? this.past : this.future).push(chart);
     return next;

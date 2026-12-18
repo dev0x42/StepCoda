@@ -1,3 +1,4 @@
+import { recordingPattern } from "./recording.ts";
 export interface Metadata {
   title: string;
   artist: string;
@@ -12,7 +13,7 @@ function text(bytes: Uint8Array, encoding: number) {
   return new TextDecoder(codecs[encoding]).decode(bytes).split("\0")[0].trim();
 }
 export function metadata(name: string, data?: ArrayBuffer): Metadata {
-  const [fallback, ...rest] = name.replace(/\.mp3$/i, "").split(" - ");
+  const [fallback, ...rest] = name.replace(recordingPattern, "").split(" - ");
   let title = "",
     artist = "";
   if (data) {

@@ -1,4 +1,5 @@
 import { joinSection } from "./section.ts";
+import type { BeatRange } from "./locks.ts";
 import type { Timing } from "./song.ts";
 import type { Passage } from "./passage.ts";
 import type { Preferences } from "./patterns.ts";
@@ -48,7 +49,13 @@ export class Variations {
     }
     this.charts.sort((a, b) => a.meter - b.meter);
   }
-  trySection(meter: number, grid: Timing, range: Passage, prefs: Preferences) {
+  trySection(
+    meter: number,
+    grid: Timing,
+    range: Passage,
+    prefs: Preferences,
+    locks: BeatRange[] = [],
+  ) {
     const current = this.charts.find((c) => c.meter === meter)!;
     const base = this.seeds.get(meter) ?? current.seed;
     // Use the original song context to choose motifs, but take only the
@@ -56,7 +63,7 @@ export class Variations {
     for (let i = 1; i <= 8; i++) {
       const proposal = this.render(meter, base + i).charts[0];
       if (!proposal) continue;
-      const next = joinSection(current, proposal, grid, range, prefs);
+      const next = joinSection(current, proposal, grid, range, prefs, locks);
       if (next && !this.repeated(next, current)) {
         this.seeds.set(meter, next.seed);
         this.candidate = next;
@@ -65,7 +72,9 @@ export class Variations {
     }
     this.seeds.set(meter, base + 8);
     throw new Error(
-      "No different steps fit both ends of this passage. Try a longer range or move a boundary away from a hold.",
+      locks.length
+        ? "No different steps fit around the locks. Try a different range or unlock a passage."
+        : "No different steps fit both ends of this passage. Try a longer range or move a boundary away from a hold.",
     );
   }
   tryNext(meter: number, attempts = 8): GeneratedChart {
@@ -103,6 +112,9 @@ export class Variations {
   }
   canUndo(meter: number) {
     return !!this.history.get(meter)?.length;
+  }
+  beforeUndo(meter: number) {
+    return this.history.get(meter)?.at(-1);
   }
   undo(meter: number) {
     const old = this.history.get(meter)?.pop();

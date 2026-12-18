@@ -10,6 +10,7 @@ import {
   type Cell,
   type GridStep,
 } from "./edit.ts";
+import type { BeatRange } from "./locks.ts";
 import { drawGrid } from "./editGrid.ts";
 import { describeChart } from "./project.ts";
 import type { GeneratedChart } from "./generate.ts";
@@ -22,6 +23,8 @@ interface Host {
   grid: () => Timing;
   duration: number;
   seek: (seconds: number, keepCursor?: boolean) => void;
+  locks: () => BeatRange[];
+  showFeet: () => boolean;
   marks: () => { start?: number; end?: number };
   onSnap?: () => void;
   validate?: (notes: Step[]) => void;
@@ -127,6 +130,8 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       (release !== undefined && release > mark.beat ? " → " + release : "") +
       " · " +
       div.label;
+    const contact = host.showFeet() && !drag ? at(mark) : undefined;
+    if (contact) readout.textContent += " · " + (["Left foot", "Right foot"][contact.foot] ?? "Hand");
     readout.style.color = div.color;
     button("remove-note").disabled = !selected;
     button("undo-note").disabled = !history.canUndo;
@@ -140,6 +145,9 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       drag?.target,
       drag?.release,
       host.marks(),
+      host.locks(),
+      host.showFeet(),
+      chart.version === "import",
     );
   }
   function present(active: boolean) {
@@ -206,7 +214,13 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     }
   }
   function travel(redo: boolean) {
-    const next = history.travel(chart, redo);
+    let next;
+    try {
+      next = history.travel(chart, redo, host.validate);
+    } catch (error) {
+      message.textContent = (error as Error).message;
+      return;
+    }
     if (next) {
       selected = undefined;
       message.textContent = "";
@@ -227,6 +241,21 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       cell: g.cell(x, y),
       handle: selected && g.handle(selected).hit(x, y),
     };
+  }
+  function nearestHead(g: ReturnType<typeof layout>, x: number, y: number) {
+    const point = g.cell(x, y, 0.125);
+    if (!point) return;
+    let distance = g.row * 0.0625 / g.step;
+    let head: Step | undefined;
+    for (const note of chart.notes) {
+      if (point.lane !== note.lane) continue;
+      const d = Math.abs(g.y(note.beat) - y);
+      if (d <= distance) {
+        distance = d;
+        head = note;
+      }
+    }
+    return head;
   }
   function start(e: PointerEvent, paletteLane?: Lane) {
     if (!editing || drag || e.button !== 0 || !e.isPrimary) return;
@@ -255,9 +284,8 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
         release: selected.endBeat ?? selected.beat,
       };
     } else {
-      // A 32nd already on the chart must stay selectable on the wider grid.
-      const precise = g.cell(x, y, 0.125);
-      const head = precise && at(precise);
+      // Imported triplets and fine rows can fall between editor snap lines.
+      const head = nearestHead(g, x, y);
       const body =
         cell &&
         chart.notes.find(
@@ -315,9 +343,8 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
             ? Math.max(n.beat, cell.beat)
             : undefined;
     } else {
-      const fine = g.cell(x, y, 0.125);
-      drag.target =
-        fine && drag.source && sameCell(fine, drag.source) ? drag.source : cell;
+      drag.target = drag.source && nearestHead(g, x, y) === drag.source
+        ? drag.source : cell;
     }
   }
   function cancelDrag() {
@@ -420,8 +447,14 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     },
     { passive: false, signal: events.signal },
   );
-  on(button("prev-beat"), "click", () => scroll(-1));
-  on(button("next-beat"), "click", () => scroll(1));
+  function stepBeat(direction: number) {
+    scroll(direction);
+    // The beat buttons can still be visible when the playhead is above the viewport.
+    if (canvas.getBoundingClientRect().top < 0)
+      canvas.scrollIntoView({ block: "nearest" });
+  }
+  on(button("prev-beat"), "click", () => stepBeat(-1));
+  on(button("next-beat"), "click", () => stepBeat(1));
   on(button("remove-note"), "click", () => {
     if (selected) apply(selected);
     canvas.focus({ preventScroll: true });

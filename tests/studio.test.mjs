@@ -1,3 +1,4 @@
+import { changedNotes } from "../app/src/comparison.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { song, timeAtBeat } from "../app/src/song.ts";
@@ -349,4 +350,17 @@ test("music, click, seeks and ten loop passes stay on the same source clock at t
     transport.dispose();
     delete globalThis.window;
   }
+});
+
+test("comparison marks moved taps and resized holds but ignores jump order and feet", () => {
+  const a = { notes: [
+    { beat: 1, lane: 0, foot: 0 }, { beat: 1, lane: 2 },
+    { beat: 2, lane: 0, endBeat: 3 }, { beat: 4, lane: 1 },
+  ] };
+  const b = { notes: [
+    { beat: 1, lane: 2 }, { beat: 1, lane: 0, foot: 1 },
+    { beat: 2, lane: 0, endBeat: 3.25 }, { beat: 4, lane: 3 }, { beat: 5, lane: 2 },
+  ] };
+  assert.deepEqual([...changedNotes(a, b)], a.notes.slice(2));
+  assert.deepEqual([...changedNotes(b, a)], b.notes.slice(2));
 });

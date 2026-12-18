@@ -1,6 +1,6 @@
 # Pattern controls and counts
 
-Choose **Customize** for a song or in the pack defaults. With **Follow Recommendations** enabled, every pattern follows the song and meter.
+Choose **Customize** for a song or in the pack defaults. Click **Customize** again to collapse the sliders and keep the current settings active. Check **Follow Recommendations** to return to automatic choices for the song and meter.
 
 - **0** excludes a pattern everywhere in a generated chart, including across phrase boundaries.
 - **1–10** control how often the generator tries a move where it fits. **5** is moderate. **10** looks for frequent opportunities. The same value can produce different counts on different songs. Meter, tempo, free feet and overlapping patterns all affect placement.

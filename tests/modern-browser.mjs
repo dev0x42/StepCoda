@@ -42,7 +42,7 @@ export async function testModern(page) {
   );
   await page.setViewportSize({ width: 1120, height: 850 });
   await click("reroll");
-  await click("keep");
+  assert(await el("undo-chart").isVisible());
   const buffer = await download("save-project");
   const project = readProject(buffer.toString());
   assert.equal(project.accepted.scale, "modern");

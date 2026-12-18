@@ -42,7 +42,7 @@ export function withAnchors(base: Timing, pins: Anchor[]): Timing {
       end = sorted[index + 1];
     if (
       !start ||
-      start.seconds < 0 ||
+      (start.seconds < 0 && start.beat !== 0) ||
       !Number.isFinite(start.seconds) ||
       (end && end.seconds <= start.seconds)
     )

@@ -1,7 +1,7 @@
 import { leadIn, type Passage } from "./passage.ts";
-import { Judge } from "./judge.ts";
+import { Judge, type Feedback } from "./judge.ts";
 import type { Chart, Timing, Lane } from "./song.ts";
-const keys = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"];
+import { padControls } from "./padView.ts";
 interface Clock {
   rate?: () => number;
   change?: (mode: Mode) => void;
@@ -17,8 +17,12 @@ export type Mode = "Edit" | "Play" | "Create";
 export function practice(container: HTMLElement, clock: Clock) {
   const controls = document.createElement("div");
   controls.className = "practice";
-  controls.innerHTML =
-    '<button type="button">↶ 10 s</button><button type="button">Retry</button><p>Use ← ↓ ↑ → at the targets. Hold long arrows to the end.<label>Keyboard offset (ms) <input type="number" min="-200" max="200" step="5" value="0"></label>Use a positive value for late hits. Only practice scoring changes.</p>';
+  controls.innerHTML = `
+    <button type="button">↶ 10 s</button>
+    <button type="button">Retry</button>
+    <p>Press panels at the targets. Hold long arrows to the end.</p>
+    <label>Input offset (ms) <input type="number" min="-200" max="200" step="1" value="0"></label>
+    <p>Use a positive value for late hits. Only practice scoring changes.</p>`;
   let mode: Mode = "Edit";
   const modes = document.createElement("div");
   modes.className = "modes";
@@ -48,41 +52,50 @@ export function practice(container: HTMLElement, clock: Clock) {
     for (const b of buttons)
       b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
     controls.hidden = mode !== "Play";
-    syncOffset();
+    pad.enable(mode === "Play");
     seek(clock.now());
   }
   const offset = controls.querySelector<HTMLInputElement>(
     'input[type="number"]',
   )!;
-  const storageKey = "ddr.keyboardOffsetMs";
-  function syncOffset() {
-    try {
-      offset.value = localStorage.getItem(storageKey) ?? "0";
-    } catch {
-      /* Storage can be disabled for local pages. */
-    }
-  }
-  offset.onchange = () => {
-    offset.value = String(
-      Math.max(-200, Math.min(200, offset.valueAsNumber || 0)),
-    );
-    try {
-      localStorage.setItem(storageKey, offset.value);
-    } catch {
-      /* Session only. */
-    }
-    reset();
-  };
-
   const [rewind, retry] = controls.querySelectorAll("button");
   const hud = document.createElement("div");
   hud.className = "judgement";
+  const total = document.createElement("div");
+  const results = document.createElement("div");
+  results.className = "pass-result";
+  const lanes = document.createElement("div");
+  lanes.className = "lane-results";
+  const displays = ["←", "↓", "↑", "→"].map(arrow => {
+    const cell = document.createElement("span");
+    lanes.append(cell);
+    let previous: Feedback | undefined;
+    cell.textContent = arrow;
+    return (feedback?: Feedback) => {
+      if (feedback === previous) return;
+      previous = feedback;
+      cell.dataset.grade = feedback?.grade ?? "";
+      cell.textContent = arrow + (feedback ? " " + feedback.grade : "");
+      if (feedback?.ms !== undefined) {
+        const value = document.createElement("small");
+        value.textContent = (feedback.ms > 0 ? "+" : "") + feedback.ms + " ms";
+        cell.append(value);
+      }
+    };
+  });
+  hud.append(lanes, total, results);
   hud.hidden = true;
   container.querySelector(".transport")!.after(controls);
   container.querySelector(".transport")!.before(hud);
   let last: Chart | undefined,
     judge: Judge | undefined,
     passage = 0;
+  let passes = 0, best = 0;
+  let retrying = false;
+  function clearPasses() {
+    passes = best = 0;
+    results.textContent = "";
+  }
   function paint() {
     hud.hidden = controls.hidden;
     if (judge) {
@@ -93,8 +106,9 @@ export function practice(container: HTMLElement, clock: Clock) {
         " hit  ·  " +
         judge.missed +
         " missed";
-      if (hud.textContent !== text) hud.textContent = text;
-    } else hud.textContent = "Ready · Line up the arrows with the targets";
+      if (total.textContent !== text) total.textContent = text;
+    } else total.textContent = "Ready · Line up the arrows with the targets";
+    displays.forEach((display, i) => display(judge?.feedback.get(i as Lane)));
   }
   function reset() {
     judge = undefined;
@@ -102,6 +116,18 @@ export function practice(container: HTMLElement, clock: Clock) {
   }
   function seek(time: number) {
     passage = time;
+    if (!retrying) clearPasses();
+    reset();
+  }
+  function finishPass(range: Passage) {
+    if (judge && passage <= range.start && active()) {
+      const { hit, missed, early, late, drops } = judge.finishPass();
+      best = Math.max(best, hit);
+      results.textContent = "Pass " + ++passes + " · " + hit + "/" + (hit + missed) +
+        " hit · " + early + " early · " + late + " late · " + drops +
+        " dropped · Best " + best;
+    }
+    passage = leadIn(range);
     reset();
   }
   function active() {
@@ -109,42 +135,33 @@ export function practice(container: HTMLElement, clock: Clock) {
       mode === "Play" && !container.closest("[hidden]") && !controls.hidden
     );
   }
+  const pad = padControls(controls, {
+    active,
+    playing: clock.playing,
+    interrupt: blur,
+    input(lane, down) {
+      if (!clock.playing() || !judge) return;
+      if (down) judge.press(lane, clock.now());
+      else judge.release(lane, clock.now());
+      paint();
+    },
+  });
   change("Edit");
   rewind.onclick = () => clock.seek(Math.max(0, clock.now() - 10));
   retry.onclick = () => {
     const range = clock.loop?.();
+    retrying = true;
     clock.seek(range ? leadIn(range) : passage);
+    retrying = false;
     if (!clock.playing()) clock.play();
   };
-  function onKey(event: KeyboardEvent) {
-    const lane = keys.indexOf(event.key);
-    if (
-      lane < 0 ||
-      (event.type === "keydown" &&
-        event.target instanceof Element &&
-        event.target.closest("input, select, textarea, [contenteditable]")) ||
-      !!document.querySelector("dialog[open]") ||
-      !active() ||
-      !clock.playing() ||
-      event.metaKey ||
-      event.altKey ||
-      event.ctrlKey
-    )
-      return;
-    event.preventDefault();
-    if (event.repeat || !judge) return;
-    if (event.type === "keydown") judge.press(lane as Lane, clock.now());
-    else judge.release(lane as Lane, clock.now());
-    paint();
-  }
   function blur() {
     if (!active()) return;
+    pad.clear();
     if (clock.playing()) clock.pause();
-    reset();
+    seek(clock.now());
   }
   const listeners = new AbortController();
-  for (const key of ["keydown", "keyup"] as const)
-    window.addEventListener(key, onKey, { signal: listeners.signal });
   window.addEventListener("blur", blur, { signal: listeners.signal });
   document.addEventListener(
     "visibilitychange",
@@ -157,11 +174,14 @@ export function practice(container: HTMLElement, clock: Clock) {
     change,
     modes,
     seek,
+    finishPass,
     frame(chart: Chart | undefined, grid: Timing) {
       modes.hidden = !chart;
       controls.hidden = !chart || mode !== "Play";
       hud.hidden = controls.hidden;
       if (chart !== last) {
+        clearPasses();
+        passage = clock.now();
         reset();
         last = chart;
       }
@@ -172,7 +192,7 @@ export function practice(container: HTMLElement, clock: Clock) {
         judge ??= new Judge(
           chart,
           grid,
-          Math.max(now, range?.start ?? 0),
+          Math.max(passage, range?.start ?? 0),
           offset.valueAsNumber || 0,
           range?.end,
           clock.rate?.(),
@@ -186,6 +206,7 @@ export function practice(container: HTMLElement, clock: Clock) {
       return judge ?? { pressed: new Set<Lane>(), outcomes: new Map() };
     },
     dispose() {
+      pad.dispose();
       listeners.abort();
       hud.remove();
       modes.remove();

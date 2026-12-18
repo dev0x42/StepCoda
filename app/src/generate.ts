@@ -8,7 +8,9 @@ import {
 import { timeAtBeat, type Chart, type Timing, type Lane } from "./song.ts";
 import type { VocalCue } from "./vocals.ts";
 import type { Attack } from "./analyze.ts";
+import { sectionsForPhrases, repriseBeats, type SongSection } from "./structure.ts";
 import { beatAtTime } from "./timing.ts";
+import { phrases, similarity, type Phrase } from "./phrases.ts";
 import profiles from "./profiles.json" with { type: "json" };
 import { effort } from "./effort.ts";
 
@@ -29,8 +31,8 @@ import { varyHolds } from "./holds.ts";
 import { limitStamina, staminaReport } from "./stamina.ts";
 import { customize, randomFor } from "./customize.ts";
 
-export const generatorVersion = "4.5";
-const modernVersion = "5.0";
+export const generatorVersion = "4.6";
+const modernVersion = "5.1";
 export interface GeneratedChart extends Chart {
   notes: Step[];
   seed: number;
@@ -38,76 +40,6 @@ export interface GeneratedChart extends Chart {
   edited?: boolean;
   stats: ReturnType<typeof effort>;
   counts: ReturnType<typeof counts>;
-}
-interface Phrase {
-  start: number;
-  accents: number[];
-  fills: number[];
-  vocals: number[];
-  energy: number;
-}
-
-// Eight beats per phrase, with half-beat pickups. Compare recurring
-// accent shapes independently of the loudness of each repetition.
-function phrases(
-  grid: Timing,
-  attacks: Attack[],
-  duration: number,
-  vocals: VocalCue[],
-) {
-  const total = Math.ceil(beatAtTime(grid, duration) / 8);
-  const parts: Phrase[] = Array.from(
-    { length: Math.max(0, total) },
-    (_, i) => ({
-      start: i * 8,
-      accents: Array(16).fill(0),
-      fills: Array(16).fill(0),
-      vocals: Array(32).fill(0),
-      energy: 0,
-    }),
-  );
-  for (const attack of attacks) {
-    const position = beatAtTime(grid, attack.time);
-    const slot = Math.round(position * 2);
-    const part = parts[Math.floor(slot / 16)];
-    if (!part) continue;
-    const between = Math.floor(position * 2);
-    if (between >= part.start * 2) {
-      const distance = Math.abs(
-        timeAtBeat(grid, between / 2 + 0.25) - attack.time,
-      );
-      const strength = attack.weight * Math.max(0, 1 - distance / 0.045);
-      part.fills[between % 16] = Math.max(part.fills[between % 16], strength);
-    }
-    const error = Math.abs(timeAtBeat(grid, slot / 2) - attack.time);
-    const accent = attack.weight * Math.max(0, 1 - error / 0.085);
-    part.energy += attack.weight;
-    part.accents[slot % 16] = Math.max(part.accents[slot % 16], accent);
-  }
-  // Quantize against the current map, including any manual timing pins.
-  // A syllable votes for just one subdivision, even near a phrase boundary.
-  for (const cue of vocals) {
-    const tick = Math.round(beatAtTime(grid, cue.time) * 4);
-    const part = parts[Math.floor(tick / 32)];
-    if (!part) continue;
-    const error = Math.abs(timeAtBeat(grid, tick / 4) - cue.time);
-    if (error > 0.095) continue;
-    const weight = cue.strength * (1 - error / 0.18);
-    part.vocals[tick % 32] = Math.max(part.vocals[tick % 32], weight);
-  }
-  return parts;
-}
-
-function similarity(a: number[], b: number[]) {
-  let dot = 0,
-    lengthA = 0,
-    lengthB = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    lengthA += a[i] ** 2;
-    lengthB += b[i] ** 2;
-  }
-  return dot / (Math.sqrt(lengthA * lengthB) || 1);
 }
 
 // Within each motif, outside steps and center steps alternate between
@@ -242,6 +174,7 @@ export function generateCharts(
   prefs: Preferences = {},
   vocals: VocalCue[] = [],
   scale: Scale = "classic",
+  sections?: SongSection[],
 ) {
   const batch = generateBatch(
     grid,
@@ -252,6 +185,7 @@ export function generateCharts(
     prefs,
     vocals,
     scale,
+    sections,
   );
   if (batch.failed.length) throw new Error(batch.failed[0].reason);
   return batch.charts;
@@ -266,6 +200,7 @@ export function generateBatch(
   preferences: Preferences = {},
   vocals: VocalCue[] = [],
   scale: Scale = "classic",
+  sections?: SongSection[],
 ): Batch {
   if (!Number.isSafeInteger(seed) || seed < 0)
     throw new Error("Invalid variation seed.");
@@ -276,6 +211,8 @@ export function generateBatch(
   if (!validStyle(preferences))
     throw new Error("Invalid pattern or stamina setting.");
   const parts = phrases(grid, attacks, duration, vocals);
+  const end = beatAtTime(grid, duration);
+  const reprises = repriseBeats(sections ?? sectionsForPhrases(grid, parts, end), end);
   const energy = parts.map((p) => p.energy).sort((a, b) => a - b);
   const typical = energy[Math.floor(energy.length * 0.7)];
   const themes: { shape: number[]; motif: string }[] = [];
@@ -308,6 +245,8 @@ export function generateBatch(
         meter,
         prefs,
         seed,
+        // Zero preserves the beat-only path even when voices identified a hook.
+        prefs.vocalFocus === 0 ? new Map() : reprises,
         planForLevel,
       );
       const rows = rowsOf(raw, grid);
@@ -480,6 +419,7 @@ function arrange(
   meter: number,
   prefs: Style,
   seed: number,
+  reprises: Map<number, number>,
   modern?: ReturnType<typeof modernPlan>,
 ) {
   const target = profiles[String(meter) as keyof typeof profiles];
@@ -518,6 +458,10 @@ function arrange(
   const numericHolds = typeof prefs.Holds === "number";
   const notes: Step[] = [];
   const feet = new Footwork();
+  // Remember the actual rhythm and foot-relative panels per meter. Let
+  // Footwork mirror outside steps when a return enters on the other foot.
+  const panels = new Map<number, string>();
+  const reprise = (beat: number) => panels.get(reprises.get(beat) ?? -1);
   const minGap = modern?.minGap ?? spacing[meter - 1];
   const burstGap = modern?.minGap ?? burstSpacing[meter - 7];
   let carry = 0;
@@ -648,6 +592,7 @@ function arrange(
               : Number.isInteger(slot)
                 ? 0
                 : -0.55) +
+          (reprise(beat) ? 1.5 : 0) +
           accent / peak +
           3.5 * vocal(slot) +
           (slot === 0 ? 3 * voice : 0);
@@ -772,7 +717,7 @@ function arrange(
           (meter === 7
             ? strength
             : strength + 0.12 * (cue.accent + following.accent)) +
-          3.5 * peak * sung;
+          3.5 * peak * sung + (reprise(beat) ? peak : 0);
         if (priority > 0)
           pickups.push({
             slot: cue.slot + 0.5,
@@ -810,14 +755,20 @@ function arrange(
         next - seconds >= (meter >= 8 ? 0.22 : 0.27) &&
         !recovery;
       if (jump) {
+        if (reprises.size) panels.set(beat, "J");
         notes.push(...feet.jump(beat, gap));
         lastJump = seconds;
         jumpDelay = nextDelay();
       } else {
+        const panel = reprise(beat);
         const note = feet.step(
           beat,
-          motif[(i + (modern?.level ?? 0)) % motif.length],
+          panel && panel !== "J"
+            ? panel
+            : motif[(i + (modern?.level ?? 0)) % motif.length],
         );
+        if (reprises.size)
+          panels.set(beat, note.lane === 1 ? "D" : note.lane === 2 ? "U" : "O");
         // A second, shorter freeze can frame the start of a quiet phrase.
         // Release halfway between the free-foot tap and the next step.
         if (

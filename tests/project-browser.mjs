@@ -87,13 +87,10 @@ export async function testProject(page, track) {
     await press("ArrowRight");
     await press("ArrowRight");
     await find("#reroll").press("Enter");
-    await focus("#swap");
-    assert.ok(await find("#save-project").isDisabled());
+    await focus("#reroll");
+    assert.ok(await find("#save-project").isEnabled());
     await press("Tab");
-    await focus("#again");
-    await press("Tab");
-    await focus("#keep");
-    await press("Enter");
+    await focus("#undo-chart");
   } else {
     if (await find("#generate").isVisible())
       await find("#generate").press("Enter");

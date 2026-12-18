@@ -1,3 +1,4 @@
+import { recordingPattern, audioExtension } from "./recording.ts";
 import { validMeter } from "./scale.ts";
 import { visualTags, type Visuals } from "./visuals.ts";
 import { metadata, type Metadata } from "./metadata.ts";
@@ -114,7 +115,7 @@ export function localSong(
         .join("")
         .replace(/^[. ]+|[. ]+$/g, "") || "Local song",
     artist: clean(fields.artist) || "Unknown",
-    audioFile: "music.mp3",
+    audioFile: "music." + audioExtension(name),
     timing,
   };
 }
@@ -123,7 +124,7 @@ export function serializeSSC(charts: Chart[], song: SongInfo = demo): string {
   const slots = chartSlots(charts);
   const header = [
     "#VERSION:0.83;",
-    ...(charts[0]?.scale === "modern" ? ["// StepCoda scale = modern"] : []),
+    "// StepCoda scale = " + (charts[0]?.scale ?? "classic"),
     "#TITLE:" + song.title + ";",
     "#ARTIST:" + song.artist + ";",
     "#MUSIC:" + song.audioFile + ";",
@@ -161,14 +162,14 @@ export function serializeSSC(charts: Chart[], song: SongInfo = demo): string {
 export function songFiles(folder: string, charts: Chart[], song: SongInfo) {
   return {
     music: folder + song.audioFile,
-    score: folder + song.audioFile.replace(/\.mp3$/i, ".ssc"),
+    score: folder + song.audioFile.replace(recordingPattern, ".ssc"),
     ssc: strToU8(serializeSSC(charts, song)),
   };
 }
 
 export function packSong(
   charts: Chart[],
-  mp3: Uint8Array,
+  recording: Uint8Array,
   song: SongInfo = demo,
   files: Record<string, Uint8Array> = {},
 ) {
@@ -183,16 +184,16 @@ export function packSong(
       [data, { level: 0 }] as [Uint8Array, { level: 0 }],
     ]),
   );
-  return zipSync({ [music]: [mp3, { level: 0 }], [score]: ssc, ...extra });
+  return zipSync({ [music]: [recording, { level: 0 }], [score]: ssc, ...extra });
 }
 
 export function downloadSong(
   charts: Chart[],
-  mp3: Uint8Array,
+  recording: Uint8Array,
   song: SongInfo = demo,
   files: Record<string, Uint8Array> = {},
 ) {
-  const archive = packSong(charts, mp3, song, files);
+  const archive = packSong(charts, recording, song, files);
   downloadFile(
     song.title + ".zip",
     new Blob([new Uint8Array(archive)], { type: "application/zip" }),

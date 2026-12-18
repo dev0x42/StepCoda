@@ -1,9 +1,10 @@
+import { recordingPattern, recordingMime } from "./recording.ts";
 import { slots, visualLimit, type Visuals } from "./visuals.ts";
 import "./library.css";
 import {
   beginFileRead,
   canReplaceSong,
-  loadMP3,
+  loadTrack,
   pauseSong,
   requestAudio,
 } from "./editor.ts";
@@ -58,7 +59,7 @@ async function localSongs(signal: AbortSignal): Promise<Item[]> {
     async read(signal) {
       const response = await request(endpoint + "/" + id, signal);
       return new File([await response.blob()], filename(path), {
-        type: /\.mp3$/i.test(path) ? "audio/mpeg" : "application/octet-stream",
+        type: recordingPattern.test(path) ? recordingMime(path) : "application/octet-stream",
       });
     },
   }));
@@ -111,7 +112,7 @@ export function initLibrary(
       ? found.length + (found.length === 1 ? " item" : " items")
       : query
         ? "No matches. Try a different name."
-        : "No songs found. Add MP3s, projects or exported ZIPs.";
+        : "No songs found. Add audio, projects or exported ZIPs.";
   }
   function busy(value: boolean) {
     list.inert = value;
@@ -174,7 +175,7 @@ export function initLibrary(
       scores = zipSongs(data);
     } catch {
       throw new Error(
-        "Choose a StepCoda song or pack ZIP with SSC and MP3 files.",
+        "Choose a StepCoda song or pack ZIP with SM or SSC and matching audio.",
       );
     }
     const play = (name: string, signal: AbortSignal) => {
@@ -207,18 +208,19 @@ export function initLibrary(
       const data = new Uint8Array(await file.arrayBuffer());
       signal.throwIfAborted();
       showZip(data, path, signal);
-    } else if (/\.ssc$/i.test(path)) {
+    } else if (/\.(sm|ssc)$/i.test(path)) {
       if (file.size > 4 * mb) throw new Error("Choose a chart up to 4 MB.");
-      const { music, ...song } = readScore(await file.text());
+      const song = readScore(await file.text());
+      const { music } = song;
       const audio = files.find((f) =>
         sameName(f.path, directory(path) + music),
       );
       if (!audio)
-        throw new Error("Place " + music + " next to this SSC and refresh.");
-      const mp3 = await audio.read(signal);
-      if (mp3.size > 100 * mb)
+        throw new Error("Place " + music + " next to this chart and refresh.");
+      const audioFile = await audio.read(signal);
+      if (audioFile.size > 100 * mb)
         throw new Error("Choose a recording up to 100 MB.");
-      const bytes = new Uint8Array(await mp3.arrayBuffer());
+      const bytes = new Uint8Array(await audioFile.arrayBuffer());
       for (const key of slots) {
         const ref = song.visuals[key];
         if (!ref) continue;
@@ -251,16 +253,16 @@ export function initLibrary(
         throw new Error("Choose a project up to 16 MB.");
       const project = readProject(await file.text());
       await linkVisuals(path, project.visuals, signal);
-      const mp3 = await match(path, project.source, signal);
+      const audioFile = await match(path, project.source, signal);
       finish(signal);
-      if (mp3) {
-        if (await loadMP3(mp3, project))
+      if (audioFile) {
+        if (await loadTrack(audioFile, project))
           element("source-label").textContent =
             "Project · " + file.name.replace(/\.ddr\.json$/i, "");
       } else requestAudio(project);
     } else {
       finish(signal);
-      void loadMP3(file);
+      void loadTrack(file);
     }
   }
   function showFiles() {
@@ -273,21 +275,21 @@ export function initLibrary(
     refresh.hidden = !local;
     refresh.textContent = picked ? "Use Songs" : "Refresh";
     rows = files
-      .filter((f) => /\.(mp3|ssc|zip|ddr(pack)?\.json)$/i.test(f.path))
+      .filter((f) => /\.(mp3|ogg|wav|sm|ssc|zip|ddr(pack)?\.json)$/i.test(f.path))
       .map((item) => {
         const name = filename(item.path);
         const action = /\.ddrpack\.json$/i.test(name)
           ? "Edit pack"
           : /\.ddr\.json$/i.test(name)
             ? "Edit song"
-            : /\.mp3$/i.test(name)
+            : recordingPattern.test(name)
               ? "Generate"
-              : /\.ssc$/i.test(name)
+              : /\.(sm|ssc)$/i.test(name)
                 ? "Preview"
                 : "Open ZIP";
-        const title = /^(music|song)\.(mp3|ssc)$/i.test(name)
+        const title = /^(music|song)\.(mp3|ogg|wav|sm|ssc)$/i.test(name)
           ? (item.path.split("/").at(-2) ?? name)
-          : name.replace(/\.(ddr(pack)?\.json|mp3|ssc|zip)$/i, "");
+          : name.replace(/\.(ddr(pack)?\.json|mp3|ogg|wav|sm|ssc|zip)$/i, "");
         return {
           title,
           folder: directory(item.path).slice(0, -1),
@@ -343,7 +345,7 @@ export function initLibrary(
     files = selection
       .filter(
         (f) =>
-          /\.(mp3|ssc|zip|ddr(pack)?\.json|png|jpe?g|mp4|webm|mpe?g)$/i.test(
+          /\.(mp3|ogg|wav|sm|ssc|zip|ddr(pack)?\.json|png|jpe?g|mp4|webm|mpe?g)$/i.test(
             f.name,
           ) &&
           !f.webkitRelativePath

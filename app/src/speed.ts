@@ -81,6 +81,7 @@ export async function prepareExport(
     bytes,
     song: {
       ...song,
+      audioFile: "music.mp3",
       title: song.title + " (" + percent + "%)",
       timing: scaleTiming(song.timing, rate, delay),
       duration,
@@ -112,7 +113,8 @@ export function speedControl(
   if (container.closest("#editor")) panel.append(choice);
   container.querySelector(".transport")!.after(panel);
   let request: AbortController | undefined;
-  let lastRate: number,
+  let lastVisible: boolean,
+    lastRate: number,
     percent = 100,
     last: Chart | undefined,
     lastGrid: Timing | undefined,
@@ -189,10 +191,12 @@ export function speedControl(
       now: number,
       duration: number,
       rate: number,
+      visible: boolean,
     ) {
       panel.hidden = !chart;
       if (!chart) return;
-      if (chart !== last || grid !== lastGrid || rate !== lastRate) {
+      if (chart !== last || grid !== lastGrid || rate !== lastRate || visible !== lastVisible) {
+        lastVisible = visible;
         last = chart;
         lastGrid = grid;
         lastRate = rate;
@@ -206,8 +210,8 @@ export function speedControl(
                 ? ""
                 : Math.min(...bpms) + "–" + Math.max(...bpms) + " BPM · ") +
               (duration / rate).toFixed(1) +
-              " s · Est. " +
-              (estimateDifficulty(chart, timing).estimate?.toFixed(1) ?? "—");
+              " s" + (visible ? " · Est. " +
+                (estimateDifficulty(chart, timing).estimate?.toFixed(1) ?? "—") : "");
       }
       const value =
         +(tempoAtTime(grid, now).bpm * rate).toFixed(2) + " BPM" + detail;

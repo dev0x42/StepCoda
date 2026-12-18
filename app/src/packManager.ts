@@ -6,7 +6,7 @@ import { decodeTrack } from "./audio.ts";
 import {
   beginFileRead,
   closeSong,
-  loadMP3,
+  loadTrack,
   pauseSong,
   songSnapshot,
   type SongSnapshot,
@@ -110,10 +110,10 @@ export function initPacks() {
       missingVisual(r.entry.project?.visuals),
     ).length;
     get("pack-relink").hidden = !missing && !missingArt;
-    button("link-mp3s").textContent = missingArt ? "Link files" : "Link MP3s";
+    button("link-mp3s").textContent = missingArt ? "Link files" : "Link audio";
     get("pack-missing").textContent =
       missing +
-      " missing MP3" +
+      " missing recording" +
       (missing === 1 ? "" : "s") +
       (missingArt ? " · " + missingArt + " with missing visuals" : "") +
       ". Select the originals together in any order.";
@@ -311,7 +311,7 @@ export function initPacks() {
     const saved = standalone;
     run(async (signal) => {
       info("Returning to " + saved.project.metadata.title + "…");
-      if (!(await loadMP3(saved.file, saved.project, signal)))
+      if (!(await loadTrack(saved.file, saved.project, signal)))
         throw new Error(
           get("failure").textContent || "Could not restore the song.",
         );
@@ -335,7 +335,7 @@ export function initPacks() {
     run(async (signal) => {
       info("Opening " + entry.project!.metadata.title + "…");
       if (
-        !(await loadMP3(entry.file!, structuredClone(entry.project!), signal))
+        !(await loadTrack(entry.file!, structuredClone(entry.project!), signal))
       )
         throw new Error(
           get("failure").textContent || "Unable to open that recording.",
@@ -550,7 +550,7 @@ export function initPacks() {
   function optionsChanged() {
     const c = choices();
     get("batch-label").textContent =
-      "New MP3s · " + (c.scale === "modern" ? "Modern · " : "") +
+      "New recordings · " + (c.scale === "modern" ? "Modern · " : "") +
       (c.meters.length ? "Meters " + c.meters.join(", ") : "Select meters") +
       " · " +
       (Object.keys(c.prefs).length ? "Custom patterns" : "Recommended");

@@ -72,7 +72,7 @@ In the chart studio, expand **Chart settings** above **Preview meter** to change
 | See which foot lands or practice a tricky passage | **Chart inspector** |
 | Check how often a pattern appears or find the longest run | **Pattern counts & stamina** |
 
-On a generated chart, a reroll takes effect immediately. **Compare** lets you [check both versions](#reroll-and-compare) whenever you want. A review bar appears for charts marked as edited, imported steps and previews of a new chart set. If you try a blocked action, the bar highlights the choices again.
+On a generated chart, a reroll takes effect immediately. **Reroll loop** opens both versions side by side. After a whole-meter reroll, choose **Compare** to [check both versions](#reroll-and-compare). A review bar appears for charts marked as edited, imported steps and previews of a new chart set. If you try a blocked action, the bar highlights the choices again.
 
 ## Review song sections
 
@@ -220,7 +220,10 @@ Seek to a practice start and choose **Retry** to return there. **↶ 10 s** move
 
 1. In the player, move the playhead to the beginning of a phrase and choose **Loop Start**. Move to the first beat after the phrase and choose **Loop End**. The marks snap to the beat or song edge. **IN** and **OUT** appear on the scrolling grid.
 2. Choose **Play loop**. Each pass includes up to one second of lead-in. Keyboard practice resets each pass and scores only heads inside the marks. **Retry** restarts from the lead-in. **End repeat** lets playback continue. Seeking outside the loop also ends repetition. **Loop Clear** removes the marks.
-3. With a valid passage marked, choose **Reroll loop** beside the meter’s **Reroll** button to replace only that passage. The loop markers and playback controls stay below the player. **Loop Clear** removes the marks and hides **Reroll loop**. Each successful reroll on a generated meter adds one entry to that meter’s undo history. Choose **Compare** to play the previous and current passages side by side. When reviewing a replacement on an edited chart, you can also switch between **A · Current** and **B · New**, or choose **Alternate each pass** while looping.
+3. Choose **Reroll loop** beside the meter’s **Reroll** button. This also works after **Song sections → Loop section**. The player jumps to the first marked beat and shows **Previous** on the left and **New** on the right. Rings on the left show steps that went away. Rings on the right show their replacements. A hold with a different release time can have a ring on both sides.
+4. Try **Reroll loop** again above the arrows. Each retry returns to the start and changes only the right side. **Use previous** restores the original. **Use new** keeps the latest version. On a generated chart you can save the new steps immediately. Escape leaves those steps in place, and one **Undo** for the meter reverses the entire series of retries. Clearing or changing the marks ends this comparison.
+
+**Edited and imported charts.** The original stays in place until you choose **Use new**. **Use previous** discards the proposal. **Single view** or Escape leaves the choice open so you can switch between **A · Current** and **B · New**, or choose **Alternate each pass** while looping. Choose **Compare side by side** to see both again.
 
 A section includes the start beat and excludes the end beat. Only that meter can change. Holds that reach across either mark stay intact. Check manual edits inside the section before accepting. If no valid alternative fits, try a longer passage or move a mark away from a hold. Loop marks stay available when you switch modes or meters.
 
@@ -259,7 +262,7 @@ Leave **Follow Recommendations** on for automatic generation. To customize a son
 
 1. Choose **Reroll 7** under **Preview meter** to replace the unlocked steps on meter 7. The chart opens in **Edit** at the same song position. You can edit, save, export or reroll again immediately. Other meters keep their steps.
 2. Choose **Compare** to see **Previous** on the left and **Current** on the right. Press **Play** or drag the position slider to move both charts together. When paused, scroll over either panel to step through the song. Rings mark added, removed or moved arrows and holds with changed lengths. Orange bands mark locked beats.
-3. **Close comparison** or Escape leaves the current chart in place. **Use previous** does the same thing as **Undo 7**. Each undo goes back one reroll on this meter. The separate **Undo** beside the arrow palette reverses individual edits. History lasts for the current session.
+3. **Close comparison** or Escape leaves the current chart in place. **Use previous** does the same thing as **Undo 7**. Each undo goes back one whole-meter reroll or one [loop comparison](#loop-compare-and-bookmark-a-passage), including its retries. The separate **Undo** beside the arrow palette reverses individual edits. History lasts for the current session.
 4. If a new lock would be violated by restoring the previous steps, the restore action is unavailable. Unlock the affected beats before trying again.
 
 StepCoda asks before replacing a chart marked as edited, including an imported chart. **Compare side by side** shows **Current** and **Proposed**. You can also use **View current** and **View new** for a whole-meter proposal. **Keep new steps** accepts the proposal and **Discard** keeps your chart. A and B identify versions during review, independent of the letters in **Song sections**.

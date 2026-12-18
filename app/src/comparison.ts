@@ -18,18 +18,20 @@ export function comparisonView(
   let versions: { chart: Chart; changes: Set<Note> }[] = [];
   return {
     get open() { return !!versions.length; },
-    show(previous: Chart, current: Chart, proposal: boolean, locked: boolean, conflict: boolean) {
+    show(previous: Chart, current: Chart, mode: "loop" | "proposal" | "history",
+      locked: boolean, conflict: boolean) {
       versions = [
         { chart: previous, changes: changedNotes(previous, current) },
         { chart: current, changes: changedNotes(current, previous) },
       ];
-      const names = proposal ? ["Current", "Proposed"] : ["Previous", "Current"];
+      const names = mode === "loop" ? ["Previous", "New"]
+        : mode === "proposal" ? ["Current", "Proposed"] : ["Previous", "Current"];
       versions.forEach(({ chart, changes }, i) => {
         labels[i].textContent = names[i] + " · " + chart.meter;
         canvases[i].setAttribute("aria-label",
           names[i] + " meter " + chart.meter + ", " + changes.size + " differing arrows");
       });
-      key.textContent = "Rings mark changed arrows and holds." +
+      key.textContent = (mode === "loop" ? "Rings show what changed on each side." : "Rings mark changed arrows and holds.") +
         (conflict ? " Unlock the changed range before restoring it."
           : locked ? " Orange marks locked beats." : "");
       panel.hidden = tools.hidden = false;

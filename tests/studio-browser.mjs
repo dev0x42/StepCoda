@@ -49,11 +49,14 @@ export async function testStudio(page) {
   await click("#editor .mark-end");
   for (let i = 0; i < 3; i++) {
     const prior = (await snapshot()).accepted.charts;
-    await click("#roll-actions #reroll-loop");
+    await click("#reroll-loop");
+    assert(await el("#split-preview").isVisible());
     assert(await el("#decision").isHidden());
     assert.notDeepEqual((await snapshot()).accepted.charts, prior,
       await el("#roll-feedback").innerText());
   }
+  await page.keyboard.press("Escape");
+  assert(await el("#edit-tools").isVisible());
   await click("#editor .bookmark");
   await click("#editor .clear");
   const original = await snapshot();

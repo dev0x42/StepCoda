@@ -83,6 +83,27 @@ test("a local proposal preserves each crossing hold and both sides, including ma
   assert.equal(set.seedState()[7], 0);
   assert.equal(set.seedState()[9], 2);
 });
+test("loop retries share one undo and a failed retry preserves both sides", () => {
+  const other = { ...before, meter: 7 };
+  const alternate = chart([step(4, 3, 1), step(5, 0, 0), step(6, 2, 1)]);
+  const proposals = [after, before, after, alternate];
+  const set = new Variations({ charts: [other, before], failed: [] }, (_, seed) => ({
+    charts: [{ ...(proposals[seed - 1] ?? alternate), seed }],
+    failed: [],
+  }));
+  const roll = (retry = false) => set.rerollLoop(9, grid, range, {}, [], retry);
+  const first = roll();
+  assert.equal(first.seed, 1);
+  const second = roll(true);
+  assert.equal(second.seed, 4);
+  assert.equal(set.beforeUndo(9), before);
+  assert.throws(() => roll(true), /No different steps/);
+  assert.equal(set.candidate, undefined);
+  assert.deepEqual(set.charts, [other, second]);
+  set.undo(9);
+  assert.deepEqual(set.charts, [other, before]);
+  assert(!set.canUndo(9));
+});
 test("conflicting contacts, excluded patterns, and no alternative leave the original intact", () => {
   assert.equal(
     joinSection(before, chart([step(4, 2, 0)]), grid, range, {}),

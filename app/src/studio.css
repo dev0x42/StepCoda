@@ -252,6 +252,16 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   background: #cfef9e;
   color: #162b21;
 }
+#editor:has(#compare-tools #reroll-loop) #roll-actions,
+#editor:has(#decision #reroll-loop) .passages .comparison { display: none; }
+#editor #compare-tools #roll-feedback { flex-basis: 100%; color: #ffd6a6; }
+#editor #decision :is(#reroll-loop, #roll-feedback) { grid-column: 1 / -1; }
+#editor #decision #reroll-loop { grid-row: 2; }
+#editor #decision #roll-feedback { grid-row: 3; }
+#editor #compare-tools:has(#reroll-loop) button {
+  flex-basis: auto;
+  white-space: nowrap;
+}
 #comparison-key { flex-basis: 100%; font-size: 13px; color: #e3edda; }
 #split-preview {
   display: grid;

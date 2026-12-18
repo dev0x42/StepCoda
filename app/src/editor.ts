@@ -447,6 +447,7 @@ function showTrack(
   let packing: AbortController | undefined;
   let lastPass = 0;
   let section: Passage | undefined;
+  let loopComparison: Passage | undefined;
   const passages = passageControls(
     get("editor").querySelector<HTMLElement>(".player")!,
     {
@@ -471,10 +472,21 @@ function showTrack(
         feedback: get("roll-feedback"),
         run(range) {
           autosave?.flush();
-          const next = active!.review.trySection(
-            selected, player.grid, range, active!.prefs, locks(),
+          const review = active!.review;
+          const next = review.rerollLoop(
+            selected, player.grid, range, active!.prefs, locks(), !!loopComparison,
           );
-          finishReroll(next, range);
+          charts = review.charts;
+          section = review.candidate ? range : undefined;
+          summary.textContent = "";
+          if (workspace === "Play") {
+            player.pause();
+            workspace = "Edit";
+            keyboard.change(workspace);
+          }
+          select(next);
+          seek(range.start);
+          showComparison(range);
         },
       },
       swap: () => get("swap").click(),
@@ -493,6 +505,16 @@ function showTrack(
   );
   const decision = reviewBar(get("editor"));
   const split = comparisonView(get("split-preview"), get("compare-tools"), get("comparison-key"));
+  function closeComparison() {
+    if (loopComparison) {
+      if (section) get("keep").after(get("discard"));
+      get("reroll").after(get("reroll-loop"));
+      get("roll-actions").after(get("roll-feedback"));
+      get("compare-proposal").hidden = false;
+      loopComparison = undefined;
+    }
+    split.close();
+  }
   const inspection = inspector(get("failed"), { play: passages.playRange, seek, draw });
   const structure = structureView(get("failed"), analysis.waveform, duration, {
     grid: () => player.grid,
@@ -741,7 +763,7 @@ function showTrack(
     seek,
   });
   function select(next: GeneratedChart) {
-    split.close();
+    closeComparison();
     changed();
     chart = next;
     selected = chart.meter;
@@ -918,17 +940,18 @@ function showTrack(
       ? "Restore previous " + selected
       : "Undo " + selected;
     const replacing = charts.find((c) => c.meter === selected)?.edited;
-    get("keep").textContent = replacing && !section
-      ? "Replace edited " + selected
-      : "Keep new steps";
+    get("keep").textContent = section ? "Use new" : replacing ? "Replace edited " + selected : "Keep new steps";
+    get("discard").textContent = section ? "Use previous" : "Discard";
+    get("review-help").textContent = section
+      ? "Choose a version to edit or save."
+      : "Keep or discard the new steps to unlock editing, meter changes and saving.";
     get("swap").textContent = trying ? "View current" : "View new";
     get("compare-label").textContent =
       (trying ? "Version B · New steps" : "Version A · Current steps") +
       " · Variation " +
       (chart.seed + 1) +
       (section
-        ? ". Only steps in the loop change. Crossing holds stay." +
-          (replacing ? " Check manual edits in the loop." : "")
+        ? ". Check edits inside the loop. Crossing holds stay."
         : replacing
           ? locks().length
             ? ". Unlocked manual edits may be replaced."
@@ -999,7 +1022,7 @@ function showTrack(
     );
   }
   function mode(watch = false) {
-    split.close();
+    closeComparison();
     const hadFocus = get("editor").contains(document.activeElement);
     charts = watch ? active!.review.charts : [];
     chart = charts.find((c) => c.meter === selected) ?? charts[0];
@@ -1138,7 +1161,7 @@ function showTrack(
       summary.textContent = (e as Error).message;
     }
   }
-  function finishReroll(next: GeneratedChart, range?: Passage) {
+  function finishReroll(next: GeneratedChart) {
     const review = active!.review;
     const original = review.charts.find(c => c.meter === next.meter);
     summary.textContent = "";
@@ -1150,15 +1173,14 @@ function showTrack(
     }
     if (original?.edited) {
       const again = !get("compare").hidden;
-      section = range;
       select(next);
-      if (!range) get(again ? "again" : "swap").focus({ preventScroll: true });
+      get(again ? "again" : "swap").focus({ preventScroll: true });
       return;
     }
     // Commit through the same per-meter history used for reviewed changes.
     review.keep();
     charts = review.charts;
-    if (!range || workspace !== "Edit") player.pause();
+    player.pause();
     if (workspace !== "Edit") {
       workspace = "Edit";
       keyboard.change(workspace);
@@ -1247,7 +1269,7 @@ function showTrack(
     active!.review.candidate = undefined;
     mode(true);
   };
-  get("compare-proposal").onclick = get("compare-steps").onclick = () => {
+  function showComparison(range?: Passage) {
     const review = active!.review;
     const proposal = review.candidate;
     const current = review.charts.find(c => c.meter === selected)!;
@@ -1266,14 +1288,36 @@ function showTrack(
     } catch {
       restoreButton.disabled = true;
     }
-    split.show(previous, proposal ?? current, !!proposal, !!locks().length, restoreButton.disabled);
+    loopComparison = range;
+    get("close-comparison").textContent = range ? (proposal ? "Single view" : "Use new") : "Close comparison";
+    if (range) {
+      // Move the existing action and its error message with the comparison.
+      // A protected proposal keeps its choices in the sticky review bar.
+      if (proposal) {
+        get("keep").before(get("discard"));
+        get("keep").after(get("reroll-loop"), get("roll-feedback"));
+      } else {
+        get("comparison-key").before(get("reroll-loop"), get("roll-feedback"));
+      }
+      get("compare-proposal").hidden = true;
+    }
+    split.show(previous, proposal ?? current, range ? "loop" : proposal ? "proposal" : "history",
+      !!locks().length, restoreButton.disabled);
     draw();
-    get("close-comparison").focus();
-  };
+    const stacked = range && window.matchMedia("(max-width: 700px)").matches;
+    get(range ? "reroll-loop" : "close-comparison").focus({ preventScroll: stacked });
+    if (stacked) {
+      // The player sits below the settings on narrow screens. Leave room for
+      // the sticky review bar even before its resize observer has run.
+      window.scrollBy(0, get("compare-tools").getBoundingClientRect().top - get("decision").offsetHeight - 8);
+    }
+  }
+  get("compare-proposal").onclick = get("compare-steps").onclick = () => showComparison(section);
   get("close-comparison").onclick = () => {
-    split.close();
+    const loop = !!loopComparison;
+    closeComparison();
     draw();
-    get(active?.review.candidate ? "compare-proposal" : "compare-steps").focus({ preventScroll: true });
+    get(loop ? "reroll-loop" : active?.review.candidate ? "compare-proposal" : "compare-steps").focus({ preventScroll: true });
   };
   get("use-previous").onclick = get("undo-chart").onclick = () => {
     const prior = active!.review.beforeUndo(selected);
@@ -1444,6 +1488,8 @@ function showTrack(
   };
 
   function draw() {
+    if (loopComparison && (passages.marks.start !== loopComparison.start ||
+        passages.marks.end !== loopComparison.end)) closeComparison();
     const now = player.position;
     structure.draw(now, passages.loop);
     visuals.sync(now, player.playing, player.rate);
@@ -1820,7 +1866,7 @@ function showTrack(
     speed.dispose();
     events.abort();
     editing.dispose();
-    split.close();
+    closeComparison();
     decision.dispose();
     ranges.dispose();
     inspection.panel.remove();

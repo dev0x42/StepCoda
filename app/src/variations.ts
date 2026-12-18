@@ -5,8 +5,8 @@ import type { Passage } from "./passage.ts";
 import type { Preferences } from "./patterns.ts";
 import type { Batch, GeneratedChart } from "./generate.ts";
 
-// Only accepted charts are exported. A comparison is a separate preview
-// until the player keeps it. Undo and seed counters belong to each meter.
+// Only accepted charts are exported. Edited charts require explicit approval.
+// Undo and seed counters belong to each meter.
 export class Variations {
   private repeated(next: GeneratedChart, current: GeneratedChart) {
     const key = (chart: GeneratedChart) =>
@@ -49,12 +49,25 @@ export class Variations {
     }
     this.charts.sort((a, b) => a.meter - b.meter);
   }
+  rerollLoop(
+    meter: number, grid: Timing, range: Passage, prefs: Preferences,
+    locks: BeatRange[], retry: boolean,
+  ) {
+    const current = this.charts.find(c => c.meter === meter)!;
+    // Rejoin against the original while also rejecting the last result.
+    // Only replace the right side once a different, valid join succeeds.
+    const original = retry && !current.edited ? this.beforeUndo(meter) : undefined;
+    const next = this.trySection(meter, grid, range, prefs, locks, original);
+    if (!current.edited) this.keep(!!original);
+    return next;
+  }
   trySection(
     meter: number,
     grid: Timing,
     range: Passage,
     prefs: Preferences,
     locks: BeatRange[] = [],
+    original?: GeneratedChart,
   ) {
     const current = this.charts.find((c) => c.meter === meter)!;
     const base = this.seeds.get(meter) ?? current.seed;
@@ -63,7 +76,7 @@ export class Variations {
     for (let i = 1; i <= 8; i++) {
       const proposal = this.render(meter, base + i).charts[0];
       if (!proposal) continue;
-      const next = joinSection(current, proposal, grid, range, prefs, locks);
+      const next = joinSection(original ?? current, proposal, grid, range, prefs, locks);
       if (next && !this.repeated(next, current)) {
         this.seeds.set(meter, next.seed);
         this.candidate = next;
@@ -101,11 +114,11 @@ export class Variations {
     }
     return next;
   }
-  keep() {
+  keep(replaceLatest = false) {
     const next = this.candidate!;
     const old = this.charts.find((c) => c.meter === next.meter)!;
     const stack = this.history.get(next.meter) ?? [];
-    stack.push(old);
+    if (!replaceLatest) stack.push(old);
     this.history.set(next.meter, stack);
     this.charts = this.charts.map((c) => (c === old ? next : c));
     this.candidate = undefined;

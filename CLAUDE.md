@@ -25,7 +25,8 @@ This is the living plan. Update this section when a phase changes. Use [release 
 - **Phase 16 checks** — All 154 unit tests, Chrome regression tests and offline checks passed. Reference and personal mean absolute errors on held-out songs were 0.629 and 0.598 for 153 Classic charts, and 0.840 and 0.840 for 2,489 Modern charts. These comparisons used authored meters as a proxy. Real personal ratings still need physical pad testing.
 - **Phase 17 · Local chart studio** — [Chart settings](docs/guide.md#find-a-chart-tool) expands above the meter selector. Section corrections work directly in the chart. [Rerolls and comparison](docs/guide.md#reroll-and-compare) use per-meter undo history, shared playback and persistent lock bands. Retain review for edited or imported charts and set changes. See `test-results/phase-17/HANDOFF.md`.
 - **Phase 18 · Playtest improvements** — [Reroll loop](docs/guide.md#loop-compare-and-bookmark-a-passage) appears with the meter actions. [Customize](docs/guide.md#patterns-and-variations) collapses independently of Follow Recommendations. [Song sections](docs/guide.md#review-song-sections) exposes the name directly. See `test-results/phase-18/HANDOFF.md`.
-- **Next up** — Phases 11–18 are implemented locally. Test the combined build and collect pad feedback before deciding on further changes. Keep all stages local until the player tests them on their machine and explicitly requests a push. Publication is a separate request.
+- **Phase 19 · Loop comparison** — [Reroll loop](docs/guide.md#loop-compare-and-bookmark-a-passage) opens Previous and New at the first marked beat. Retries keep the original on the left and use one undo entry. See `test-results/phase-19/HANDOFF.md`.
+- **Next up** — Phases 11–18 were pushed to `codex/song-structure` at `cbd2ecb`. Phase 19 stays local pending a playtest and an explicit push request. Publication is separate. Physical pad feedback is still open.
 
 ## Phase roadmap
 
@@ -79,6 +80,12 @@ Collect optional local pad ratings and feedback on stamina, speed and technique 
 1. **18A · Group rerolls.** Mark a loop and check the meter actions, then clear it. Verify repeated rerolls on edited charts still use the protected review.
 2. **18B · Collapse custom controls.** Check the meter, tab and effective settings across closing and reopening. Verify song and pack generation while collapsed.
 3. **18C · Rename sections.** Rename a looping passage from the visible field, keep playback and the marked range, cancel a beat edit and reopen the project.
+
+### Phase 19 — Automatic loop comparison (implemented locally)
+
+1. **19A · Preserve the original.** Join each retry against the same chart and reject repeats of either visible version. Verify one undo restores the original and a failed retry preserves both versions.
+2. **19B · Compare at the loop start.** Check section and manual marks, Use previous, Use new and Reroll loop. Keep whole-meter rerolls in Edit. Preserve saving and undo for generated charts.
+3. **19C · Protect edits.** Verify explicit approval for edited and imported steps, Escape, single-view playback, lock bands, keyboard input and phone layout.
 
 ## Outstanding Phase 10 playtests
 
@@ -136,7 +143,7 @@ The UI uses Vite, TypeScript, DOM controls, Canvas and Web Audio. Analysis, gene
 - **Generation.** Generate for two feet. Account for occupied panels, free-foot taps and shorter holds inside longer freezes. Allow manual three- or four-panel steps with a warning. Check pattern exclusions across phrase boundaries. Reproduce a failure with a fixed seed and compare several seeds when tuning frequencies.
 - **Preferences.** Follow Recommendations, shared choices and per-meter overrides work for songs and packs. For the [nine patterns](docs/patterns.md), Auto follows the profile, 0 forbids a pattern and 1–10 controls how often to try it. Keep freeze activity, run duration and recovery independent. Loading a style leaves accepted steps intact.
 - **Difficulty.** Keep the selected integer meter and the [provisional decimal estimate](docs/difficulty.md) separate. Judge effort using real time, tempo, sustained work and recovery. A higher slider setting never changes the target. Evaluate the generator and estimator independently. Keep personal ratings out of generation, projects, song ZIPs and chart sharing. Hold out the entire recording and keep scales separate.
-- **Editing.** Edit is the default. Play scores keyboard and pad inputs and lets misses scroll past. Use the same snapped color for every head in a row. Apply each generated reroll to the current chart as one undoable version. During protected review, keep the accepted chart unchanged until Keep. Compare at one source time and check locks before restoring a previous version. Preserve other meters, outside notes and holds crossing either loop edge.
+- **Editing.** Edit is the default. Play scores keyboard and pad inputs and lets misses scroll past. Use the same snapped color for every head in a row. Apply generated rerolls immediately. Group retries in an open loop comparison into one undoable version. During protected review, keep the accepted chart unchanged until explicit approval. Compare at one source time and check locks before restoring a previous version. Preserve other meters, outside notes and holds crossing either loop edge.
 - **Beat ranges.** Store ordered, disjoint `[start, end)` ranges in `accepted.locks` by meter. A hold occupies its panel through release. Preserve the complete head row of a crossing hold and all locked rests. Check undo, recording and changes to the chart set. Paste in beats and apply a reviewed result through the meter’s edit history.
 - **Inspection.** Loop findings in source seconds through the existing passage player. Use the rolling two-second row count and the same fast runs and recovery delay as effort and stamina. Refresh on edits and undo. Keep inferred preview contacts separate from the original notes used for judging, saving and exporting.
 - **Local recovery.** Each changed song has its own browser snapshot under `stepcoda.recovery.v1.`. Validate with the project reader. Keep media bytes, pending comparisons, live takes and undo history out. Keep manual downloads usable when storage fails. Restoring an individual song leaves the pack separate.

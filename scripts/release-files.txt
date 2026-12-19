@@ -97,12 +97,10 @@ app/src/visualView.ts
 app/src/visuals.ts
 app/src/vocals.ts
 app/src/watch.ts
-ddr-stepmania-patterns.md
 docs/difficulty.md
 docs/download.svg
 docs/encoder.md
 docs/guide.md
-docs/launch.md
 docs/meters/10.md
 docs/meters/7.md
 docs/meters/8.md

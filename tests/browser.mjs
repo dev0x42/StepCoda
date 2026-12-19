@@ -373,6 +373,8 @@ try {
   for (let i = 0; i < 3; i++) {
     await page.locator("#reroll").click();
     assert(await page.locator("#decision").isHidden());
+    assert(await page.locator("#split-preview").isVisible());
+    await page.locator("#close-comparison").click();
     assert(await page.locator("#edit-tools").isVisible());
     assert(await page.locator("#save-chart").isEnabled());
     assert.equal(await page.locator("#position").inputValue(), "8");

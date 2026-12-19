@@ -93,7 +93,7 @@ export class Variations {
         : "No different steps fit both ends of this passage. Try a longer range or move a boundary away from a hold.",
     );
   }
-  tryNext(meter: number, attempts = 8): GeneratedChart {
+  tryNext(meter: number, original?: GeneratedChart, attempts = 8): GeneratedChart {
     const seed = (this.seeds.get(meter) ?? 0) + 1;
     this.seeds.set(meter, seed);
     const batch = this.render(meter, seed);
@@ -106,10 +106,10 @@ export class Variations {
     const next = batch.charts[0];
     const current = this.charts.find((c) => c.meter === meter);
     if (current) {
-      if (this.repeated(next, current) && attempts > 1)
-        return this.tryNext(meter, attempts - 1);
-      if (this.repeated(next, current))
+      if (this.repeated(next, current) || (original && this.repeated(next, original))) {
+        if (attempts > 1) return this.tryNext(meter, original, attempts - 1);
         throw new Error("This variation repeats the same steps. Try again.");
+      }
       this.candidate = next;
     } else {
       this.charts = [...this.charts, next].sort((a, b) => a.meter - b.meter);

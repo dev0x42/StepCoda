@@ -18,6 +18,11 @@ export function sameCell(a: Cell, b: Cell) {
   return a.lane === b.lane && a.beat === b.beat;
 }
 
+// Leave draggable margins even in narrow comparison panes.
+export function gridLeft(width: number) {
+  return Math.max((width - 4 * 78) / 2, Math.min(44, width * 0.16));
+}
+
 // Edit keeps subdivisions equally spaced even when the song speeds up.
 // Convert between time and beats only at the playhead and song boundaries.
 export function layout(
@@ -32,9 +37,11 @@ export function layout(
   const end = beatAtTime(grid, duration);
   const row = height / 16;
   const span = step * 16;
-  const top = Math.max(-step, Math.min(now - step * 4, end - span + step));
-  const laneWidth = Math.min(78, (width - 88) / 4);
-  const left = (width - laneWidth * 4) / 2;
+  // Keep the playhead four rows down, including at the ends. Audio before
+  // beat zero shares the first grid position so the first notes stay visible.
+  const top = Math.max(0, now) - step * 4;
+  const left = gridLeft(width);
+  const laneWidth = (width - 2 * left) / 4;
   const x = (lane: number) => left + (lane + 0.5) * laneWidth;
   const y = (beat: number) => ((beat - top) * height) / span;
   function cell(px: number, py: number, resolution = step): Cell | undefined {

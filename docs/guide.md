@@ -72,7 +72,7 @@ In the chart studio, expand **Chart settings** above **Preview meter** to change
 | See which foot lands or practice a tricky passage | **Chart inspector** |
 | Check how often a pattern appears or find the longest run | **Pattern counts & stamina** |
 
-On a generated chart, a reroll takes effect immediately. **Reroll loop** opens both versions side by side. After a whole-meter reroll, choose **Compare** to [check both versions](#reroll-and-compare). A review bar appears for charts marked as edited, imported steps and previews of a new chart set. If you try a blocked action, the bar highlights the choices again.
+On a generated chart, a reroll takes effect immediately. Both **Reroll loop** and a whole-meter reroll open [both versions side by side](#reroll-and-compare). A review bar appears for charts marked as edited, imported steps and previews of a new chart set. If you try a blocked action, the bar highlights the choices again.
 
 ## Review song sections
 
@@ -118,7 +118,7 @@ The automatic folder scan runs with `npm run dev` or `npm run preview` on localh
 
 ## Edit, Play and Create
 
-Open a recording and generate charts, or reopen a saved project. The chart opens in **Edit**. Press ▶ to watch. Press Pause or grab the moving lanes to bring back the editable grid. A click to pause leaves the notes unchanged. Drag either margin to scrub. Switch to **Play** for keyboard or dance pad scoring or **Create** to record a section. Switching modes pauses at the current song time. Resolve any pending variation or chart set comparison before editing. The demo and ZIP preview are read-only.
+Open a recording and generate charts, or reopen a saved project. The chart opens in **Edit**. Press ▶ to watch. Press Pause or grab the moving lanes to bring back the editable grid. A click to pause leaves the notes unchanged. Drag either margin to scrub. The grid starts at beat zero. Use the song slider to cue audio before that beat. Press Escape during a drag to return to where you started. Switch to **Play** for keyboard or dance pad scoring or **Create** to record a section. Switching modes pauses at the current song time. Resolve any pending variation or chart set comparison before editing. The demo and ZIP preview are read-only.
 
 - **Add a tap** by clicking an empty cell or dragging a palette arrow to the desired lane. Clicking a palette button places that direction at the cursor's beat.
 - **Move an arrow** by dragging its head up or down in time or across lanes. The preview shows the snapped direction, beat and subdivision. Drop outside the grid or press Escape during a drag to cancel. Moving an existing hold preserves its length in beats, even across a tempo change.
@@ -221,10 +221,10 @@ Seek to a practice start and choose **Retry** to return there. **↶ 10 s** move
 1. In the player, move the playhead to the beginning of a phrase and choose **Loop Start**. Move to the first beat after the phrase and choose **Loop End**. The marks snap to the beat or song edge. **IN** and **OUT** appear on the scrolling grid.
 2. Choose **Play loop**. Each pass includes up to one second of lead-in. Keyboard practice resets each pass and scores only heads inside the marks. **Retry** restarts from the lead-in. **End repeat** lets playback continue. Seeking outside the loop also ends repetition. **Loop Clear** removes the marks.
 3. Choose **Reroll loop** beside the meter’s **Reroll** button. This also works after **Song sections → Loop section**. The player jumps to the first marked beat and shows **Previous** on the left and **New** on the right. Rings on the left show steps that went away. Rings on the right show their replacements. A hold with a different release time can have a ring on both sides.
-4. Look for three buttons above the arrows. They briefly highlight when they appear, unless you prefer reduced motion. **Reroll loop** (amber) tries another version on the right. Each retry returns to the start. **Use previous** (blue) restores the original. **Use new** (green) keeps the latest version.
-5. Either choice hides **Compare** for this meter until the next successful reroll. Earlier **Undo** entries remain available. On a generated chart you can save the new steps immediately. Escape works like **Use new**, and one **Undo** for the meter reverses the entire series of retries. Clearing or changing the marks closes the side-by-side view.
+4. Look for three buttons above the arrows. A red glow pulses around the choices. The glow stays steady with reduced motion. **Reroll loop** (amber) tries another version on the right. Each retry returns to the start. **Use previous** (blue) keeps the left version. **Use new** (green) keeps the right version.
+5. Either choice hides **Compare** for this meter until the next successful reroll. Earlier **Undo** entries remain available. On a generated chart you can save the new steps immediately until you start editing a comparison grid. Escape works like **Use new**, and one **Undo** for the meter reverses the entire series of retries. Clearing or changing the marks closes the side-by-side view.
 
-**Edited and imported charts.** The original stays in place until you choose **Use new**. **Use previous** discards the proposal. **Single view** or Escape leaves the choice open so you can switch between **A · Current** and **B · New**, or choose **Alternate each pass** while looping. Choose **Compare side by side** to see both again.
+**Edited and imported charts.** Look for **Review loop changes** directly below **Single view** in the player. Choose either version to keep its steps, including edits you made on that side. Before editing the comparison grids, **Single view** or Escape moves the choices to the top of the editor. You can switch between **A · Current** and **B · New**, or choose **Alternate each pass** while looping. Choose **Compare side by side** to see both again.
 
 A section includes the start beat and excludes the end beat. Only that meter can change. Holds that reach across either mark stay intact. Check manual edits inside the section before accepting. If no valid alternative fits, try a longer passage or move a mark away from a hold. Loop marks stay available when you switch modes or meters.
 
@@ -261,12 +261,16 @@ Leave **Follow Recommendations** on for automatic generation. To customize a son
 
 ## Reroll and compare
 
-1. Choose **Reroll 7** under **Preview meter** to replace the unlocked steps on meter 7. The chart opens in **Edit** at the same song position. You can edit, save, export or reroll again immediately. Other meters keep their steps.
-2. Choose **Compare** to see **Previous** on the left and **Current** on the right. Press **Play** or drag the position slider to move both charts together. When paused, scroll over either panel to step through the song. Rings mark added, removed or moved arrows and holds with changed lengths. Orange bands mark locked beats.
-3. **Close comparison** or Escape leaves the current chart in place. **Use previous** does the same thing as **Undo 7**. Each undo goes back one whole-meter reroll or one [loop comparison](#loop-compare-and-bookmark-a-passage), including its retries. The separate **Undo** beside the arrow palette reverses individual edits. History lasts for the current session.
-4. If a new lock would be violated by restoring the previous steps, the restore action is unavailable. Unlock the affected beats before trying again.
+1. Choose **Reroll 7** to replace the unlocked steps on meter 7, even if a loop is marked. **Previous** and **New** open at the current song position. To change only the marked passage, choose [Reroll loop](#loop-compare-and-bookmark-a-passage) instead.
+2. Press **Play** to watch both charts together. In the center gap or either outer margin, drag up to go later in the song or down to go back. Grabbing a moving chart pauses playback. You can also use the position slider or scroll over a paused chart. Rings mark changed arrows and holds. Orange bands mark locked beats.
+3. **Reroll 7** above the arrows replaces only the right side. **Use previous** keeps the left version. **Use new** keeps the right version. Both choices return to Edit and hide Compare. On a generated chart, Escape also keeps the new version. Saving and exporting remain available until you edit a comparison grid.
+4. **Undo 7** reverses a whole comparison, including all its retries. The separate **Undo** beside the arrow palette reverses individual edits. A lock that would be violated prevents restoring an older chart. Undo history lasts for the current session.
 
-StepCoda asks before replacing a chart marked as edited, including an imported chart. **Compare side by side** shows **Current** and **Proposed**. You can also use **View current** and **View new** for a whole-meter proposal. **Keep new steps** accepts the proposal and **Discard** keeps your chart. A and B identify versions during review, independent of the letters in **Song sections**.
+**Edit either side.** Pause and click an empty cell in either grid to add an arrow. The light green line under the heading shows which side the palette and note Undo and Redo control. Drag a note to move it or use the handle for a hold. A ring marks a difference. Place a matching arrow on the other side and the ring disappears. Locked beats stay protected.
+
+Choose **Use previous** or **Use new** to keep that side’s edits and resume saving. A successful retry clears temporary edits from both sides without asking. The next attempt uses the chart you started with. During a protected review, choose a side or undo your comparison edits before switching to single view.
+
+**Edited and imported charts.** The meter review appears directly below **Single view**, in the same place as the loop review. StepCoda waits for you to choose a version before replacing your work. **Single view** or Escape keeps the choice open. Use **View current** and **View new** to check one version at a time, then **Compare side by side** to see both. A and B identify versions during review, independent of the letters in **Song sections**.
 
 The difficulty guides compare active length, speed and recovery in [meter 7](meters/7.md), [meter 8](meters/8.md), [meter 9](meters/9.md) and [meter 10](meters/10.md).
 

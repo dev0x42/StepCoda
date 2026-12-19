@@ -9,7 +9,8 @@ export function reviewBar(editor: HTMLElement) {
   let active: Review | undefined;
   let timer: number | undefined;
   function highlight() {
-    if (bar.getBoundingClientRect().bottom > window.innerHeight)
+    const rect = bar.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > window.innerHeight)
       bar.scrollIntoView({ block: "nearest" });
     bar.classList.add("attention");
     window.clearTimeout(timer);
@@ -31,9 +32,11 @@ export function reviewBar(editor: HTMLElement) {
       if (hit) highlight();
     }
   }
-  const resize = new ResizeObserver(() => {
-    editor.style.setProperty("--decision-height", bar.offsetHeight + "px");
-  });
+  function syncHeight() {
+    const stickyHeight = bar.parentElement === editor ? bar.offsetHeight : 0;
+    editor.style.setProperty("--decision-height", stickyHeight + "px");
+  }
+  const resize = new ResizeObserver(syncHeight);
   resize.observe(bar);
   editor.addEventListener("pointerdown", remind, true);
   function update(next?: Review) {
@@ -48,6 +51,14 @@ export function reviewBar(editor: HTMLElement) {
   }
   return {
     update,
+    // Both reroll comparisons keep the decision with the grids. Restore the
+    // sticky bar before hiding the comparison so single view can still use it.
+    placeRerollReview(singleView?: HTMLElement) {
+      if (active !== "loop" && active !== "chart") return;
+      if (singleView) singleView.after(bar);
+      else if (bar.parentElement !== editor) editor.prepend(bar);
+      syncHeight();
+    },
     dispose() {
       update();
       editor.removeEventListener("pointerdown", remind, true);

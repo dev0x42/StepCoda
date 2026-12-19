@@ -206,8 +206,7 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
 }
 #decision.attention { border-color: #bc6b16; background: #ffedc3; }
 @media (prefers-reduced-motion: no-preference) {
-  #decision.attention :is(#keep,#discard,#keep-set,#revert,#reroll-loop),
-  #compare-tools:has(#reroll-loop) button {
+  #decision.attention:not(:has(:is(#reroll, #reroll-loop))) :is(#keep,#discard,#keep-set,#revert) {
     animation: decision-cue 650ms ease-out 2;
   }
   @keyframes decision-cue {
@@ -242,7 +241,29 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   gap: 8px;
   padding: 12px;
 }
-#editor #compare-tools button {
+#compare-tools > #decision {
+  position: static;
+  flex: 0 0 100%;
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
+  margin: 0;
+}
+#compare-tools #compare {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px;
+}
+#compare-tools .decision-actions {
+  display: flex;
+  flex: auto;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#compare-tools .decision-actions button { flex: 1 1 108px; }
+#compare-tools .decision-actions #roll-feedback { flex-basis: 100%; }
+#editor #compare-tools > button {
   font-size: 13px;
   padding: 8px;
   flex: 1;
@@ -254,31 +275,51 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   background: #cfef9e;
   color: #162b21;
 }
-#editor:has(#compare-tools #reroll-loop) #roll-actions,
-#editor:has(#decision #reroll-loop) .passages .comparison { display: none; }
-#editor #compare-tools #roll-feedback { flex-basis: 100%; color: #ffd6a6; }
-#editor #decision :is(#reroll-loop, #roll-feedback) { grid-column: 1 / -1; }
-#editor #decision #reroll-loop { grid-row: 2; }
+#editor:has(#compare-tools :is(#reroll, #reroll-loop)) #roll-actions,
+#editor:has(#decision :is(#reroll, #reroll-loop)) .passages .comparison { display: none; }
+#editor #compare-tools > #roll-feedback { flex-basis: 100%; color: #ffd6a6; }
+#editor #decision :is(#reroll, #reroll-loop, #roll-feedback) { grid-column: 1 / -1; }
+#editor #decision :is(#reroll, #reroll-loop) { grid-row: 2; }
 #editor #decision #roll-feedback { grid-row: 3; }
-#editor #compare-tools:has(#reroll-loop) button {
+#editor #compare-tools:has(> :is(#reroll, #reroll-loop)) > button {
   flex-basis: auto;
   white-space: nowrap;
 }
-/* Keep each loop action recognizable in the player and the protected review bar. */
-#editor :is(#compare-tools, #decision):has(#reroll-loop) :is(#use-previous, #discard) {
+/* Keep each reroll action recognizable in the player and the protected review bar. */
+#editor :is(#compare-tools, #decision .decision-actions):has(> :is(#reroll, #reroll-loop)) > :is(#use-previous, #discard) {
   background: #cce7fa;
   border-color: #6298b9;
   color: #173b55;
 }
-#editor :is(#compare-tools, #decision):has(#reroll-loop) :is(#close-comparison, #keep) {
+#editor :is(#compare-tools, #decision .decision-actions):has(> :is(#reroll, #reroll-loop)) > :is(#close-comparison, #keep) {
   background: #cfef9e;
   border-color: #75a14d;
   color: #193b26;
 }
-#editor :is(#compare-tools, #decision) #reroll-loop {
+#editor :is(#compare-tools, #decision) :is(#reroll, #reroll-loop) {
   background: #ffda9c;
   border-color: #c18336;
   color: #56320b;
+}
+:is(#compare-tools, #decision .decision-actions):has(> :is(#reroll, #reroll-loop)) > button {
+  --reroll-glow: #ff4747;
+  box-shadow: 0 0 0 1px var(--reroll-glow),
+    0 0 9px 2px color-mix(in srgb, var(--reroll-glow) 55%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#compare-tools, #decision .decision-actions):has(> :is(#reroll, #reroll-loop)) > button {
+    animation: reroll-glow 2.4s ease-in-out infinite;
+  }
+  @keyframes reroll-glow {
+    0%, 100% {
+      box-shadow: 0 0 0 0 transparent,
+        0 0 4px color-mix(in srgb, var(--reroll-glow) 20%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 0 2px var(--reroll-glow),
+        0 0 12px 3px color-mix(in srgb, var(--reroll-glow) 75%, transparent);
+    }
+  }
 }
 #comparison-key { flex-basis: 100%; font-size: 13px; color: #e3edda; }
 #split-preview {
@@ -289,6 +330,11 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   background: #20372e;
 }
 #split-preview:not([hidden]) ~ #generated { display: none; }
+#split-preview canvas { cursor: crosshair; touch-action: none; outline-offset: -3px; }
+#split-preview canvas.pan-area { cursor: grab; }
+#split-preview canvas.dragging { cursor: grabbing; }
+#split-preview canvas.resizing { cursor: ns-resize; }
+#split-preview .active-grid { box-shadow: inset 0 -3px #cfef9e; }
 #split-preview > div { display: flex; flex-direction: column; }
 #split-preview > div + div { border-left: 1px solid #6a8777; }
 #split-preview strong {

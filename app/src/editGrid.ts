@@ -7,7 +7,7 @@ export function drawGrid(
   canvas: HTMLCanvasElement,
   geom: ReturnType<typeof layout>,
   notes: Step[],
-  cursor: Cell,
+  cursor: Cell | undefined,
   selected?: Step,
   ghost?: Cell,
   release?: number,
@@ -15,6 +15,7 @@ export function drawGrid(
   locks: BeatRange[] = [],
   showFeet = false,
   inferred = false,
+  changes?: ReadonlySet<Step>,
 ) {
   const { width, height, top, laneWidth, left, x, y, end, now, step, row } =
     geom;
@@ -131,12 +132,20 @@ export function drawGrid(
     if (resizing && note === selected) continue;
     if ((note.endBeat ?? note.beat) < top - 0.25) continue;
     ctx.globalAlpha = note === selected && ghost ? 0.35 : 1;
+    if (changes?.has(note)) {
+      ctx.beginPath();
+      ctx.arc(x(note.lane), y(note.beat), size * 0.58, 0, Math.PI * 2);
+      ctx.strokeStyle = "#f5ffbc";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     head(note, note.endBeat);
     if (showFeet)
       contactLabel(ctx, x(note.lane), y(note.beat), laneWidth, note.foot, inferred);
   }
   ctx.globalAlpha = 1;
   if (resizing && preview) head(preview, preview.endBeat);
+  if (!cursor) return;
   const mark = ghost ?? selected ?? cursor;
   ctx.strokeStyle = selected && !ghost ? "#ffffff" : division(mark.beat).color;
   ctx.lineWidth = 2;

@@ -24,6 +24,7 @@ interface Host {
   duration: number;
   seek: (seconds: number, keepCursor?: boolean) => void;
   locks: () => BeatRange[];
+  changes: () => ReadonlySet<Step> | undefined;
   showFeet: () => boolean;
   marks: () => { start?: number; end?: number };
   onSnap?: () => void;
@@ -35,7 +36,8 @@ interface Host {
 export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   const get = (id: string) => document.getElementById(id)!;
   const button = (id: string) => get(id) as HTMLButtonElement;
-  const player = canvas.closest(".player")!;
+  const main = canvas;
+  const player = canvas.closest<HTMLElement>(".player")!;
   const message = get("edit-message");
   const readout = get("edit-readout");
   const snapControl = get("snap-step") as HTMLSelectElement;
@@ -54,9 +56,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
         id: number;
         pan?: {
           y: number;
-          beat: number;
           seconds: number;
-          beatsPerPixel: number;
         };
         source?: Step;
         paletteLane?: Lane;
@@ -148,6 +148,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       host.locks(),
       host.showFeet(),
       chart.version === "import",
+      host.changes(),
     );
   }
   function present(active: boolean) {
@@ -158,7 +159,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
         !active;
     player.classList.toggle("editing", active);
     canvas.tabIndex = active ? 0 : -1;
-    canvas.setAttribute(
+    if (canvas === main) canvas.setAttribute(
       "aria-label",
       active
         ? "Arrow grid. Enter adds or selects. Arrow keys move."
@@ -270,9 +271,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
         id: e.pointerId,
         pan: {
           y: e.clientY,
-          beat: g.now,
           seconds: host.position(),
-          beatsPerPixel: g.span / g.height,
         },
       };
       canvas.classList.remove("resizing");
@@ -322,10 +321,14 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   function updateDrag(e: PointerEvent) {
     if (!drag) return;
     if (drag.pan) {
-      const { beat, y, beatsPerPixel } = drag.pan;
-      const { end } = geometry();
-      const next = Math.min(end, beat + (y - e.clientY) * beatsPerPixel);
-      const seconds = Math.max(0, timeAtBeat(host.grid(), next));
+      // Work from the last visible position. A drag past either boundary
+      // shouldn't have to travel back through the overshoot to move again.
+      const dy = drag.pan.y - e.clientY;
+      if (!dy) return;
+      drag.pan.y = e.clientY;
+      const { now, end, span, height } = geometry();
+      const next = Math.min(end, Math.max(0, now) + dy * span / height);
+      const seconds = next < 0 ? 0 : Math.max(0, timeAtBeat(host.grid(), next));
       if (Math.abs(seconds - host.position()) > 1e-6) {
         moveCursorTo(next, end);
         host.seek(seconds, true);
@@ -347,20 +350,21 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
         ? drag.source : cell;
     }
   }
-  function cancelDrag() {
+  function cancelDrag(restorePosition = false) {
     const pan = drag?.pan;
     drag = undefined;
     canvas.classList.remove("dragging", "resizing");
-    if (pan) return host.seek(pan.seconds);
+    // Only Escape rewinds a pan. Browser interruptions keep the last seek.
+    if (pan && restorePosition) return host.seek(pan.seconds);
     paint();
   }
-  canvas.addEventListener("pointerdown", (e) => start(e), {
+  player.addEventListener("pointerdown", (e) => { if (e.target === canvas) start(e); }, {
     signal: events.signal,
   });
-  canvas.addEventListener(
+  player.addEventListener(
     "pointermove",
     (e) => {
-      if (!editing) return;
+      if (!editing || e.target !== canvas) return;
       if (!drag) {
         const { handle, margin } = point(e);
         canvas.classList.toggle("resizing", !!handle);
@@ -373,7 +377,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     },
     { signal: events.signal },
   );
-  canvas.addEventListener(
+  player.addEventListener(
     "pointerup",
     (e) => {
       if (drag?.id !== e.pointerId) return;
@@ -397,10 +401,10 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     },
     { signal: events.signal },
   );
-  for (const name of ["pointercancel", "lostpointercapture"])
-    on(canvas, name, () => {
-      if (drag) cancelDrag();
-    });
+  for (const name of ["pointercancel", "lostpointercapture"] as const)
+    player.addEventListener(name, (event) => {
+      if (drag?.id === event.pointerId && event.target === canvas) cancelDrag();
+    }, { signal: events.signal });
   on(window, "blur", () => {
     if (drag) cancelDrag();
   });
@@ -438,7 +442,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       ),
     );
   }
-  canvas.addEventListener(
+  main.addEventListener(
     "wheel",
     (e) => {
       if (!editing || drag || !e.deltaY) return;
@@ -515,7 +519,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       if (!editing) return;
       if (e.key === "Escape" && drag) {
         e.preventDefault();
-        cancelDrag();
+        cancelDrag(true);
         return;
       }
       if (e.target !== canvas && !get("edit-tools").contains(e.target as Node))
@@ -563,8 +567,14 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     seek() {
       if (editing) reset();
     },
-    setActive(active: boolean) {
-      if (active !== editing) present(active);
+    setActive(active: boolean, target = main) {
+      if (canvas !== target) {
+        canvas.classList.remove("resizing", "dragging", "pan-area");
+        canvas.removeAttribute("aria-describedby");
+        if (canvas === main) canvas.tabIndex = -1;
+        canvas = target;
+        present(active);
+      } else if (active !== editing) present(active);
     },
     dispose() {
       events.abort();

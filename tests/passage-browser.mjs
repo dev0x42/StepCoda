@@ -9,17 +9,22 @@ export async function testPassages(page) {
   const tool = (name) => page.locator("#editor .passages ." + name);
   const click = (id) => el(id).click();
   const pos = async () => Number(await el("position").inputValue());
-  async function checkChoices(container, reduced) {
+  async function checkChoices(container, reduced, action = "Reroll loop") {
     const buttons = el(container + " button:visible");
-    assert.deepEqual(await buttons.allTextContents(), ["Use previous", "Use new", "Reroll loop"]);
+    assert.deepEqual(await buttons.allTextContents(), ["Use previous", "Use new", action]);
     const styles = await buttons.evaluateAll(nodes => nodes.map(node => ({
       color: getComputedStyle(node).backgroundColor,
-      cues: node.getAnimations().map(a => a.effect.getComputedTiming().endTime),
+      glow: getComputedStyle(node).boxShadow,
+      cues: node.getAnimations().map(a => {
+        const { duration, iterations } = a.effect.getTiming();
+        return { duration, repeats: iterations === Infinity };
+      }),
     })));
     assert.equal(new Set(styles.map(s => s.color)).size, 3);
-    for (const { cues } of styles) {
+    for (const { cues, glow } of styles) {
+      assert.notEqual(glow, "none");
       if (reduced) assert.deepEqual(cues, []);
-      else assert(cues.some(ms => ms > 0 && ms <= 1500));
+      else assert(cues.some(cue => cue.repeats && cue.duration >= 2000));
     }
     return styles.map(s => s.color);
   }
@@ -106,6 +111,7 @@ export async function testPassages(page) {
   assert.notDeepEqual((await save()).accepted.charts, first);
   await click("use-previous");
   assert(await el("edit-tools").isVisible());
+  assert.equal(await reroll.evaluate(b => b.getAnimations().length), 0);
   assert(await el("compare-steps").isHidden());
   assert.deepEqual((await save()).accepted.charts, original.accepted.charts);
   assert(await el("undo-chart").isHidden());
@@ -125,14 +131,17 @@ export async function testPassages(page) {
   assert.deepEqual((await save()).accepted.charts, kept);
   await el("available").locator('input[value="7"]').check();
   await click("reroll");
-  assert(await el("compare-steps").isVisible());
+  assert.deepEqual(await checkChoices("compare-tools", true, "Reroll 7"), colors);
+  await click("close-comparison");
+  assert(await el("compare-steps").isHidden());
   await click("undo-chart");
   await el("available").locator('input[value="9"]').check();
   assert(await el("compare-steps").isHidden());
   await click("undo-chart");
   assert.deepEqual((await save()).accepted.charts, original.accepted.charts);
   await click("reroll");
-  assert(await el("compare-steps").isVisible());
+  assert.deepEqual(await checkChoices("compare-tools", true, "Reroll 9"), colors);
+  await click("use-previous");
 
   // Exercise the protected replacement flow for a chart with manual edits.
   const edited = structuredClone(marked);
@@ -156,9 +165,23 @@ export async function testPassages(page) {
   assert.equal(await el("discard").innerText(), "Use previous");
   assert(await el("decision #reroll-loop").isVisible());
   assert.deepEqual(await checkChoices("decision", true), colors);
-  const splitBox = await el("split-preview").boundingBox();
-  const sticky = await el("decision").boundingBox();
-  assert(splitBox.y >= sticky.y + sticky.height && splitBox.y < 500);
+  async function checkLoopReview() {
+    const toggle = await el("close-comparison").boundingBox();
+    const panel = await el("decision").boundingBox();
+    const grid = await el("split-preview").boundingBox();
+    const gap = panel.y - (toggle.y + toggle.height);
+    assert(gap >= 0 && gap <= 12, "Loop review sits directly below Single view");
+    assert(panel.x >= grid.x && panel.x + panel.width <= grid.x + grid.width);
+    assert(toggle.y >= 0 && panel.y + panel.height <= grid.y && grid.y < 500);
+    assert.equal(await el("close-comparison").evaluate(b => b.getAnimations().length), 0);
+  }
+  await checkLoopReview();
+  const saveButton = el("save-project");
+  await saveButton.evaluate(b => b.scrollIntoView({ block: "center" }));
+  const box = await saveButton.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const review = await el("decision").boundingBox();
+  assert(review.y >= 0 && review.y + review.height <= page.viewportSize().height + 1, "Save brings the loop choices into view");
   await page.setViewportSize({width:1120,height:850});
   await page.emulateMedia({ reducedMotion: "no-preference" });
   assert(await el("save-project").isDisabled());
@@ -167,6 +190,7 @@ export async function testPassages(page) {
   for (let i = 0; i < 2; i++) {
     const prior = await el("compare-label").innerText();
     await reroll.click();
+    await checkLoopReview();
     assert.notEqual(await el("compare-label").innerText(), prior);
     assert.equal(await pos(), 6);
     assert(await el("split-preview").isVisible());
@@ -175,6 +199,11 @@ export async function testPassages(page) {
   }
   await page.keyboard.press("Escape");
   assert(await el("split-preview").isHidden());
+  assert(await el("compare-proposal").isVisible());
+  await click("compare-proposal");
+  await checkLoopReview();
+  await click("close-comparison");
+  assert(await el("decision").isVisible());
   assert(await el("save-project").isDisabled());
   await tool("a").click();
   assert.equal(await pos(), 8.5);
@@ -182,7 +211,7 @@ export async function testPassages(page) {
   assert.equal(await pos(), 8.5);
   await click("discard");
   assert.deepEqual((await save()).accepted.charts, original.accepted.charts);
-  assert.equal(await el("discard").textContent(), "Discard");
+  assert(await el("compare-steps").isHidden());
   await reroll.click();
   assert.deepEqual(await checkChoices("decision", false), colors);
   await page.emulateMedia({ reducedMotion: null });

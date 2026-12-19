@@ -89,6 +89,8 @@ export async function testProject(page, track) {
     await find("#reroll").press("Enter");
     await focus("#reroll");
     assert.ok(await find("#save-project").isEnabled());
+    await press("Escape");
+    await focus("#reroll");
     await press("Tab");
     await focus("#undo-chart");
   } else {

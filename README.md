@@ -1,6 +1,6 @@
 # StepCoda
 
-Turn an MP3 into a four-arrow dance chart for **StepMania 5** or **ITGmania**. Generate a few difficulties, try the chorus on your keyboard and record your own steps where you want the song to feel different.
+Turn an MP3, OGG or WAV recording into a four-arrow dance chart for **StepMania 5** or **ITGmania**. Generate a few difficulties, try the chorus on your keyboard and record your own steps where you want the song to feel different.
 
 ## [Open StepCoda in your browser →](https://dev0x42.github.io/StepCoda/)
 
@@ -14,9 +14,9 @@ For offline use, download the single HTML file and open it in Chrome.
 
 ## Make your first chart
 
-1. [Open StepCoda](https://dev0x42.github.io/StepCoda/) and choose **Generate demo steps**. Try the 16-second original song *Signal Relay*, or choose **Open MP3** for your own music.
+1. [Open StepCoda](https://dev0x42.github.io/StepCoda/) and choose **Generate demo steps**. Try the 16-second original song *Signal Relay*, or choose **Open audio** for your own music. To edit an existing SM or SSC file, choose [Import chart](docs/guide.md#import-existing-charts).
 2. Pick a meter, press **Play** and listen. Use **Chart settings** to adjust the beat or choose any combination of **Classic 1–10** or **Modern 1–19** difficulties. Loop a tricky part, [reroll and compare steps side by side](docs/guide.md#reroll-and-compare) or record a take with the arrow keys.
-3. Choose **Download ZIP**, extract it into your game's `Songs/` folder and reload songs. Choose **Save project** as well if you'd like to edit it later. Keep the original MP3 alongside your project.
+3. Choose **Download ZIP**, extract it into your game's `Songs/` folder and reload songs. Choose **Save project** as well if you'd like to edit it later. Keep the original recording alongside your project.
 
 ![Editing a meter 9 chart for Signal Relay with colour-coded arrows and the 1/16 grid](docs/screenshots/editor.png)
 

@@ -15,6 +15,8 @@ interface Host {
   current: () => GeneratedChart;
   step: () => GridStep;
   ready: () => boolean;
+  blocked: () => boolean;
+  beforeTake: () => void;
   lock: (locked: boolean) => void;
   refresh: () => void;
   exit: (original: GeneratedChart, saved?: GeneratedChart) => void;
@@ -68,13 +70,15 @@ export function recorder(host: Host) {
       (range
         ? " · " + ((range.end - range.start) / player.rate).toFixed(2) + " s"
         : "");
-    record.disabled = !range || !host.ready();
+    record.disabled = !range || !host.ready() || host.blocked();
     record.hidden = !!take;
     offset.disabled = !!take;
     replay.hidden = save.hidden = !draft;
     revert.hidden = !take;
     if (!take) {
-      status.textContent = range
+      status.textContent = host.blocked()
+        ? "This loop touches a lock or a protected hold. Move the marks or unlock it in Edit."
+        : range
         ? "Listen for up to eight beats. Play ← ↓ ↑ → from Loop Start. Hold for one beat or more. Positive offset compensates for late keys."
         : "Set Loop Start and Loop End to record.";
     } else if (!draft) {
@@ -121,8 +125,9 @@ export function recorder(host: Host) {
   let countSeconds = 1.5;
   async function begin() {
     const range = passages.range;
-    if (!range || !host.ready()) return;
+    if (!range || !host.ready() || host.blocked()) return;
     try {
+      host.beforeTake();
       const original = host.current();
       take = capture(
         original,

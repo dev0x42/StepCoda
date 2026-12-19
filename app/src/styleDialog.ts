@@ -128,7 +128,7 @@ export function showStyles(
       (operation
         ? "Saving leaves your current settings alone."
         : pack
-          ? "Applies to future MP3s. Queued songs and existing charts stay as they are."
+          ? "Applies to future recordings. Queued songs and existing charts stay as they are."
           : "Only generation settings change. Review new steps before replacing any chart.");
   }
   function browse(preferred?: Preset) {

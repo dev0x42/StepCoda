@@ -71,3 +71,20 @@
   min-width: 0;
   max-width: 100%;
 }
+
+/* Keep the grid in view until the player marks a loop. */
+.passages.unmarked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.passages.unmarked :is(.marks, .feedback, .bounds) {
+  flex-basis: 100%;
+}
+.passages.unmarked .bounds {
+  order: 1;
+  margin: 0;
+}
+.passages.unmarked :is(.feedback, .marks) { order: 2; }
+.passages .feedback:empty { display: none; }

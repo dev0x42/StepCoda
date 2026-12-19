@@ -1,0 +1,100 @@
+.pad {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.pad summary {
+  color: #daefc4;
+  padding: 6px 0;
+}
+.pad label {
+  margin: 6px 0;
+}
+.pad select {
+  min-width: 0;
+  max-width: 80%;
+  padding: 6px;
+  border: 1px solid #749181;
+  border-radius: 6px;
+  background: #20372e;
+  color: inherit;
+  font: inherit;
+}
+.pad p {
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+  line-height: 1.45;
+}
+.panels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+:is(#editor,#preview) .practice .panels button:not(#listen) {
+  display: grid;
+  gap: 3px;
+  padding: 6px 2px;
+  font-weight: 600;
+}
+.panels strong { font-size: 22px; }
+.panels span { font-size: 11px; overflow-wrap: anywhere; }
+:is(#editor,#preview) .practice .panels button[data-down=true]:not(#listen) {
+  color: #152d22;
+  background: #d4fa99;
+}
+.panels button[aria-pressed=true] { outline: 2px solid #ffb476; }
+.pad-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.calibration {
+  margin-top: 10px;
+  border-top: 1px solid #415e51;
+  padding-top: 10px;
+}
+.calibration strong {
+  display: block;
+  background: #0f241d;
+  color: #d6f3b0;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 18px;
+  text-align: center;
+}
+.calibration .beat {
+  background: #d6f3b0;
+  color: #10271e;
+}
+.lane-results {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.lane-results span {
+  background: #203b32;
+  color: #d9ebdd;
+  border-radius: 6px;
+  min-height: 43px;
+  display: grid;
+  align-content: center;
+  line-height: 1.25;
+  font-size: clamp(12px, 1.5vw, 15px);
+}
+.lane-results small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lane-results :is([data-grade="On time"], [data-grade="Held"]) {
+  background: #d4fa99;
+  color: #153222;
+}
+.lane-results [data-grade="Early"] { color: #123447; background: #a4ddf6; }
+.lane-results [data-grade="Late"] { color: #482a17; background: #ffcb92; }
+.lane-results :is([data-grade="Miss"], [data-grade="Dropped"]) {
+  background: #ffb3a7;
+  color: #471c1b;
+}
+.pass-result:not(:empty) {
+  margin-top: 5px;
+  color: #e7efdf;
+  font-size: 13px;
+  font-weight: 500;
+}

@@ -10,6 +10,7 @@ import {
   type Cell,
   type GridStep,
 } from "./edit.ts";
+import type { BeatRange } from "./locks.ts";
 import { drawGrid } from "./editGrid.ts";
 import { describeChart } from "./project.ts";
 import type { GeneratedChart } from "./generate.ts";
@@ -22,6 +23,9 @@ interface Host {
   grid: () => Timing;
   duration: number;
   seek: (seconds: number, keepCursor?: boolean) => void;
+  locks: () => BeatRange[];
+  changes: () => ReadonlySet<Step> | undefined;
+  showFeet: () => boolean;
   marks: () => { start?: number; end?: number };
   onSnap?: () => void;
   validate?: (notes: Step[]) => void;
@@ -32,7 +36,8 @@ interface Host {
 export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   const get = (id: string) => document.getElementById(id)!;
   const button = (id: string) => get(id) as HTMLButtonElement;
-  const player = canvas.closest(".player")!;
+  const main = canvas;
+  const player = canvas.closest<HTMLElement>(".player")!;
   const message = get("edit-message");
   const readout = get("edit-readout");
   const snapControl = get("snap-step") as HTMLSelectElement;
@@ -51,9 +56,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
         id: number;
         pan?: {
           y: number;
-          beat: number;
           seconds: number;
-          beatsPerPixel: number;
         };
         source?: Step;
         paletteLane?: Lane;
@@ -127,6 +130,8 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       (release !== undefined && release > mark.beat ? " → " + release : "") +
       " · " +
       div.label;
+    const contact = host.showFeet() && !drag ? at(mark) : undefined;
+    if (contact) readout.textContent += " · " + (["Left foot", "Right foot"][contact.foot] ?? "Hand");
     readout.style.color = div.color;
     button("remove-note").disabled = !selected;
     button("undo-note").disabled = !history.canUndo;
@@ -140,6 +145,10 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       drag?.target,
       drag?.release,
       host.marks(),
+      host.locks(),
+      host.showFeet(),
+      chart.version === "import",
+      host.changes(),
     );
   }
   function present(active: boolean) {
@@ -150,7 +159,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
         !active;
     player.classList.toggle("editing", active);
     canvas.tabIndex = active ? 0 : -1;
-    canvas.setAttribute(
+    if (canvas === main) canvas.setAttribute(
       "aria-label",
       active
         ? "Arrow grid. Enter adds or selects. Arrow keys move."
@@ -206,7 +215,13 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     }
   }
   function travel(redo: boolean) {
-    const next = history.travel(chart, redo);
+    let next;
+    try {
+      next = history.travel(chart, redo, host.validate);
+    } catch (error) {
+      message.textContent = (error as Error).message;
+      return;
+    }
     if (next) {
       selected = undefined;
       message.textContent = "";
@@ -228,6 +243,21 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       handle: selected && g.handle(selected).hit(x, y),
     };
   }
+  function nearestHead(g: ReturnType<typeof layout>, x: number, y: number) {
+    const point = g.cell(x, y, 0.125);
+    if (!point) return;
+    let distance = g.row * 0.0625 / g.step;
+    let head: Step | undefined;
+    for (const note of chart.notes) {
+      if (point.lane !== note.lane) continue;
+      const d = Math.abs(g.y(note.beat) - y);
+      if (d <= distance) {
+        distance = d;
+        head = note;
+      }
+    }
+    return head;
+  }
   function start(e: PointerEvent, paletteLane?: Lane) {
     if (!editing || drag || e.button !== 0 || !e.isPrimary) return;
     const { g, x, y, cell, handle, margin } = point(e);
@@ -241,9 +271,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
         id: e.pointerId,
         pan: {
           y: e.clientY,
-          beat: g.now,
           seconds: host.position(),
-          beatsPerPixel: g.span / g.height,
         },
       };
       canvas.classList.remove("resizing");
@@ -255,9 +283,8 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
         release: selected.endBeat ?? selected.beat,
       };
     } else {
-      // A 32nd already on the chart must stay selectable on the wider grid.
-      const precise = g.cell(x, y, 0.125);
-      const head = precise && at(precise);
+      // Imported triplets and fine rows can fall between editor snap lines.
+      const head = nearestHead(g, x, y);
       const body =
         cell &&
         chart.notes.find(
@@ -294,10 +321,14 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
   function updateDrag(e: PointerEvent) {
     if (!drag) return;
     if (drag.pan) {
-      const { beat, y, beatsPerPixel } = drag.pan;
-      const { end } = geometry();
-      const next = Math.min(end, beat + (y - e.clientY) * beatsPerPixel);
-      const seconds = Math.max(0, timeAtBeat(host.grid(), next));
+      // Work from the last visible position. A drag past either boundary
+      // shouldn't have to travel back through the overshoot to move again.
+      const dy = drag.pan.y - e.clientY;
+      if (!dy) return;
+      drag.pan.y = e.clientY;
+      const { now, end, span, height } = geometry();
+      const next = Math.min(end, Math.max(0, now) + dy * span / height);
+      const seconds = next < 0 ? 0 : Math.max(0, timeAtBeat(host.grid(), next));
       if (Math.abs(seconds - host.position()) > 1e-6) {
         moveCursorTo(next, end);
         host.seek(seconds, true);
@@ -315,25 +346,25 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
             ? Math.max(n.beat, cell.beat)
             : undefined;
     } else {
-      const fine = g.cell(x, y, 0.125);
-      drag.target =
-        fine && drag.source && sameCell(fine, drag.source) ? drag.source : cell;
+      drag.target = drag.source && nearestHead(g, x, y) === drag.source
+        ? drag.source : cell;
     }
   }
-  function cancelDrag() {
+  function cancelDrag(restorePosition = false) {
     const pan = drag?.pan;
     drag = undefined;
     canvas.classList.remove("dragging", "resizing");
-    if (pan) return host.seek(pan.seconds);
+    // Only Escape rewinds a pan. Browser interruptions keep the last seek.
+    if (pan && restorePosition) return host.seek(pan.seconds);
     paint();
   }
-  canvas.addEventListener("pointerdown", (e) => start(e), {
+  player.addEventListener("pointerdown", (e) => { if (e.target === canvas) start(e); }, {
     signal: events.signal,
   });
-  canvas.addEventListener(
+  player.addEventListener(
     "pointermove",
     (e) => {
-      if (!editing) return;
+      if (!editing || e.target !== canvas) return;
       if (!drag) {
         const { handle, margin } = point(e);
         canvas.classList.toggle("resizing", !!handle);
@@ -346,7 +377,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     },
     { signal: events.signal },
   );
-  canvas.addEventListener(
+  player.addEventListener(
     "pointerup",
     (e) => {
       if (drag?.id !== e.pointerId) return;
@@ -370,10 +401,10 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     },
     { signal: events.signal },
   );
-  for (const name of ["pointercancel", "lostpointercapture"])
-    on(canvas, name, () => {
-      if (drag) cancelDrag();
-    });
+  for (const name of ["pointercancel", "lostpointercapture"] as const)
+    player.addEventListener(name, (event) => {
+      if (drag?.id === event.pointerId && event.target === canvas) cancelDrag();
+    }, { signal: events.signal });
   on(window, "blur", () => {
     if (drag) cancelDrag();
   });
@@ -411,7 +442,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       ),
     );
   }
-  canvas.addEventListener(
+  main.addEventListener(
     "wheel",
     (e) => {
       if (!editing || drag || !e.deltaY) return;
@@ -420,8 +451,14 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     },
     { passive: false, signal: events.signal },
   );
-  on(button("prev-beat"), "click", () => scroll(-1));
-  on(button("next-beat"), "click", () => scroll(1));
+  function stepBeat(direction: number) {
+    scroll(direction);
+    // The beat buttons can still be visible when the playhead is above the viewport.
+    if (canvas.getBoundingClientRect().top < 0)
+      canvas.scrollIntoView({ block: "nearest" });
+  }
+  on(button("prev-beat"), "click", () => stepBeat(-1));
+  on(button("next-beat"), "click", () => stepBeat(1));
   on(button("remove-note"), "click", () => {
     if (selected) apply(selected);
     canvas.focus({ preventScroll: true });
@@ -482,7 +519,7 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
       if (!editing) return;
       if (e.key === "Escape" && drag) {
         e.preventDefault();
-        cancelDrag();
+        cancelDrag(true);
         return;
       }
       if (e.target !== canvas && !get("edit-tools").contains(e.target as Node))
@@ -530,8 +567,14 @@ export function arrowEditor(canvas: HTMLCanvasElement, host: Host) {
     seek() {
       if (editing) reset();
     },
-    setActive(active: boolean) {
-      if (active !== editing) present(active);
+    setActive(active: boolean, target = main) {
+      if (canvas !== target) {
+        canvas.classList.remove("resizing", "dragging", "pan-area");
+        canvas.removeAttribute("aria-describedby");
+        if (canvas === main) canvas.tabIndex = -1;
+        canvas = target;
+        present(active);
+      } else if (active !== editing) present(active);
     },
     dispose() {
       events.abort();

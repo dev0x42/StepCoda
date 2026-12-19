@@ -57,6 +57,17 @@ test("grid rejects drops outside lanes or audio and keeps the intro and outro ed
     assert.deepEqual(g.cell(g.x(3), g.y(beat)), { beat, lane: 3 });
   }
 });
+test("the first and last rows follow small pans at either grid resolution", () => {
+  for (const step of [0.25, 0.125]) {
+    const at = seconds => layout(500, 480, grid, seconds, 20, step);
+    const start = at(grid.beatZero);
+    const end = at(20);
+    assert.equal(at(0).y(0), start.y(0));
+    assert.equal(start.y(0) - at(timeAtBeat(grid, step / 4)).y(0), start.row / 4);
+    const beforeEnd = at(timeAtBeat(grid, end.end - step / 4));
+    assert(Math.abs(beforeEnd.y(end.end) - end.y(end.end) - end.row / 4) < 1e-6);
+  }
+});
 test("move a hold through a BPM change and keep the free foot available for taps", () => {
   const hold = { beat: 9, endBeat: 11, foot: 0, lane: 0 };
   const notes = [

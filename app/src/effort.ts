@@ -3,6 +3,8 @@ import { timeAtBeat, type Chart, type Timing, type Note } from "./song.ts";
 // Use the same microsecond tolerance as the pattern detectors so rounding
 // at exactly 350 ms cannot split a run.
 export const fastGap = 0.350001;
+export const peakSeconds = 2;
+export const recoveryDelay = 0.5;
 
 // Count simultaneous arrows once for speed and separately for coordination.
 // A run continues while successive steps are at most 350 ms apart.
@@ -85,7 +87,7 @@ export function measureEffort(
       phrasePeak = i - phraseLeft + 1;
       moments.phrase = times[phraseLeft];
     }
-    while (now - times[left] >= 2) left++;
+    while (now - times[left] >= peakSeconds) left++;
     if (i - left + 1 > peak) {
       peak = i - left + 1;
       moments.peak = times[left];
@@ -103,7 +105,7 @@ export function measureEffort(
       longestGap = now - freeAt;
       longestGapStart = freeAt;
     }
-    if (now - freeAt > 0.5) busyStart = now;
+    if (now - freeAt > recoveryDelay) busyStart = now;
     if (now - busyStart > longestBusy) {
       longestBusy = now - busyStart;
       moments.busy = busyStart;
@@ -112,7 +114,7 @@ export function measureEffort(
       if (!heldSteps) moments.heldStep = now;
       heldSteps++;
     }
-    rest += Math.max(0, now - freeAt - 0.5);
+    rest += Math.max(0, now - freeAt - recoveryDelay);
     const lanes = rows.get(beat)!;
     for (const note of lanes) {
       const end = note.endBeat === undefined ? now : seconds(note.endBeat);

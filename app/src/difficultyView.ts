@@ -1,3 +1,4 @@
+import { offerRating, type RatingHost } from "./ratingView.ts";
 import { estimateDifficulty } from "./difficulty.ts";
 import type { Chart, Timing } from "./song.ts";
 
@@ -5,6 +6,19 @@ export function showDifficulty(
   panel: HTMLElement,
   chart: Chart,
   grid: Timing,
+  seek: (seconds: number) => void,
+  host: RatingHost,
+  comparison?: string,
+) {
+  const result = estimateDifficulty(chart, grid);
+  offerRating(panel, chart, grid, host, result,
+    () => renderDifficulty(panel, chart, result, seek, comparison));
+}
+
+function renderDifficulty(
+  panel: HTMLElement,
+  chart: Chart,
+  result: ReturnType<typeof estimateDifficulty>,
   seek: (seconds: number) => void,
   comparison?: string,
 ) {
@@ -18,7 +32,7 @@ export function showDifficulty(
     topCount,
     stats,
     rows,
-  } = estimateDifficulty(chart, grid);
+  } = result;
   const summary = document.createElement("summary");
   const reading = document.createElement("strong");
   reading.textContent =

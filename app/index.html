@@ -55,7 +55,7 @@
             <button id="save-pack">Save pack project</button>
             <p id="pack-dirty"></p>
             <p class="hint">
-              Keep your original MP3s, pictures and videos. The project saves
+              Keep your original recordings, pictures and videos. The project saves
               steps and settings separately.
             </p>
             <details id="pack-folders">
@@ -76,12 +76,12 @@
                   accept=".json,application/json"
                   hidden
                 />
-                <button id="add-mp3s">Add MP3s ↑</button>
+                <button id="add-mp3s">Add audio ↑</button>
                 <input
                   id="pack-mp3s"
                   type="file"
                   multiple
-                  accept=".mp3,audio/mpeg"
+                  accept=".mp3,.ogg,.wav"
                   hidden
                 />
               </div>
@@ -89,7 +89,7 @@
             <details id="batch-options">
               <summary id="batch-label">Generation settings</summary>
               <fieldset>
-                <legend>Starting meters for new MP3s</legend>
+                <legend>Starting meters for new recordings</legend>
                 <div class="meter-list" id="pack-meters"></div>
               </fieldset>
               <label class="recommend"
@@ -102,12 +102,12 @@
             </details>
             <div id="pack-relink" hidden>
               <p id="pack-missing"></p>
-              <button id="link-mp3s">Link MP3s</button>
+              <button id="link-mp3s">Link audio</button>
               <input
                 id="pack-links"
                 type="file"
                 multiple
-                accept=".mp3,.png,.jpg,.jpeg,.mp4,.mpg,.mpeg,.webm"
+                accept=".mp3,.ogg,.wav,.png,.jpg,.jpeg,.mp4,.mpg,.mpeg,.webm"
                 hidden
               />
             </div>
@@ -117,7 +117,7 @@
               <button id="pack-undo" hidden>Undo removal</button>
             </div>
             <p id="pack-empty">
-              Add several MP3s to generate charts one song at a time, or start
+              Add several recordings to generate charts one song at a time, or start
               with a saved song project.
             </p>
             <ol id="pack-list" aria-label="Pack songs"></ol>
@@ -177,25 +177,116 @@
               accept=".json,application/json"
               hidden
             />
+            <button id="import-chart">Import chart</button>
+            <input id="chart-file" type="file" accept=".sm,.ssc,.zip,.stepcoda" hidden />
             <button id="open-zip">Open ZIP</button>
             <input type="file" id="zip" accept="application/zip,.zip" hidden />
-            <button id="choose">
-              Open MP3 <span aria-hidden="true">↑</span>
+            <button id="choose" title="MP3, OGG or WAV">
+              Open audio <span aria-hidden="true">↑</span>
             </button>
-            <input type="file" id="file" accept="audio/mpeg,.mp3" hidden />
+            <input type="file" id="file" accept=".mp3,.ogg,.wav" hidden />
           </div>
         </div>
+        <dialog class="transfer" id="rate-chart" aria-labelledby="rate-label">
+          <form>
+            <strong>Before you see the estimates</strong>
+            <h2 id="rate-label"></h2>
+            <label>How hard did this chart feel at 100% speed?
+              <input name="rating" required type="number" min="1" step="0.1" inputmode="decimal" autofocus />
+            </label>
+            <fieldset>
+              <legend>What felt demanding? (optional)</legend>
+              <label><input type="checkbox" name="challenge" value="stamina" /> Stamina</label>
+              <label><input type="checkbox" name="challenge" value="speed" /> Speed</label>
+              <label><input type="checkbox" name="challenge" value="technique" /> Technique</label>
+            </fieldset>
+            <p class="hint">Saved only in this browser. Rating these steps again replaces your earlier rating on this scale.</p>
+            <p role="alert"></p>
+            <div class="actions">
+              <button type="button" class="cancel">Cancel</button>
+              <button type="submit" class="confirm save">Save &amp; show estimates</button>
+            </div>
+          </form>
+        </dialog>
+        <dialog class="transfer" id="rating-profile" aria-labelledby="profile-label">
+          <h2 id="profile-label">Pad profile</h2>
+          <p><b>Classic</b> · <span class="classic"></span></p>
+          <p><b>Modern</b> · <span class="modern"></span></p>
+          <p class="hint">Personal estimates need at least three other recordings on the same scale. Multiple charts from one recording share one vote.</p>
+          <details class="prediction-check">
+            <summary>Compare prediction errors</summary>
+            <p class="hint">Average gap from your ratings, in levels. Lower is closer. Each check leaves out the entire recording it predicts.</p>
+            <p class="classic-error"></p>
+            <p class="modern-error"></p>
+          </details>
+          <label><input type="checkbox" /> Show estimates automatically and skip rating</label>
+          <p class="hint">This browser stores your ratings, feedback, effort measurements and fingerprints for recordings and charts. Your profile stays out of projects and song downloads.</p>
+          <p role="status"></p>
+          <div class="actions">
+            <button class="export">Export ratings</button>
+            <button class="reset">Reset ratings</button>
+            <button class="confirm close">Done</button>
+          </div>
+          <div class="confirm-reset" hidden>
+            <p>Delete all Classic and Modern ratings in this browser?</p>
+            <div class="actions">
+              <button class="keep">Keep ratings</button>
+              <button class="erase">Delete all ratings</button>
+            </div>
+          </div>
+        </dialog>
+        <dialog class="transfer" id="import-review" aria-label="Review chart import">
+          <strong>Import chart</strong>
+          <h2></h2>
+          <p class="summary"></p>
+          <label>Rating scale
+            <select>
+              <option value="">Choose a scale…</option>
+              <option value="classic">Classic 1–10</option>
+              <option value="modern">Modern 1–19</option>
+            </select>
+          </label>
+          <label><span class="audio"></span><input type="file" accept=".mp3,.ogg,.wav" /></label>
+          <p class="hint">Keep the original steps and timing. StepCoda estimates footwork and assigns game slots by meter. Pictures and videos stay out of the import.</p>
+          <p role="alert"></p>
+          <div class="actions">
+            <button class="cancel">Cancel</button>
+            <button class="confirm">Import for editing</button>
+          </div>
+        </dialog>
+        <dialog class="transfer" id="share-review" aria-label="Share charts">
+          <strong>Share charts</strong>
+          <h2></h2>
+          <p class="summary"></p>
+          <p>The file contains the title, artist, steps, original timing, ratings and an audio fingerprint. Leave audio out so players can link their own copy with <b>Import chart</b>.</p>
+          <label><input type="checkbox" /> Include the original recording and its embedded tags. I have permission to share it.</label>
+          <p class="hint">Project settings, bookmarks, pictures and videos stay private.</p>
+          <p role="alert"></p>
+          <div class="actions">
+            <button class="cancel">Cancel</button>
+            <button class="confirm">Download .stepcoda</button>
+          </div>
+        </dialog>
+        <section id="recovery" hidden aria-label="Local recovery">
+          <strong>Recover a song</strong>
+          <select aria-label="Local snapshot"></select>
+          <div class="actions">
+            <button id="restore-local">Restore</button>
+            <button id="discard-local">Discard</button>
+          </div>
+          <p class="hint"></p>
+        </section>
         <section id="relink" hidden aria-label="Match project audio">
           <div>
             <strong id="project-name"></strong>
             <p class="hint" id="project-prompt"></p>
           </div>
           <div class="actions">
-            <button id="match">Choose matching MP3</button>
+            <button id="match">Choose matching audio</button>
             <input
               type="file"
               id="project-audio"
-              accept="audio/mpeg,.mp3"
+              accept=".mp3,.ogg,.wav"
               hidden
             />
             <button id="dismiss">Cancel project</button>
@@ -242,19 +333,21 @@
                   <legend>Preview meter</legend>
                   <div id="meters"></div>
                 </fieldset>
+                <div class="pad-ratings" id="preview-difficulty-ratings"></div>
                 <details class="difficulty" id="preview-difficulty"></details>
                 <div id="try-demo">
                   <button type="button" id="generate-demo">
                     Generate demo steps
                   </button>
                   <p class="hint">
-                    Try the editor with this song or choose <b>Open MP3</b> to
+                    Try the editor with this song or choose <b>Open audio</b> to
                     use your own music.
                   </p>
                 </div>
                 <button type="button" id="download">
                   Download song ZIP <span aria-hidden="true">↓</span>
                 </button>
+                <button id="edit-preview" hidden>Edit charts</button>
                 <p class="hint" id="preview-note">
                   Includes the MP3 and all four test charts.
                 </p>
@@ -297,6 +390,33 @@
           </details>
         </div>
         <div id="editor" hidden>
+          <section id="decision" aria-label="Review changes" hidden>
+            <div id="compare" hidden>
+              <div class="decision-copy" role="status" aria-atomic="true">
+                <strong id="compare-heading"></strong>
+                <p id="compare-label"></p>
+                <p>Choose a version before saving.</p>
+              </div>
+              <div class="decision-actions">
+                <button id="swap" aria-describedby="compare-label">View current</button>
+                <button id="again">Reroll</button>
+                <button id="compare-proposal" aria-controls="split-preview">Compare side by side</button>
+                <button id="discard">Use previous</button>
+                <button id="keep" aria-describedby="compare-label">Use new</button>
+              </div>
+            </div>
+            <div id="replace-set" hidden>
+              <div class="decision-copy" role="status" aria-atomic="true">
+                <strong>Review chart changes</strong>
+                <p id="set-label"></p>
+                <p>Switch meters to compare. Keep or discard this set to edit or save.</p>
+              </div>
+              <div class="decision-actions">
+                <button id="keep-set" aria-describedby="set-label">Keep new set</button>
+                <button id="revert">Discard changes</button>
+              </div>
+            </div>
+          </section>
           <div class="studio">
             <section class="song-card details">
               <p class="byline" id="source-label">Local MP3</p>
@@ -354,73 +474,80 @@
                 </div>
               </dl>
               <div class="generate">
-                <fieldset id="meter-settings">
-                  <legend>Meters to generate</legend>
-                  <div class="meter-list" id="requested"></div>
-                </fieldset>
-                <div id="pattern-settings">
-                  <label class="recommend"
-                    ><input id="follow" type="checkbox" checked /> Follow
-                    Recommendations</label
-                  >
-                  <div id="custom" hidden>
-                    <div id="pattern-list"></div>
+                <div id="studio-tools">
+                  <button id="back" aria-expanded="false" aria-controls="chart-settings" hidden>
+                    <span>Chart settings</span>
+                    <small>Choose meters, change patterns or fix timing</small>
+                  </button>
+                  <div id="chart-settings" hidden>
+                    <fieldset id="meter-settings">
+                      <legend>Meters to generate</legend>
+                      <p class="hint">Each meter adds a chart at that difficulty.</p>
+                      <div class="meter-list" id="requested"></div>
+                    </fieldset>
+                    <div id="pattern-settings">
+                      <label class="recommend"
+                        ><input id="follow" type="checkbox" checked /> Follow
+                        Recommendations</label
+                      >
+                      <div id="custom" hidden>
+                        <div id="pattern-list"></div>
+                      </div>
+                      <label id="regenerate-option" class="recommend" hidden>
+                        <input id="regenerate" type="checkbox" />
+                        Regenerate all selected meters
+                      </label>
+                      <p class="hint" id="impact"></p>
+                    </div>
+                    <button id="generate">Generate charts</button>
+                    <button id="cancel-settings" hidden>Cancel changes</button>
                   </div>
-                  <p class="hint" id="impact"></p>
-                </div>
-                <fieldset id="meter-preview" hidden>
-                  <legend>Preview meter</legend>
-                  <div class="meter-list" id="available"></div>
-                  <p id="chart-details" class="hint"></p>
-                  <details class="difficulty" id="difficulty"></details>
+                  <fieldset id="meter-preview" hidden>
+                    <legend>Preview meter</legend>
+                    <div class="meter-list" id="available"></div>
+                    <p id="chart-details" class="hint"></p>
+                    <p id="edit-hint" class="hint" hidden></p>
+                  </fieldset>
+                  <div id="variations" hidden>
+                    <div class="row" id="roll-actions">
+                      <button id="reroll">Reroll</button>
+                      <button id="reroll-loop" class="reroll-section" hidden>Reroll loop</button>
+                      <button id="undo-chart">Undo</button>
+                      <button id="compare-steps" aria-controls="split-preview" hidden>Compare</button>
+                    </div>
+                    <p id="roll-feedback" class="hint" role="status"></p>
+                    <button id="undo-set" hidden>Undo set change</button>
+                  </div>
+                  <div id="failed" role="status"></div>
                   <details id="pattern-report">
-                    <summary>Pattern counts</summary>
+                    <summary>Pattern counts &amp; stamina</summary>
                     <div id="counts"></div>
                     <p id="pace" class="hint"></p>
                     <div id="pace-review"></div>
                   </details>
-                  <p id="edit-hint" class="hint" hidden></p>
-                </fieldset>
-                <div id="variations" hidden>
-                  <div class="row" id="roll-actions">
-                    <button id="reroll">New variation</button>
-                    <button id="undo-chart">Undo</button>
-                  </div>
-                  <div id="compare" hidden>
-                    <p id="compare-label" class="hint"></p>
-                    <div class="row">
-                      <button id="swap">View current</button>
-                      <button id="again">Reroll</button>
-                      <button id="keep">Keep</button>
-                      <button id="discard">Discard</button>
-                    </div>
-                  </div>
-                  <div id="replace-set" hidden>
-                    <p id="set-label" class="hint"></p>
-                    <div class="row">
-                      <button id="keep-set">Keep new set</button>
-                      <button id="revert">Restore previous</button>
-                    </div>
-                  </div>
-                  <button id="undo-set" hidden>Undo set change</button>
                 </div>
-                <div id="failed" role="status"></div>
-                <button id="generate">Generate charts</button>
-                <button id="back" hidden>
-                  Change meters, patterns &amp; timing
-                </button>
-                <button id="save-chart" hidden>Download song ZIP ↓</button>
-                <button id="save-project">Save project</button>
-                <button id="add-to-pack">Add to pack</button>
-                <button id="cancel-settings" hidden>
-                  Return to current charts
-                </button>
+                <div id="ratings-panel" hidden>
+                  <div class="pad-ratings" id="difficulty-ratings"></div>
+                  <details class="difficulty" id="difficulty"></details>
+                </div>
+                <div id="song-actions">
+                  <button id="save-chart" hidden>Download song ZIP ↓</button>
+                  <button id="save-project">Save project</button>
+                  <button id="share-chart" hidden>Share charts</button>
+                  <button id="add-to-pack">Add to pack</button>
+                </div>
                 <p class="hint" id="project-help"></p>
+                <label class="recommend">
+                  <input id="autosave" type="checkbox" /> Autosave locally
+                </label>
+                <p class="hint" id="autosave-status" role="status"></p>
                 <p id="chart-summary" role="status" class="hint"></p>
               </div>
-              <h3>Tempo map</h3>
-              <p class="hint">Choose a section to hear the transition.</p>
-              <div id="sections"></div>
+              <details id="tempo-map">
+                <summary>Tempo map</summary>
+                <p class="hint">Choose a BPM change to hear the transition.</p>
+                <div id="sections"></div>
+              </details>
               <div id="uncertain">
                 <h3>Check timing</h3>
                 <p class="hint">The beat is less clear in these passages.</p>
@@ -444,7 +571,16 @@
                 >
               </div>
               <div id="edit-key" hidden></div>
+              <div id="compare-tools" role="group" aria-label="Compare steps" hidden>
+                <button id="use-previous">Use previous</button>
+                <button id="close-comparison">Close comparison</button>
+                <p id="comparison-key"></p>
+              </div>
               <div class="scope">
+                <div id="split-preview" aria-label="Side-by-side comparison" role="group" hidden>
+                  <div><strong></strong><div><canvas aria-label="Earlier steps"></canvas></div></div>
+                  <div><strong></strong><div><canvas aria-label="Newer steps"></canvas></div></div>
+                </div>
                 <canvas
                   id="generated"
                   hidden
@@ -484,14 +620,15 @@
                   <button id="next-beat" aria-label="Next beat">+1 beat</button>
                 </div>
                 <p id="edit-message" role="alert"></p>
-                <p id="edit-help">
-                  Click to add or select. Drag an arrow to move it. Drag the
-                  white handle down to make a hold, or back to the arrow to make
-                  a tap. Drag either side of the grid up to go forward or down
-                  to go back.
-                </p>
                 <details>
-                  <summary>Keyboard controls</summary>
+                  <summary>How to edit arrows</summary>
+                  <p id="edit-help">
+                    Click to add or select. Drag an arrow to move it. Drag the
+                    white handle down to make a hold, or back to the arrow to make
+                    a tap. Drag either side of the grid up to go forward or down
+                    to go back.
+                  </p>
+                  <p><b>Keyboard controls</b></p>
                   <p>
                     Focus the grid. Move with the arrow keys and press Enter to
                     add or select. Arrow keys move the selected step. Shift+↓

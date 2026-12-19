@@ -66,6 +66,19 @@ test("old pack and project format tags still load without regenerating accepted 
   );
 });
 
+test("pack projects preserve song-specific locks and reject locks on missing charts", async () => {
+  const entries = await Promise.all([song("one"), song("two")]);
+  const locks = { 9: [{ start: 4, end: 8 }] };
+  entries[0].project.accepted.locks = locks;
+  const data = savePack({ name: "Lock test", entries });
+  const restored = readPack(data);
+  assert.deepEqual(restored.entries[0].project.accepted.locks, locks);
+  assert.equal(restored.entries[1].project.accepted.locks, undefined);
+  const broken = JSON.parse(data);
+  broken.entries[1].project.accepted.locks = { 8: locks[9] };
+  assert.throws(() => readPack(JSON.stringify(broken)));
+});
+
 test("pack paths stay under one root and resolve name, case and artist collisions", async () => {
   const entries = await Promise.all([
     song("a", "Echo"),

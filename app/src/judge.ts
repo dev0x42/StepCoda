@@ -7,6 +7,10 @@ import {
 } from "./song.ts";
 
 export type Outcome = "hit" | "miss" | "holding" | "dropped";
+export interface Feedback {
+  grade: "Early" | "Late" | "On time" | "Held" | "Dropped" | "Miss" | "Off beat";
+  ms?: number;
+}
 interface Target {
   note: Note;
   lane: Lane;
@@ -24,6 +28,10 @@ export class Judge {
   pressed = new Set<Lane>();
   hit = 0;
   missed = 0;
+  early = 0;
+  late = 0;
+  drops = 0;
+  feedback = new Map<Lane, Feedback>();
   message = "Ready";
   constructor(
     chart: Chart,
@@ -63,6 +71,7 @@ export class Judge {
         this.outcomes.set(end.note, "hit");
         this.hit++;
         this.message = "Held";
+        this.feedback.set(lane, { grade: "Held" });
         this.holds.delete(lane);
       }
     }
@@ -71,6 +80,7 @@ export class Judge {
       if (!next.done && next.time + windowSeconds * this.rate >= now) break;
       if (!next.done) {
         this.outcomes.set(next.note, "miss");
+        this.feedback.set(next.lane, { grade: "Miss" });
         this.miss("Miss");
       }
       this.cursor++;
@@ -89,14 +99,16 @@ export class Judge {
     }
     if (!best) {
       this.message = "Off beat";
+      this.feedback.set(lane, { grade: "Off beat" });
       return;
     }
     best.done = true;
     const delta = Math.round(((now - best.time) * 1000) / this.rate);
-    const judgement =
-      Math.abs(delta) <= 45
-        ? "On time"
-        : (delta < 0 ? "Early " : "Late ") + Math.abs(delta) + " ms";
+    const grade = Math.abs(delta) <= 45 ? "On time" : delta < 0 ? "Early" : "Late";
+    if (grade === "Early") this.early++;
+    if (grade === "Late") this.late++;
+    this.feedback.set(lane, { grade, ms: delta });
+    const judgement = grade === "On time" ? grade : grade + " " + Math.abs(delta) + " ms";
     if (best.until !== undefined) {
       this.holds.set(lane, best);
       this.outcomes.set(best.note, "holding");
@@ -115,12 +127,25 @@ export class Judge {
     this.holds.delete(lane);
     if (now < end.until! - 0.09 * this.rate) {
       this.outcomes.set(end.note, "dropped");
+      const ms = Math.round(((now - end.until!) * 1000) / this.rate);
+      this.feedback.set(lane, { grade: "Dropped", ms });
+      this.drops++;
       this.miss("Released early");
     } else {
       this.outcomes.set(end.note, "hit");
       this.hit++;
       this.message = "Held";
+      this.feedback.set(lane, { grade: "Held" });
     }
+  }
+  // The constructor excludes every head outside the marked passage.
+  // Close outstanding windows and credit holds carried through Loop End.
+  finishPass() {
+    this.advance(Infinity);
+    return {
+      hit: this.hit, missed: this.missed, early: this.early,
+      late: this.late, drops: this.drops,
+    };
   }
   clearKeys() {
     this.pressed.clear();

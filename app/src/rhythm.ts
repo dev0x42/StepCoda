@@ -9,6 +9,7 @@ export const divisions = [
 ];
 
 export function division(beat: number) {
+  if (!Number.isInteger(beat * 8)) return { label: "Fine row", color: "#ffad63" };
   const tick = Math.round(beat * 8);
   return divisions[
     tick % 16 === 0

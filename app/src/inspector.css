@@ -1,0 +1,125 @@
+.inspector {
+  margin: 12px 0;
+  padding: 0 12px;
+  background: #e4efed;
+  color: #173e35;
+  border-radius: 9px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.inspector summary {
+  padding: 11px 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.inspector p {
+  margin: 0;
+  padding: 0 0 10px;
+  line-height: 1.45;
+  color: #395a52;
+}
+.inspector label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 650;
+  padding-bottom: 5px;
+}
+:is(#preview, #editor) .inspector label input {
+  accent-color: #145443;
+  margin: 0;
+  width: 17px;
+  height: 17px;
+}
+.findings {
+  max-height: 240px;
+  overflow-y: auto;
+}
+:is(#editor, #preview) .inspector .findings button:not(#listen) {
+  margin: 0 0 7px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 9px;
+  text-align: left;
+  background: #fafdfb;
+  border: 1px solid #afc8be;
+  border-radius: 7px;
+  color: #1e5446;
+  padding: 9px;
+  font: inherit;
+  font-weight: 600;
+}
+:is(#editor, #preview) .inspector .findings button:not(#listen):hover {
+  border-color: #427866;
+  background: white;
+}
+.findings button span {
+  grid-column: 1 / -1;
+  font-weight: 450;
+  color: #3e5e55;
+}
+.intensity {
+  background: #17372f;
+  color: #f2faee;
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.intensity > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.intensity .plot {
+  position: relative;
+  margin: 8px 0;
+  height: 80px;
+  background: repeating-linear-gradient(90deg, #ffffff20 0 1px, transparent 1px 25%);
+}
+.plot:focus-within {
+  outline: 2px solid #e3ffb6;
+  outline-offset: 3px;
+}
+.plot svg, .plot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.plot input {
+  opacity: 0;
+  margin: 0;
+}
+.plot i {
+  position: absolute;
+  width: 2px;
+  background: #fff;
+  height: 100%;
+  box-shadow: 0 0 3px #152522;
+  pointer-events: none;
+}
+.plot .volume { fill: #c0e89d; }
+.plot .fast, .plot .rest {
+  fill: none;
+  stroke-width: 6;
+}
+.plot .fast { stroke: #ffb779; }
+.plot .rest { stroke: #78d3e4; }
+.intensity .key {
+  justify-content: flex-start;
+  gap: 16px;
+  margin-top: 8px;
+}
+.intensity .key span::before {
+  content: "";
+  display: inline-block;
+  margin-right: 5px;
+  width: 11px;
+  height: 5px;
+  vertical-align: middle;
+  background: #ffb779;
+}
+.intensity .key span + span::before { background: #78d3e4; }

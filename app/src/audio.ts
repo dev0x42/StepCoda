@@ -1,3 +1,4 @@
+import { checkRecording, recordingPattern } from "./recording.ts";
 import type { Analysis } from "./analyze.ts";
 import { metadata } from "./metadata.ts";
 import { fingerprint, type Project } from "./project.ts";
@@ -12,9 +13,10 @@ export async function decodeTrack(
   progress: (label: string) => void,
   project?: Project,
   hash = project?.source.sha256,
+  detected = project?.detected,
 ) {
-  if (!/\.mp3$/i.test(file.name))
-    throw new Error("Choose a file with the .mp3 extension.");
+  if (!recordingPattern.test(file.name))
+    throw new Error("Choose an MP3, OGG or WAV recording.");
   progress((hash ? "Checking " : "Decoding ") + file.name + "…");
   const data = await file.arrayBuffer();
   signal.throwIfAborted();
@@ -24,25 +26,22 @@ export async function decodeTrack(
     throw new Error("Use localhost or HTTPS to verify the project audio.");
   if (hash && hash !== sha256)
     throw new Error(
-      "This recording doesn’t match the saved project. Choose the original MP3 or a renamed copy.",
+      "This recording doesn’t match the saved project or shared chart. Choose the original recording or a renamed copy.",
     );
   const fields = project?.metadata ?? metadata(file.name, data);
-  const header = new Uint8Array(data, 0, Math.min(3, data.byteLength));
-  const id3 = header[0] === 73 && header[1] === 68 && header[2] === 51;
-  const frame = header[0] === 255 && (header[1] & 0xe6) === 0xe2;
-  if (!id3 && !frame)
-    throw new Error("Unable to recognize this MP3. Choose another recording.");
+  checkRecording(file.name, data);
   context ??= new AudioContext();
   const buffer = await context.decodeAudioData(data).catch(() => {
-    throw new Error("Unable to decode this recording. Choose a playable MP3.");
+    throw new Error("Unable to decode this recording. Check that this browser supports its codec.");
   });
   signal.throwIfAborted();
+  if (buffer.numberOfChannels > 2) throw new Error("Choose a mono or stereo recording.");
   if (project && Math.abs(buffer.duration - project.source.duration) > 0.1)
     throw new Error(
       "The saved duration doesn’t match this recording. Check the project file.",
     );
   progress(
-    project
+    detected
       ? "Restoring steps and checking vocal phrasing…"
       : "Finding beats, tempo changes and vocal accents…",
   );
@@ -70,7 +69,7 @@ export async function decodeTrack(
         reject(new Error("Beat analysis failed. Try a different recording."));
       worker.onmessage = ({ data }) =>
         data.error ? reject(new Error(data.error)) : resolve(data);
-      worker.postMessage({ samples, rate, detected: project?.detected }, [
+      worker.postMessage({ samples, rate, detected }, [
         samples.buffer,
       ]);
     });

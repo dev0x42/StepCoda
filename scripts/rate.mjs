@@ -4,6 +4,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { readReference } from "./reference.mjs";
 import { estimateDifficulty } from "../app/src/difficulty.ts";
+import { compareRatings } from "../app/src/personal.ts";
+import { readRatings } from "../app/src/ratings.ts";
 import { readProject } from "../app/src/project.ts";
 
 const round = (n) => Number(n.toFixed(3));
@@ -180,6 +182,12 @@ if (import.meta.main) {
     throw new Error(
       "Use --pair METER FIRST.ddr.json SECOND.ddr.json [RATING_A RATING_B]",
     );
+  if (arg === "--profile") {
+    const ratings = readRatings(readFileSync(meter, "utf8"));
+    const report = scale => compareRatings(ratings, scale) ?? "Insufficient recordings";
+    console.log(JSON.stringify({ classic: report("classic"), modern: report("modern") }, null, 2));
+    process.exit(0);
+  }
   const result =
     arg === "--pack"
       ? auditPack(meter)

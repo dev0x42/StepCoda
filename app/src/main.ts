@@ -1,14 +1,21 @@
+import { fingerprint } from "./project.ts";
+import { recordingMime } from "./recording.ts";
+import { chartImports } from "./importView.ts";
 import { backdrop } from "./visualView.ts";
 import { passageControls } from "./passages.ts";
 import { leadIn, type Passage } from "./passage.ts";
 import { showDifficulty } from "./difficultyView.ts";
+import { inspector } from "./inspector.ts";
+import { inferFootwork } from "./inspection.ts";
+import { rowsOf } from "./patterns.ts";
 import "./style.css";
 import { initLibrary } from "./library.ts";
 import { initPacks } from "./packManager.ts";
 import { downloadSong } from "./export.ts";
 import { drawChart } from "./watch.ts";
-import { beginFileRead, demoSource } from "./editor.ts";
+import { beginFileRead, canReplaceSong, demoSource } from "./editor.ts";
 import {
+  demoSha256,
   charts as demoCharts,
   song as demo,
   type Chart,
@@ -19,6 +26,7 @@ import { practice } from "./practice.ts";
 import { readZip } from "./readZip.ts";
 let charts: Chart[] = demoCharts;
 let timing: Timing = demo.timing;
+let recordingId: string | Promise<string> = demoSha256;
 
 function element<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -98,8 +106,20 @@ const passages = passageControls(
   },
 );
 
+const inspection = inspector(element("preview-difficulty"), {
+  play: passages.playRange, seek: moveTo, draw, inferred: true,
+});
+let footwork: ReturnType<typeof inferFootwork>;
+function inspectPreview() {
+  inspection.panel.hidden = !Number.isFinite(audio.duration);
+  if (!inspection.panel.hidden)
+    inspection.update(rowsOf(footwork, timing), timing, audio.duration);
+}
+audio.addEventListener("loadedmetadata", inspectPreview);
+
 function draw() {
   const now = audio.currentTime;
+  inspection.draw(now);
   scene?.sync(now, !audio.paused, audio.playbackRate);
   drawChart(
     canvas,
@@ -108,27 +128,37 @@ function draw() {
     now,
     keyboard.frame(selected, timing),
     passages.marks,
+    undefined,
+    inspection.showFeet ? { steps: footwork, inferred: true } : undefined,
   );
   const duration = Number.isFinite(audio.duration)
     ? audio.duration
     : demo.duration;
-  speed.draw(selected, timing, now, duration, audio.playbackRate);
+  speed.draw(selected, timing, now, duration, audio.playbackRate, !element("preview-difficulty").hidden);
   seek.max = String(duration);
   seek.value = String(now);
   element("preview-length").textContent = clock(duration);
   element("time").textContent = clock(now) + " / " + clock(duration);
 }
 
+function repeatLoop(range: Passage) {
+  keyboard.finishPass(range);
+  audio.currentTime = leadIn(range);
+}
 function animate() {
   const loop = passages.loop;
-  if (loop && audio.currentTime >= loop.end) moveTo(leadIn(loop));
+  if (loop && audio.currentTime >= loop.end) repeatLoop(loop);
   draw();
   if (!audio.paused && !audio.ended) frame = requestAnimationFrame(animate);
 }
 
 function showMeter() {
+  footwork = inferFootwork(selected.notes);
+  inspectPreview();
   element("meter-label").textContent = (selected.scale === "modern" ? "Modern " : "Meter ") + selected.meter;
-  showDifficulty(element("preview-difficulty"), selected, timing, moveTo);
+  showDifficulty(element("preview-difficulty"), selected, timing, moveTo, {
+    song: recordingId, rate: () => audio.playbackRate, pause: () => audio.pause(), draw,
+  });
 }
 function renderMeters() {
   element("meters").replaceChildren();
@@ -150,17 +180,19 @@ function renderMeters() {
   showMeter();
 }
 renderMeters();
+const reviewImport = chartImports();
 function loadPreview(pack?: ReturnType<typeof readZip>) {
   audio.pause();
   passages.reset();
   if (objectURL) URL.revokeObjectURL(objectURL);
   objectURL = pack
     ? URL.createObjectURL(
-        new Blob([new Uint8Array(pack.audio)], { type: "audio/mpeg" }),
+        new Blob([new Uint8Array(pack.audio)], { type: recordingMime(pack.music) }),
       )
     : undefined;
   if (pack) quiet.checked = true;
   audio.muted = quiet.checked;
+  recordingId = pack ? fingerprint(pack.audio.slice().buffer).catch(() => "") : demoSha256;
   charts = pack?.charts ?? demoCharts;
   timing = pack?.timing ?? demo.timing;
   selected = charts[0];
@@ -181,8 +213,12 @@ function loadPreview(pack?: ReturnType<typeof readZip>) {
   element("title").textContent = pack ? "ZIP preview" : "Chart preview";
   element("demo").hidden = !pack;
   download.hidden = !!pack;
+  const edit = element("edit-preview");
+  edit.hidden = !pack;
+  edit.onclick = pack ? () => reviewImport(pack, pack.audio) : null;
   element("preview-note").textContent = pack
-    ? "Playing the saved steps and tempo map from this ZIP. Audio starts muted."
+    ? "Playing the saved singles and tempo map. Audio starts muted." +
+      (pack.skipped.length ? " Skipped " + pack.skipped.join(", ") + "." : "")
     : "Includes the MP3 and all four test charts.";
   status.textContent = "";
   scene?.dispose();
@@ -197,10 +233,12 @@ function loadPreview(pack?: ReturnType<typeof readZip>) {
   speed.reset();
   keyboard.change("Edit");
   audio.src = objectURL ?? demoSource;
+  inspection.panel.hidden = true;
   draw();
 }
 element("demo").addEventListener("click", () => {
   if (objectURL) loadPreview();
+  else showMeter();
 });
 function showPreview(song: ReturnType<typeof readZip>) {
   element("demo").click();
@@ -219,11 +257,10 @@ zip.onchange = async () => {
     const data = await file.arrayBuffer();
     if (!current()) return;
     const pack = readZip(new Uint8Array(data));
-    showPreview(pack);
-  } catch {
+    if (canReplaceSong()) showPreview(pack);
+  } catch (e) {
     if (!current()) return;
-    element("failure").textContent =
-      "Choose a StepCoda ZIP with one SSC and one playable MP3 (up to 100 MB) plus optional visuals.";
+    element("failure").textContent = (e as Error).message || "Choose a ZIP with one chart and its recording.";
   }
 };
 
@@ -249,14 +286,14 @@ audio.addEventListener("pause", () => {
 });
 audio.addEventListener("ended", () => {
   if (passages.loop && !element("preview").hidden) {
-    moveTo(leadIn(passages.loop));
+    repeatLoop(passages.loop);
     play.click();
   }
 });
 for (const event of ["loadedmetadata", "seeked", "ended"])
   audio.addEventListener(event, draw);
 audio.addEventListener("error", () => {
-  status.textContent = "The MP3 could not be loaded.";
+  status.textContent = "The recording could not be loaded.";
 });
 seek.addEventListener("input", () => {
   moveTo(Number(seek.value));

@@ -98,6 +98,13 @@ export async function testEdit(page) {
   assert.ok(Math.abs((await position()) - 8) < 0.015);
   await pan("left", 6, true);
   assert.ok(Math.abs((await position()) - 8) < 0.015);
+  // Losing the pointer mid-drag should leave the last displayed position intact.
+  await canvas.evaluate(c => c.addEventListener("pointerdown", e => {
+    c.addEventListener("pointermove", () => c.releasePointerCapture(e.pointerId), { once: true });
+  }, { once: true }));
+  await pan("left", 6);
+  assert.ok(await position() > 8, "Interrupted pans keep their progress");
+  assert(!await canvas.evaluate(c => c.classList.contains("dragging")));
   await el("#snap-step").selectOption("0.125");
   await el("#position").fill("8.5");
   await pan("right", 4);
@@ -292,11 +299,14 @@ export async function testEdit(page) {
     /Current .* → New /,
   );
   assert.notEqual(alternative, editedEstimate);
+  assert(await el("#split-preview").isVisible());
+  await click("close-comparison");
   await click("swap");
   assert.equal(await estimate(), editedEstimate);
   await click("swap");
   assert.equal(await estimate(), alternative);
-  assert.match(await el("#keep").innerText(), /Replace edited 9/);
+  assert.equal(await el("#keep").innerText(), "Use new");
+  assert.match(await el("#compare-label").innerText(), /remove your manual edits/);
   assert.ok(await el("#edit-tools").isHidden());
   await click("discard");
   assert.equal(await estimate(), editedEstimate);

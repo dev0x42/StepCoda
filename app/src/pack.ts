@@ -1,3 +1,4 @@
+import { recordingPattern, audioExtension } from "./recording.ts";
 import { scaleTag } from "./scale.ts";
 import { missingVisual, slots, visualFiles } from "./visuals.ts";
 import { prepareExport } from "./speed.ts";
@@ -152,7 +153,7 @@ export function linkAudio(entries: Entry[], file: File, hash: string) {
 }
 
 export function issue(entry: Entry) {
-  if (!entry.file) return "Needs MP3";
+  if (!entry.file) return "Needs " + audioExtension(source(entry).name).toUpperCase();
   if (!entry.project) return "Needs generation";
   if (missingVisual(entry.project.visuals)) return "Reconnect visuals";
   const { draft, accepted, detected } = entry.project;
@@ -188,7 +189,7 @@ export function packLayout(pack: Pack) {
     const p = entry.project;
     const title =
       safeFolder(
-        p?.metadata.title ?? source(entry).name.replace(/\.mp3$/i, ""),
+        p?.metadata.title ?? source(entry).name.replace(recordingPattern, ""),
       ) || "Local song";
     const withArtist = safeFolder(
       title + " - " + (p?.metadata.artist || "Unknown"),
@@ -259,7 +260,7 @@ export async function packZip(
         set = p.accepted!;
       const data = await entry.file!.arrayBuffer();
       if ((await fingerprint(data)) !== p.source.sha256)
-        throw new Error("Reconnect the original MP3 for " + folder + ".");
+        throw new Error("Reconnect the original recording for " + folder + ".");
       signal.throwIfAborted();
       const { bytes: recording, song } = await prepareExport(
         data,

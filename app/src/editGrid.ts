@@ -1,4 +1,5 @@
-import { arrow } from "./watch.ts";
+import type { BeatRange } from "./locks.ts";
+import { arrow, contactLabel, drawLocks } from "./watch.ts";
 import { division, sameCell, type layout, type Cell } from "./edit.ts";
 import type { Step } from "./patterns.ts";
 
@@ -6,11 +7,15 @@ export function drawGrid(
   canvas: HTMLCanvasElement,
   geom: ReturnType<typeof layout>,
   notes: Step[],
-  cursor: Cell,
+  cursor: Cell | undefined,
   selected?: Step,
   ghost?: Cell,
   release?: number,
   marks?: { start?: number; end?: number },
+  locks: BeatRange[] = [],
+  showFeet = false,
+  inferred = false,
+  changes?: ReadonlySet<Step>,
 ) {
   const { width, height, top, laneWidth, left, x, y, end, now, step, row } =
     geom;
@@ -34,6 +39,7 @@ export function drawGrid(
   const size = Math.min(laneWidth * 0.72, row * 0.96);
   ctx.fillStyle = "#1b352d";
   ctx.fillRect(left, 0, span, height);
+  drawLocks(ctx, locks, y, left, span, height);
   for (let i = 0; i <= 4; i++) {
     ctx.fillStyle = "#729a824d";
     ctx.fillRect(left + i * laneWidth, 0, 1, height);
@@ -126,10 +132,20 @@ export function drawGrid(
     if (resizing && note === selected) continue;
     if ((note.endBeat ?? note.beat) < top - 0.25) continue;
     ctx.globalAlpha = note === selected && ghost ? 0.35 : 1;
+    if (changes?.has(note)) {
+      ctx.beginPath();
+      ctx.arc(x(note.lane), y(note.beat), size * 0.58, 0, Math.PI * 2);
+      ctx.strokeStyle = "#f5ffbc";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     head(note, note.endBeat);
+    if (showFeet)
+      contactLabel(ctx, x(note.lane), y(note.beat), laneWidth, note.foot, inferred);
   }
   ctx.globalAlpha = 1;
   if (resizing && preview) head(preview, preview.endBeat);
+  if (!cursor) return;
   const mark = ghost ?? selected ?? cursor;
   ctx.strokeStyle = selected && !ghost ? "#ffffff" : division(mark.beat).color;
   ctx.lineWidth = 2;

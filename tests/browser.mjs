@@ -1,3 +1,11 @@
+import { testStudioLayout } from "./studio-layout-browser.mjs";
+import { testRatings } from "./ratings-browser.mjs";
+import { testImport } from "./import-browser.mjs";
+import { testPad } from "./pad-browser.mjs";
+import { testRecovery } from "./recovery-browser.mjs";
+import { testRanges } from "./ranges-browser.mjs";
+import { testInspection } from "./inspection-browser.mjs";
+import { testStructure } from "./structure-browser.mjs";
 import { testModern } from "./modern-browser.mjs";
 import { testVisuals } from "./visuals-browser.mjs";
 import { testPortable } from "./portable-browser.mjs";
@@ -58,6 +66,10 @@ try {
       .locator(".sleeve use")
       .evaluate((icon) => icon.getBBox().width > 0),
   );
+  assert(await page.locator("#preview-difficulty").isHidden());
+  await page.locator("#preview-difficulty-ratings .profile").click();
+  await page.locator("#rating-profile input").check();
+  await page.locator("#rating-profile .close").click();
   const previewEstimate = page.locator("#preview-difficulty strong");
   const demoEstimate = await previewEstimate.innerText();
   assert.equal(demoEstimate, "Target 4 · Estimated 4.1");
@@ -357,23 +369,28 @@ try {
       .split("\n")
       .some((row) => /^[0123]{4}$/.test(row) && /[12].*[12]/.test(row)),
   );
-  await page.locator("#reroll").click();
-  assert.ok(await page.locator("#save-chart").isDisabled());
-  await page.locator("#swap").click();
-  assert.equal(await page.locator("#position").inputValue(), "8");
-  await page.locator("#swap").click();
-  await page.locator("#discard").click();
-  assert.equal(await exported(), baseline);
-  await page.locator("#reroll").click();
-  await page.locator("#again").click();
-  await page.locator("#again").click();
-  await page.locator("#keep").click();
-  const kept = (await exported()).split("#NOTEDATA:;");
+  const versions = [baseline];
+  for (let i = 0; i < 3; i++) {
+    await page.locator("#reroll").click();
+    assert(await page.locator("#decision").isHidden());
+    assert(await page.locator("#split-preview").isVisible());
+    await page.locator("#close-comparison").click();
+    assert(await page.locator("#edit-tools").isVisible());
+    assert(await page.locator("#save-chart").isEnabled());
+    assert.equal(await page.locator("#position").inputValue(), "8");
+    const version = await exported();
+    assert.notEqual(version, versions.at(-1));
+    versions.push(version);
+  }
+  const kept = versions.pop().split("#NOTEDATA:;");
   const original = baseline.split("#NOTEDATA:;");
   for (const i of [0, 1, 2, 4]) assert.equal(kept[i], original[i]);
   assert.notEqual(kept[3], original[3]);
-  await page.locator("#undo-chart").click();
-  assert.equal(await exported(), baseline);
+  for (const prior of versions.reverse()) {
+    await page.locator("#undo-chart").click();
+    assert.equal(await exported(), prior);
+  }
+  assert(await page.locator("#undo-chart").isHidden());
   await page.locator("#undo-set").click();
   await page.locator("#back").click();
   assert.ok(await page.locator("#follow").isChecked());
@@ -510,6 +527,14 @@ try {
   await testLibrary(page);
   await testVisuals(page);
   await testModern(page);
+  await testStructure(page);
+  await testRanges(page);
+  await testInspection(page);
+  await testRecovery(browser, origin);
+  await testImport(page);
+  await testRatings(page);
+  await testStudioLayout(page);
+  await testPad(browser, origin);
   await testPortable(browser);
   assert.deepEqual(errors, []);
   console.log(

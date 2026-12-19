@@ -51,11 +51,22 @@ export function patternControls(onChange: () => void, prefix = "") {
   const title = document.createElement("strong");
   title.textContent = "Patterns & stamina";
   const customize = button("Customize");
+  customize.id = prefix + "customize";
+  customize.setAttribute("aria-controls", custom.id);
+  const active = document.createElement("small");
+  active.className = "custom-active";
+  active.textContent = "Custom settings active";
+  function showCustom(open: boolean) {
+    custom.hidden = !open;
+    active.hidden = open || follow.checked;
+    customize.setAttribute("aria-expanded", String(open));
+    customize.title = open ? "Hide controls and keep your settings" : "Show pattern and stamina controls";
+  }
   const styles = button("Styles");
   styles.id = prefix + "styles";
   styles.setAttribute("aria-haspopup", "dialog");
   const undo = button("Undo style");
-  heading.append(title, customize, styles, undo);
+  heading.append(title, customize, styles, undo, active);
   follow.closest("label")!.before(heading);
   const scope = document.createElement("select");
   scope.id = prefix + "pattern-scope";
@@ -233,8 +244,7 @@ export function patternControls(onChange: () => void, prefix = "") {
     undo.hidden = true;
     prefs = structuredClone(next);
     follow.checked = recommended;
-    custom.hidden = follow.checked;
-    customize.hidden = !follow.checked;
+    showCustom(!recommended);
     scope.value = "0";
     showLimits(false);
     syncMeters();
@@ -266,13 +276,13 @@ export function patternControls(onChange: () => void, prefix = "") {
     );
   };
   customize.onclick = () => {
-    follow.click();
-    scope.focus();
+    // Enter custom mode once. Folding the panel never changes the active style.
+    if (follow.checked) follow.click();
+    else showCustom(custom.hidden);
   };
   meters.addEventListener("change", syncMeters);
   follow.onchange = () => {
-    custom.hidden = follow.checked;
-    customize.hidden = !follow.checked;
+    showCustom(!follow.checked);
     if (!follow.checked) syncMeters();
     changed();
   };

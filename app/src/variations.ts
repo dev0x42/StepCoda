@@ -1,11 +1,12 @@
 import { joinSection } from "./section.ts";
+import type { BeatRange } from "./locks.ts";
 import type { Timing } from "./song.ts";
 import type { Passage } from "./passage.ts";
 import type { Preferences } from "./patterns.ts";
 import type { Batch, GeneratedChart } from "./generate.ts";
 
-// Only accepted charts are exported. A comparison is a separate preview
-// until the player keeps it. Undo and seed counters belong to each meter.
+// Only accepted charts are exported. Edited charts require explicit approval.
+// Undo and seed counters belong to each meter.
 export class Variations {
   private repeated(next: GeneratedChart, current: GeneratedChart) {
     const key = (chart: GeneratedChart) =>
@@ -21,6 +22,8 @@ export class Variations {
   candidate?: GeneratedChart;
   private seeds = new Map<number, number>();
   private history = new Map<number, GeneratedChart[]>();
+  // Choosing a version ends comparison without erasing earlier undo entries.
+  private finishedComparisons = new Set<number>();
   private render: (meter: number, seed: number) => Batch;
   seedState() {
     return Object.fromEntries(this.seeds);
@@ -45,10 +48,30 @@ export class Variations {
       this.charts.push(old);
       this.seeds.set(meter, previous.seeds.get(meter) ?? old.seed);
       this.history.set(meter, [...(previous.history.get(meter) ?? [])]);
+      if (previous.finishedComparisons.has(meter)) this.finishedComparisons.add(meter);
     }
     this.charts.sort((a, b) => a.meter - b.meter);
   }
-  trySection(meter: number, grid: Timing, range: Passage, prefs: Preferences) {
+  rerollLoop(
+    meter: number, grid: Timing, range: Passage, prefs: Preferences,
+    locks: BeatRange[], retry: boolean,
+  ) {
+    const current = this.charts.find(c => c.meter === meter)!;
+    // Rejoin against the original while also rejecting the last result.
+    // Only replace the right side once a different, valid join succeeds.
+    const original = retry && !current.edited ? this.beforeUndo(meter) : undefined;
+    const next = this.trySection(meter, grid, range, prefs, locks, original);
+    if (!current.edited) this.keep(!!original);
+    return next;
+  }
+  trySection(
+    meter: number,
+    grid: Timing,
+    range: Passage,
+    prefs: Preferences,
+    locks: BeatRange[] = [],
+    original?: GeneratedChart,
+  ) {
     const current = this.charts.find((c) => c.meter === meter)!;
     const base = this.seeds.get(meter) ?? current.seed;
     // Use the original song context to choose motifs, but take only the
@@ -56,7 +79,7 @@ export class Variations {
     for (let i = 1; i <= 8; i++) {
       const proposal = this.render(meter, base + i).charts[0];
       if (!proposal) continue;
-      const next = joinSection(current, proposal, grid, range, prefs);
+      const next = joinSection(original ?? current, proposal, grid, range, prefs, locks);
       if (next && !this.repeated(next, current)) {
         this.seeds.set(meter, next.seed);
         this.candidate = next;
@@ -65,10 +88,12 @@ export class Variations {
     }
     this.seeds.set(meter, base + 8);
     throw new Error(
-      "No different steps fit both ends of this passage. Try a longer range or move a boundary away from a hold.",
+      locks.length
+        ? "No different steps fit around the locks. Try a different range or unlock a passage."
+        : "No different steps fit both ends of this passage. Try a longer range or move a boundary away from a hold.",
     );
   }
-  tryNext(meter: number, attempts = 8): GeneratedChart {
+  tryNext(meter: number, original?: GeneratedChart, attempts = 8): GeneratedChart {
     const seed = (this.seeds.get(meter) ?? 0) + 1;
     this.seeds.set(meter, seed);
     const batch = this.render(meter, seed);
@@ -81,10 +106,10 @@ export class Variations {
     const next = batch.charts[0];
     const current = this.charts.find((c) => c.meter === meter);
     if (current) {
-      if (this.repeated(next, current) && attempts > 1)
-        return this.tryNext(meter, attempts - 1);
-      if (this.repeated(next, current))
+      if (this.repeated(next, current) || (original && this.repeated(next, original))) {
+        if (attempts > 1) return this.tryNext(meter, original, attempts - 1);
         throw new Error("This variation repeats the same steps. Try again.");
+      }
       this.candidate = next;
     } else {
       this.charts = [...this.charts, next].sort((a, b) => a.meter - b.meter);
@@ -92,17 +117,27 @@ export class Variations {
     }
     return next;
   }
-  keep() {
+  keep(replaceLatest = false) {
     const next = this.candidate!;
     const old = this.charts.find((c) => c.meter === next.meter)!;
     const stack = this.history.get(next.meter) ?? [];
-    stack.push(old);
+    if (!replaceLatest) stack.push(old);
     this.history.set(next.meter, stack);
+    this.finishedComparisons.delete(next.meter);
     this.charts = this.charts.map((c) => (c === old ? next : c));
     this.candidate = undefined;
   }
   canUndo(meter: number) {
     return !!this.history.get(meter)?.length;
+  }
+  canCompare(meter: number) {
+    return this.canUndo(meter) && !this.finishedComparisons.has(meter);
+  }
+  finishComparison(meter: number) {
+    this.finishedComparisons.add(meter);
+  }
+  beforeUndo(meter: number) {
+    return this.history.get(meter)?.at(-1);
   }
   undo(meter: number) {
     const old = this.history.get(meter)?.pop();

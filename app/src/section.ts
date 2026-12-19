@@ -14,6 +14,7 @@ import {
 import { timeAtBeat, type Timing } from "./song.ts";
 import { fastGap } from "./effort.ts";
 import { staminaReport } from "./stamina.ts";
+import { lockedRows, type BeatRange } from "./locks.ts";
 import type { Passage } from "./passage.ts";
 
 // Only complete events inside [start, end) may be replaced. Preserve the
@@ -22,6 +23,7 @@ export function sectionBounds(
   current: GeneratedChart,
   grid: Timing,
   range: Passage,
+  locks: BeatRange[] = [],
 ) {
   const time = (beat: number) => timeAtBeat(grid, beat);
   const inside = (beat: number) =>
@@ -33,7 +35,9 @@ export function sectionBounds(
       .filter((n) => inside(n.beat) && extendsPast(n))
       .map((n) => n.beat),
   );
-  const mutable = (n: Step) => inside(n.beat) && !protectedRows.has(n.beat);
+  const locked = lockedRows(current.notes, locks);
+  const mutable = (n: Step) =>
+    inside(n.beat) && !protectedRows.has(n.beat) && !locked(n);
   const fixed = current.notes.filter((n) => !mutable(n));
   return { fixed, mutable, extendsPast, time };
 }
@@ -43,17 +47,24 @@ export function joinSection(
   grid: Timing,
   range: Passage,
   prefs: Preferences,
+  locks: BeatRange[] = [],
+  allowSame = false,
 ) {
   const { fixed, mutable, extendsPast, time } = sectionBounds(
     current,
     grid,
     range,
+    locks,
   );
-  const changes = proposal.notes.filter(mutable);
-  if (!changes.length || changes.some(extendsPast)) return;
+  const blocked = lockedRows(proposal.notes, locks);
+  const changes = proposal.notes.filter((n) => mutable(n) && !blocked(n));
+  // Set regeneration can keep a fully protected chart. Never offer it as
+  // a new variation or erase editable steps when a proposal cannot fit.
+  if (!changes.length && (!allowSame || current.notes.some(mutable))) return;
+  if (changes.some(extendsPast)) return;
   const same = (list: Step[]) =>
     JSON.stringify(list.map((n) => [n.beat, n.lane, n.endBeat]));
-  if (same(current.notes.filter(mutable)) === same(changes)) return;
+  if (!allowSame && same(current.notes.filter(mutable)) === same(changes)) return;
   const notes = [...fixed, ...changes].sort((a, b) => a.beat - b.beat);
   const style = styleFor(prefs, current.meter);
   const rows = rowsOf(notes, grid);
@@ -126,6 +137,7 @@ export function joinSection(
     )
   )
     return;
+  if (!changes.length) return current;
   return describeChart(
     { ...current, notes, seed: proposal.seed, version: proposal.version },
     grid,

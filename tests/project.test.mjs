@@ -264,3 +264,17 @@ test("optional playtest bookmarks survive old project and pack round trips and r
     assert.throws(() => readProject(serializeProject(original)));
   }
 });
+
+test("section corrections require ordered beats, usable labels and bounded matches", () => {
+  const p = example();
+  const map = p.accepted.settings.sections = [
+    { start: 0, name: "A", group: 0, confidence: 0 },
+    { start: 8, name: "Bridge", group: 1, confidence: 0 },
+  ];
+  assert.deepEqual(readProject(serializeProject(p)).accepted.settings.sections, map);
+  for (const invalid of [{ start: 0 }, { start: 80 }, { group: -1 }, { name: " " }, { confidence: 2 }]) {
+    const bad = structuredClone(p);
+    Object.assign(bad.accepted.settings.sections[1], invalid);
+    assert.throws(() => readProject(serializeProject(bad)));
+  }
+});

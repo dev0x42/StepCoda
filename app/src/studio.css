@@ -1,0 +1,348 @@
+/* Song and meter selection stay in place as the chart tools open. */
+main:has(#editor:not([hidden])) { margin-top: 22px; }
+#single-workspace:has(#editor:not([hidden])) #title {
+  font-size: clamp(30px, 4vw, 40px);
+  letter-spacing: -0.05em;
+}
+#editor .details { padding: 20px; }
+#editor #track { font-size: 25px; letter-spacing: -0.04em; }
+#editor #metadata:not([open]), #editor #visuals:not([open]) {
+  display: inline-block;
+  margin: 8px 12px 0 0;
+  font-size: 13px;
+}
+#editor .stats { margin: 14px 0; padding: 10px 0; }
+#editor #meter-preview { margin-bottom: 0; }
+#available label:has(input:disabled) { opacity: .6; cursor: default; }
+#editor #chart-details { margin-top: 6px; }
+#editor #meter-settings .hint { margin: 0 0 12px; }
+#editor #roll-actions { margin: 0; }
+#editor #roll-actions:has(#reroll-loop:not([hidden])):has(#reroll:not([hidden])) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#roll-actions:has(#compare-steps[hidden]) #undo-chart { grid-column: 1 / -1; }
+#roll-feedback:empty { display: none; }
+#roll-feedback { margin-top: 8px; color: #853e13; }
+#editor :is(#reroll, #reroll-loop) {
+  color: #244338;
+  border-color: #9db6a6;
+  background: #edf4ea;
+}
+#editor #variations:has(#roll-actions:not([hidden])) { margin-bottom: 13px; }
+#editor #variations:has(#roll-actions[hidden]) { margin: 0; }
+
+/* Use the same rows and disclosure markers for sections and analysis. */
+#studio-tools {
+  margin: 0 0 14px;
+  border-block: 1px solid #c9d5c9;
+}
+#editor #studio-tools > details, #editor #studio-tools #back {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  color: #203d33;
+}
+#editor #studio-tools > details:not([hidden]) ~ details:not([hidden]),
+#editor #studio-tools #back:not([hidden]) ~ details:not([hidden]) {
+  border-top: 1px solid #dce3d9;
+}
+#editor #studio-tools :is(summary, #back) {
+  position: relative;
+  display: block;
+  width: 100%;
+  text-align: left;
+  list-style: none;
+  padding: 11px 22px 11px 2px;
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 650;
+}
+#studio-tools summary::-webkit-details-marker { display: none; }
+#studio-tools :is(summary, #back)::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 5px);
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border: solid #537461;
+  border-width: 0 1.7px 1.7px 0;
+  transform: rotate(45deg);
+}
+#studio-tools #back[aria-expanded=true]::after { transform: rotate(225deg); }
+#editor #studio-tools #back[aria-expanded=true] { background: #e9f1e5; }
+#editor #studio-tools #back[aria-expanded=true] small { display: none; }
+#chart-settings { padding: 14px 0; }
+#editor #meter-preview { padding-top: 12px; border-top: 1px solid #dce3d9; }
+#editor #meter-preview legend { float: left; margin: 0 0 8px; }
+#editor #available { clear: both; }
+#studio-tools [open] summary::after { transform: rotate(225deg); }
+#editor #studio-tools :is(summary:hover, #back:hover:not(:disabled), [open] summary) {
+  background: #e9f1e5;
+}
+#studio-tools small, #preview .inspector summary small {
+  display: block;
+  margin-top: 3px;
+  color: #536858;
+  font: 400 13px/1.35 system-ui, sans-serif;
+}
+#preview .inspector summary small { margin-left: 16px; }
+#editor #studio-tools details[open] { padding-bottom: 12px; }
+#studio-tools details[open] summary { margin-bottom: 10px; }
+#studio-tools [open] summary small { display: none; }
+#editor #studio-tools .controls p { color: #40594b; line-height: 1.45; font-size: 14px; }
+#editor #studio-tools .controls [role=status]:not(:empty) {
+  color: #763c16;
+  background: #fff0dc;
+  border-radius: 7px;
+  padding: 8px;
+}
+#editor #studio-tools .row { gap: 6px; font-size: 13px; }
+#editor #studio-tools .controls :is(input,select) {
+  background: white;
+  border: 1px solid #a2b7a6;
+  font: inherit;
+  color: #183429;
+}
+#editor #studio-tools .controls input { width: 69px; }
+#structure .section-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+  margin-top: 10px;
+}
+#editor #studio-tools #structure input[type=text] { width: 100%; min-width: 0; }
+#structure .beat-summary, #section-beats { grid-column: 1 / -1; }
+#structure .beat-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#structure .beat-summary button { flex: none; }
+#structure .section-fields:has(#section-beats[hidden]) .save-section {
+  grid-row: 1;
+  grid-column: 2;
+}
+#structure .section-fields:has(#section-beats:not([hidden])) > label { grid-column: 1 / -1; }
+#structure .section-fields:disabled { opacity: .6; }
+#editor #studio-tools .controls label { display: grid; gap: 4px; }
+#editor #studio-tools .controls button {
+  padding: 7px 9px;
+  font-size: 13px;
+  background: #edf4e9;
+  color: #244436;
+  border: 1px solid #aec4ad;
+}
+#editor #studio-tools .controls :is(.play-section,.save-section,.apply-paste,.lock-range) {
+  background: #244436;
+  color: white;
+  border-color: #244436;
+}
+#structure .overview { border-radius: 8px; }
+#studio-tools #structure select { flex-basis: 138px; }
+#studio-tools .controls .row > :first-child { margin: 0; }
+#editor #song-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 12px;
+}
+#editor #song-actions > button { width: 100%; margin: 0; padding-inline: 7px; }
+#editor #save-chart { grid-column: 1 / -1; }
+#editor #song-actions:has(#share-chart:not([hidden])) #add-to-pack { grid-column: 1 / -1; }
+#editor #song-actions #save-project { color: white; background: #254536; }
+#editor #tempo-map { border-top: 1px solid #cbd6cb; padding-top: 12px; margin-top: 12px; }
+#editor .generate { margin-bottom: 12px; }
+
+/* One persistent decision for rerolls, loop previews and settings previews. */
+#decision {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin-bottom: 14px;
+  background: #fff5de;
+  border: 1px solid #d5ae65;
+  border-left: 5px solid #c47826;
+  color: #492f14;
+  border-radius: 12px;
+  box-shadow: 0 5px 15px #20372e15;
+}
+#decision > div {
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+}
+#decision .decision-copy { font-size: 14px; }
+#decision strong { font-size: 17px; display: block; margin-bottom: 2px; }
+#decision .decision-copy p { line-height: 1.35; }
+#decision .decision-copy p:last-child { margin-top: 3px; font-weight: 600; }
+.decision-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(110px, 1fr));
+  flex: 0 0 310px;
+  gap: 6px;
+}
+#editor #decision button {
+  margin: 0;
+  background: #fffdf9;
+  border-color: #c4ad81;
+  padding: 8px;
+  color: #47321b;
+}
+#editor #decision :is(#keep, #keep-set) {
+  color: #fff;
+  background: #214a39;
+  border-color: #214a39;
+}
+#decision.attention { border-color: #bc6b16; background: #ffedc3; }
+@media (prefers-reduced-motion: no-preference) {
+  #decision.attention:not(:has(:is(#reroll, #reroll-loop))) :is(#keep,#discard,#keep-set,#revert) {
+    animation: decision-cue 650ms ease-out 2;
+  }
+  @keyframes decision-cue {
+    45% { box-shadow: 0 0 0 3px #d5822e99; }
+  }
+}
+#editor .studio :is(button,input,summary,select) {
+  scroll-margin-top: calc(var(--decision-height, 0px) + 12px);
+}
+@media (min-width: 701px) {
+  #editor .studio .player { top: calc(var(--decision-height, 0px) + 12px); }
+}
+@media (max-width: 800px) {
+  #decision > div { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; }
+  #decision .decision-copy { font-size: 13px; }
+  .decision-actions { flex: auto; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #editor #decision button { font-size: 13px; padding: 7px 4px; }
+}
+@media (max-height: 475px) {
+  #decision { max-height: 45vh; overflow-y: auto; }
+}
+
+/* Save feedback should not move the grid as the next arrow is placed. */
+#editor:has(.editing) #chart-summary { min-height: 2lh; }
+#studio-tools #structure[inert] { opacity: .55; }
+
+#decision #compare-proposal { grid-column: 1 / -1; grid-row: 2; }
+#editor #compare-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+}
+#compare-tools > #decision {
+  position: static;
+  flex: 0 0 100%;
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
+  margin: 0;
+}
+#compare-tools #compare {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px;
+}
+#compare-tools .decision-actions {
+  display: flex;
+  flex: auto;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#compare-tools .decision-actions button { flex: 1 1 108px; }
+#compare-tools .decision-actions #roll-feedback { flex-basis: 100%; }
+#editor #compare-tools > button {
+  font-size: 13px;
+  padding: 8px;
+  flex: 1;
+  background: #304d41;
+  color: white;
+  border-color: #698675;
+}
+#editor #compare-tools #close-comparison {
+  background: #cfef9e;
+  color: #162b21;
+}
+#editor:has(#compare-tools :is(#reroll, #reroll-loop)) #roll-actions,
+#editor:has(#decision :is(#reroll, #reroll-loop)) .passages .comparison { display: none; }
+#editor #compare-tools > #roll-feedback { flex-basis: 100%; color: #ffd6a6; }
+#editor #decision :is(#reroll, #reroll-loop, #roll-feedback) { grid-column: 1 / -1; }
+#editor #decision :is(#reroll, #reroll-loop) { grid-row: 2; }
+#editor #decision #roll-feedback { grid-row: 3; }
+#editor #compare-tools:has(> :is(#reroll, #reroll-loop)) > button {
+  flex-basis: auto;
+  white-space: nowrap;
+}
+/* Keep each reroll action recognizable in the player and the protected review bar. */
+#editor :is(#compare-tools, #decision .decision-actions):has(> :is(#reroll, #reroll-loop)) > :is(#use-previous, #discard) {
+  background: #cce7fa;
+  border-color: #6298b9;
+  color: #173b55;
+}
+#editor :is(#compare-tools, #decision .decision-actions):has(> :is(#reroll, #reroll-loop)) > :is(#close-comparison, #keep) {
+  background: #cfef9e;
+  border-color: #75a14d;
+  color: #193b26;
+}
+#editor :is(#compare-tools, #decision) :is(#reroll, #reroll-loop) {
+  background: #ffda9c;
+  border-color: #c18336;
+  color: #56320b;
+}
+:is(#compare-tools, #decision .decision-actions):has(> :is(#reroll, #reroll-loop)) > button {
+  --reroll-glow: #ff4747;
+  box-shadow: 0 0 0 1px var(--reroll-glow),
+    0 0 9px 2px color-mix(in srgb, var(--reroll-glow) 55%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#compare-tools, #decision .decision-actions):has(> :is(#reroll, #reroll-loop)) > button {
+    animation: reroll-glow 2.4s ease-in-out infinite;
+  }
+  @keyframes reroll-glow {
+    0%, 100% {
+      box-shadow: 0 0 0 0 transparent,
+        0 0 4px color-mix(in srgb, var(--reroll-glow) 20%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 0 2px var(--reroll-glow),
+        0 0 12px 3px color-mix(in srgb, var(--reroll-glow) 75%, transparent);
+    }
+  }
+}
+#comparison-key { flex-basis: 100%; font-size: 13px; color: #e3edda; }
+#split-preview {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  grid-template-columns: 1fr 1fr;
+  background: #20372e;
+}
+#split-preview:not([hidden]) ~ #generated { display: none; }
+#split-preview canvas { cursor: crosshair; touch-action: none; outline-offset: -3px; }
+#split-preview canvas.pan-area { cursor: grab; }
+#split-preview canvas.dragging { cursor: grabbing; }
+#split-preview canvas.resizing { cursor: ns-resize; }
+#split-preview .active-grid { box-shadow: inset 0 -3px #cfef9e; }
+#split-preview > div { display: flex; flex-direction: column; }
+#split-preview > div + div { border-left: 1px solid #6a8777; }
+#split-preview strong {
+  text-align: center;
+  background: #28483b;
+  color: #eeffdf;
+  font-size: 14px;
+  padding: 8px 0;
+}
+#split-preview > div:last-child strong { background: #345941; }
+#split-preview > div > div { position: relative; flex: 1; }

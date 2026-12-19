@@ -1,0 +1,36 @@
+.transfer {
+  margin: auto;
+  width: min(430px, 92vw);
+  border: 1px solid #bbcabe;
+  border-radius: 16px;
+  color: #18332a;
+  background: #fafbf4;
+  padding: 22px;
+  overflow-wrap: anywhere;
+}
+.transfer::backdrop { background: #0b201bbc; }
+.transfer h2 { font-size: 21px; margin: 8px 0; }
+.transfer label, .transfer p { display: block; margin-bottom: 14px; line-height: 1.45; }
+.transfer select, .transfer input[type=file] {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  margin-top: 6px;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #a4baab;
+  background: white;
+  border-radius: 7px;
+}
+.transfer [role=alert] { color: #924923; }
+.transfer .actions { justify-content: flex-end; }
+.transfer .actions .confirm, #edit-preview {
+  background: #244436;
+  color: #f2faee;
+  border: none;
+  border-radius: 7px;
+  padding: 10px 14px;
+  font-weight: 600;
+}
+.transfer .confirm:disabled { opacity: 0.55; cursor: default; }
+#edit-preview { width: 100%; margin-top: 12px; }

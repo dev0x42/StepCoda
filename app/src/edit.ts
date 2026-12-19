@@ -18,6 +18,11 @@ export function sameCell(a: Cell, b: Cell) {
   return a.lane === b.lane && a.beat === b.beat;
 }
 
+// Leave draggable margins even in narrow comparison panes.
+export function gridLeft(width: number) {
+  return Math.max((width - 4 * 78) / 2, Math.min(44, width * 0.16));
+}
+
 // Edit keeps subdivisions equally spaced even when the song speeds up.
 // Convert between time and beats only at the playhead and song boundaries.
 export function layout(
@@ -32,9 +37,11 @@ export function layout(
   const end = beatAtTime(grid, duration);
   const row = height / 16;
   const span = step * 16;
-  const top = Math.max(-step, Math.min(now - step * 4, end - span + step));
-  const laneWidth = Math.min(78, (width - 88) / 4);
-  const left = (width - laneWidth * 4) / 2;
+  // Keep the playhead four rows down, including at the ends. Audio before
+  // beat zero shares the first grid position so the first notes stay visible.
+  const top = Math.max(0, now) - step * 4;
+  const left = gridLeft(width);
+  const laneWidth = (width - 2 * left) / 4;
   const x = (lane: number) => left + (lane + 0.5) * laneWidth;
   const y = (beat: number) => ((beat - top) * height) / span;
   function cell(px: number, py: number, resolution = step): Cell | undefined {
@@ -145,7 +152,7 @@ export function changeNotes(
     release === undefined
       ? source?.endBeat === undefined
         ? undefined
-        : beat + (source.endBeat - source.beat)
+        : (Math.round(beat * 48) + Math.round(source.endBeat * 48) - Math.round(source.beat * 48)) / 48
       : release === beat
         ? undefined
         : release;
@@ -157,8 +164,9 @@ export function changeNotes(
     beat < 0 ||
     !Number.isFinite(end) ||
     end < beat ||
-    snap(beat, 0.125) !== beat ||
-    snap(end, 0.125) !== end ||
+    !Number.isSafeInteger(beat * 48) ||
+    !Number.isSafeInteger(end * 48) ||
+    timeAtBeat(grid, beat) < -1e-7 ||
     timeAtBeat(grid, end) > duration
   )
     throw new Error("Keep the entire arrow on the song grid.");
@@ -232,7 +240,9 @@ export class EditHistory {
     this.past.push(chart);
     this.future = [];
   }
-  travel(chart: GeneratedChart, redo: boolean) {
+  travel(chart: GeneratedChart, redo: boolean, validate?: (notes: Step[]) => void) {
+    const target = (redo ? this.future : this.past).at(-1);
+    if (target) validate?.(target.notes);
     const next = (redo ? this.future : this.past).pop();
     if (next) (redo ? this.past : this.future).push(chart);
     return next;

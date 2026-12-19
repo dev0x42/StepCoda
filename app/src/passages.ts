@@ -20,10 +20,15 @@ interface Host {
   play: () => void;
   setLoop: (range?: Passage) => void;
   open: (mark: Bookmark) => boolean;
-  reroll?: (range: Passage) => void;
+  changed?: () => void;
+  reroll?: {
+    button: HTMLButtonElement;
+    feedback: HTMLElement;
+    run: (range: Passage) => void;
+  };
   swap?: () => void;
 }
-function stamp(seconds: number) {
+export function stamp(seconds: number) {
   const tenths = Math.round(seconds * 10);
   return (
     Math.floor(tenths / 600) +
@@ -42,12 +47,11 @@ export function passageControls(
   const panel = document.createElement("div");
   panel.className = "passages";
   panel.innerHTML = `
-    <div class="passage-row">
+    <div class="passage-row loop-actions">
       <button class="mark-start">Loop Start</button>
       <button class="mark-end">Loop End</button>
       <button class="loop" aria-pressed="false">Play loop</button>
       <button class="clear">Loop Clear</button>
-      <button class="reroll-section">Loop Reroll</button>
     </div>
     <div class="passage-row comparison" hidden>
       <button class="a">A · Current</button><button class="b">B · New</button>
@@ -83,30 +87,31 @@ export function passageControls(
   function update() {
     const selected = range();
     const hasRange = !!selected && validPassage(selected, host.duration());
-    button("loop").disabled = !hasRange;
+    const unmarked = start === undefined && end === undefined;
+    panel.classList.toggle("unmarked", unmarked);
+    get("loop-actions").hidden = get("bounds").hidden = comparing && unmarked;
+    button("loop").hidden = !hasRange;
+    button("clear").hidden = unmarked;
     button("loop").textContent = loop ? "End repeat" : "Play loop";
     button("loop").setAttribute("aria-pressed", String(!!loop));
-    button("clear").disabled =
-      locked || comparing || (start === undefined && end === undefined);
+    button("clear").disabled = locked || comparing;
     button("mark-start").disabled = button("mark-end").disabled = comparing;
-    button("reroll-section").hidden = !host.reroll;
-    button("reroll-section").disabled =
-      !hasRange || blocked || (comparing && !locked);
-    button("reroll-section").title = !hasRange
-      ? "Set both loop marks first."
-      : blocked
-        ? "Use Edit and finish any settings preview first."
-        : comparing && !locked
-          ? "Finish comparing the whole chart first."
-          : "Try another version of this passage.";
-    get("comparison").hidden = !comparing;
+    if (host.reroll) {
+      host.reroll.button.hidden = !hasRange || blocked || (comparing && !locked);
+      host.reroll.button.title = hasRange
+        ? "Replace steps from " + stamp(selected.start) + " to " + stamp(selected.end)
+        : "";
+      host.reroll.feedback.textContent = "";
+    }
+    // A whole-meter preview already has a version switch in the review bar.
+    get("comparison").hidden = !comparing || !hasRange;
     alternate.disabled = !loop;
     button("a").setAttribute("aria-pressed", String(!trying));
     button("b").setAttribute("aria-pressed", String(trying));
     const point = (time?: number) => (time === undefined ? "—" : stamp(time));
     get("bounds").textContent =
-      start === undefined && end === undefined
-        ? "Mark two positions to loop on the beat."
+      unmarked
+        ? "Mark a start and end to repeat a passage."
         : point(start) +
           " – " +
           point(end) +
@@ -149,12 +154,12 @@ export function passageControls(
     update();
     host.play();
   };
-  button("reroll-section").onclick = () => {
+  function reroll() {
     const selected = range();
-    if (!selected) return;
+    if (!host.reroll || host.reroll.button.hidden || !selected) return;
     message.textContent = "";
     try {
-      host.reroll!(selected);
+      host.reroll.run(selected);
       if (!loop) {
         const position = host.now();
         setLoop(selected);
@@ -163,9 +168,10 @@ export function passageControls(
       }
       update();
     } catch (e) {
-      message.textContent = (e as Error).message;
+      host.reroll.feedback.textContent = (e as Error).message;
     }
-  };
+  }
+  if (host.reroll) host.reroll.button.onclick = reroll;
   button("a").onclick = () => {
     if (trying) host.swap?.();
   };
@@ -224,17 +230,24 @@ export function passageControls(
       tag.setAttribute("aria-label", "Bookmark tag");
       tag.append(...tags.map((t) => new Option(t, t)));
       tag.value = mark.tag;
-      tag.onchange = () => (mark.tag = tag.value as Bookmark["tag"]);
+      tag.onchange = () => {
+        mark.tag = tag.value as Bookmark["tag"];
+        host.changed?.();
+      };
       const note = document.createElement("input");
       note.setAttribute("aria-label", "Bookmark note");
       note.placeholder = "Optional note";
       note.maxLength = 500;
       note.value = mark.note;
-      note.oninput = () => (mark.note = note.value);
+      note.oninput = () => {
+        mark.note = note.value;
+        host.changed?.();
+      };
       const remove = document.createElement("button");
       remove.textContent = "Remove";
       remove.onclick = () => {
         saved.splice(saved.indexOf(mark), 1);
+        host.changed?.();
         renderMarks();
         button("notes").focus();
       };
@@ -248,6 +261,7 @@ export function passageControls(
     if (!chart) return;
     const time = host.now(),
       selected = range();
+    host.changed?.();
     saved.unshift({
       time,
       ...(chart.scale ? { scale: chart.scale } : {}),
@@ -303,11 +317,19 @@ export function passageControls(
       const p = range();
       return p && validPassage(p, host.duration()) ? p : undefined;
     },
+    playRange(next: Passage) {
+      if (comparing || !validPassage(next, host.duration())) return;
+      ({ start, end } = next);
+      message.textContent = "";
+      setLoop(next);
+      update();
+      host.play();
+    },
+    clear,
     repeat(next?: Passage) {
       setLoop(next);
       update();
     },
-    decisions: get("comparison"),
     get loop() {
       return loop;
     },
@@ -346,6 +368,7 @@ export function passageControls(
       if (comparing && alternate.checked) host.swap?.();
     },
     dispose() {
+      if (host.reroll) host.reroll.button.onclick = null;
       events.abort();
       panel.remove();
     },

@@ -48,15 +48,15 @@ export async function testStudio(page) {
   await el("#position").fill("10.1");
   await click("#editor .mark-end");
   for (let i = 0; i < 3; i++) {
-    const prior = await el("#compare-label").textContent();
-    await click("#editor .reroll-section");
-    assert.notEqual(
-      await el("#compare-label").textContent(),
-      prior,
-      await el("#editor .feedback").innerText(),
-    );
+    const prior = (await snapshot()).accepted.charts;
+    await click("#reroll-loop");
+    assert(await el("#split-preview").isVisible());
+    assert(await el("#decision").isHidden());
+    assert.notDeepEqual((await snapshot()).accepted.charts, prior,
+      await el("#roll-feedback").innerText());
   }
-  await click("#keep");
+  await page.keyboard.press("Escape");
+  assert(await el("#edit-tools").isVisible());
   await click("#editor .bookmark");
   await click("#editor .clear");
   const original = await snapshot();

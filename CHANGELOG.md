@@ -1,5 +1,13 @@
 # StepCoda release notes
 
+## [0.6.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.6.0) — Song sections and side-by-side editing
+
+- Name and loop song sections, lock beats you want to keep and reroll just the passage you want to change. The generator can reuse rhythms when a chorus returns.
+- Compare a new loop or a whole meter side by side. Edit either grid, drag the margins to move both grids together and choose which version to keep. Rerolling again clears temporary edits on both sides.
+- Copy and paste steps, inspect footwork and hold exits, and recover work with local autosave.
+- Open OGG and WAV recordings alongside MP3s. Import supported SM and SSC singles charts and share charts with or without the audio.
+- Set up a dance pad, calibrate input timing and rate charts to personalize difficulty estimates.
+
 ## [0.5.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.5.0) — Modern difficulty
 
 - Choose Classic 1–10 or Modern 1–19 when generating songs and packs. Classic remains the default. Modern uses separate rhythm and difficulty profiles.

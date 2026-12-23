@@ -313,6 +313,8 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   max-height: none;
   overflow: visible;
   margin: 0;
+  /* Keep the border in view when Chrome rounds the scroll position. */
+  scroll-margin-block: 8px;
 }
 #compare-tools #compare {
   flex-direction: column;

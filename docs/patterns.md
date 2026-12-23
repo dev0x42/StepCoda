@@ -7,6 +7,8 @@ Open **Chart settings** → **Customize**. If you’re viewing level 9, **Only 9
 - **Auto** follows the meter and phrase. It can give a different result from 5. Earlier projects that used named frequencies retain their settings and saved steps.
 - **Shared** inherits the current shared value. For example, set Jumps to 0 under **Shared settings**, then select meter 9 and choose **Auto** for Jumps. Only the 9 can have jumps. **Reset meter** makes it inherit the shared choices again.
 
+**Jumps** favor strong hits with space to land and step away. A clear accent can move a jump off the usual alternating beats. **Holds** favor notes that ring out, sung accents and gaps before the next step. StepCoda estimates sustain from the sound after each attack. A busy mix can make short notes sound sustained, so listen as you preview changes. The frequency sliders still set how often each move can appear.
+
 **Vocal focus** changes which accents get steps. Auto (8/10) favors likely sung or spoken syllables, including offbeats. At 0 you get the earlier beat-led rhythm. At 10 the generator gives its strongest preference to vocal cues. The slider works with shared settings, meter overrides, pack defaults and saved styles.
 
 The app looks for a pitch and its harmonics rising together in the mix. It uses the beat when an eight-beat phrase has fewer than two clear cues. Otherwise it ranks nearby playable subdivisions on the current tempo map, keeping room for breaks. Instruments can trigger the detector and soft vocals may be missed. Reopening a project keeps the saved steps. For a project made before generator 4.3, reroll a passage or change Vocal focus from Auto to 8 and generate a new set to preview the new phrasing.

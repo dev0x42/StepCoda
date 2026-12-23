@@ -8,7 +8,7 @@ Start with the [user guide](docs/guide.md) for controls and file formats. See th
 
 [v0.7.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.7.0) covers Phases 21–25. See the [changelog](CHANGELOG.md) for changes to chart setup, level selection, timing review and playback. [GitHub Pages](https://dev0x42.github.io/StepCoda/) serves the standalone HTML from the latest published release.
 
-Classic 1–10 is the default and uses generator 4.6. Modern 1–19 uses generator 5.1. One scale applies to all charts in a song. A pack may mix scales across songs. A scale change previews a new set. Preserve an explicit Modern scale even if every meter is below 11. Older projects without a scale open as Classic.
+Classic 1–10 is the default and uses generator 4.7. Modern 1–19 uses generator 5.2. One scale applies to all charts in a song. A pack may mix scales across songs. A scale change previews a new set. Preserve an explicit Modern scale even if every meter is below 11. Older projects without a scale open as Classic.
 
 Rerolls open [side-by-side comparison](docs/guide.md#reroll-and-compare). Both grids are editable while paused. Recompute differences on both sides and retain only the chosen edits. A successful retry discards both drafts. For edited and imported charts, place the review below **Single view**. Interrupted pans keep their position. Escape during a drag restores its starting position.
 

@@ -6,6 +6,7 @@ import {
   type Step,
   type Style,
 } from "./patterns.ts";
+import type { Phrase } from "./phrases.ts";
 import { fastGap } from "./effort.ts";
 import { timeAtBeat, type Lane, type Timing } from "./song.ts";
 
@@ -35,6 +36,7 @@ function extend(
   style: Style,
   nested: boolean,
   prior: number,
+  phrase: Phrase,
 ) {
   const tail = rows[i].steps[0].endBeat!;
   const release = timeAtBeat(grid, tail);
@@ -49,6 +51,8 @@ function extend(
       head.beat <= prior ||
       head.beat % 0.5 ||
       Math.floor(head.beat / 8) !== Math.floor(rows[i].beat / 8) ||
+      phrase.accents[(head.beat - phrase.start) * 2] <
+        0.4 * phrase.accents[(rows[i].beat - phrase.start) * 2] ||
       release - head.time > 2.6 ||
       (count % 2 === 0 && exit && exit.time - rows[i + 1].time < 0.36)
     )
@@ -171,6 +175,7 @@ export function varyHolds(
   meter: number,
   style: Style,
   seed: number,
+  phrases: Phrase[],
 ) {
   if (meter < 7 || style.freeFoot === 0 || style.Holds === "None") return;
   const jumpGap =
@@ -195,14 +200,21 @@ export function varyHolds(
     until = head.endBeat;
     const next = rows[i + 1];
     if (!next || row.beat <= prior) continue;
+    const phrase = phrases[Math.floor(row.beat / 8)];
+    const slot = (row.beat - phrase.start) * 2;
+    // Keep a sustained onset planted. Moving it earlier, or adding a jump
+    // over a soft sung note, would erase the cue that earned this hold.
+    if (phrase.sustain[slot] >= 0.5) continue;
+    const canJump = Number.isFinite(jumpGap) &&
+      phrase.accents[slot] >= 0.45 * Math.max(...phrase.accents);
     if (next.beat < head.endBeat) {
       const variant = active++ % 3;
       if (variant !== 0) {
-        extend(rows, i, grid, meter, style, meter >= 8 && variant === 2, prior);
-      } else if (active > 1 && Number.isFinite(jumpGap)) {
+        extend(rows, i, grid, meter, style, meter >= 8 && variant === 2, prior, phrase);
+      } else if (active > 1 && canJump) {
         jumpHold(rows, i, false, jumpGap);
       }
-    } else if (rests++ % 3 !== 0 && Number.isFinite(jumpGap)) {
+    } else if (rests++ % 3 !== 0 && canJump) {
       if (jumpHold(rows, i, jumps % 2 === 0, jumpGap)) jumps++;
     }
   }

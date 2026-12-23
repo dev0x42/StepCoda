@@ -6,6 +6,7 @@ import type { VocalCue } from "./vocals.ts";
 export interface Phrase {
   start: number;
   accents: number[];
+  sustain: number[];
   fills: number[];
   vocals: number[];
   energy: number;
@@ -25,6 +26,7 @@ export function phrases(
     (_, i) => ({
       start: i * 8,
       accents: Array(16).fill(0),
+      sustain: Array(16).fill(0),
       fills: Array(16).fill(0),
       vocals: Array(32).fill(0),
       energy: 0,
@@ -46,7 +48,10 @@ export function phrases(
     const error = Math.abs(timeAtBeat(grid, slot / 2) - attack.time);
     const accent = attack.weight * Math.max(0, 1 - error / 0.085);
     part.energy += attack.weight;
-    part.accents[slot % 16] = Math.max(part.accents[slot % 16], accent);
+    if (accent > part.accents[slot % 16]) {
+      part.accents[slot % 16] = accent;
+      part.sustain[slot % 16] = attack.sustain ?? 0;
+    }
   }
   // Quantize against the current map, including any manual timing pins.
   // A syllable votes for just one subdivision, even near a phrase boundary.

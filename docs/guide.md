@@ -23,7 +23,7 @@ The website and downloaded file have separate browser storage. To switch between
 
 1. Choose **Make charts from audio** and select an MP3, OGG or WAV. StepCoda analyzes it on your device. With a clear beat, **Chart studio** opens with four playable charts at Classic 7, 8, 9 and 10. If you see **Beat preview** instead, [check the timing](#check-the-beat) and choose **Generate anyway** when satisfied.
 2. Pick a level under **Viewing** and press **▶ Play** below the arrows to listen. This switches the chart you see. It leaves the other charts in your ZIP. Use **Practice** mode above the arrows for keyboard or pad practice.
-3. To change the levels in the ZIP, open **Chart settings** and use **Levels in ZIP**. Select **Only 3** for a single chart, or toggle individual numbers for several. Check which charts will be added, removed or replaced. Choose **Preview changes**, then **Keep new set** or **Discard changes**. Close **Chart settings** by clicking its heading again if nothing changed.
+3. To change the levels in the ZIP, open **Chart settings** and use **Levels in ZIP**. Toggle the numbers to include the levels you want. For a single level 3 chart, select 3 and clear the others. Check which charts will be added, removed or replaced. Choose **Preview changes**, then **Keep new set** or **Discard changes**. Close **Chart settings** by clicking its heading again if nothing changed.
 4. Choose **Download ZIP** to play in StepMania or ITGmania. Extract the ZIP into the game’s `Songs` directory and reload songs. Choose **Save project** to [keep editing later](#save-a-project-and-pick-up-later). Keep the original recording with your project.
 
 **Choosing difficulty.** Each meter is a difficulty number. The **Difficulty scale** menu offers Classic 1–10 and Modern 1–19. Modern starts with 10, 11, 13 and 15. Changing scales generates fresh charts, even for levels that appear on both scales. **Show estimates** reveals [estimates on both scales](difficulty.md#modern-119) without changing your steps.
@@ -33,6 +33,8 @@ The website and downloaded file have separate browser storage. To switch between
 **Song details.** Use mono or stereo audio your browser and game can decode. StepCoda reads common MP3 tags and uses the filename (`Title - Artist.mp3`) for missing fields and for OGG or WAV recordings. **Edit song details** lets you correct the title and artist before export.
 
 ## Check the beat
+
+For new recordings, StepCoda prefers 120–180 BPM when the detected pulse can fit that range in double time. A steady 60 BPM becomes 120, and 75 becomes 150. If doubling would push a section above 180, StepCoda keeps the detected count across the song. Your audio plays at its original speed. Imported charts and saved projects keep their own timing.
 
 If StepCoda flags the timing, select a timestamp above the waveform and choose **Listen with click**. Listen at the first clear pulse, when music returns after a break and across tempo changes. Choose **Generate anyway** once the click lines up. Saving the project keeps the warning and its timestamp for later review.
 

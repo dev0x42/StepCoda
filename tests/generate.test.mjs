@@ -324,3 +324,43 @@ test("freeze variations respect exclusions, activity and stamina through tempo c
     }
   }
 });
+
+test("jumps follow the louder hit when it moves to another beat", () => {
+  const grid = { beatZero: 2, tempos: [{ beat: 0, bpm: 120 }] };
+  for (const target of [1, 2, 3]) {
+    const attacks = Array.from({ length: 128 }, (_, beat) => ({
+      time: timeAtBeat(grid, beat),
+      weight: beat % 4 === target ? 1 : 0.2,
+    }));
+    for (const scale of ["classic", "modern"]) {
+      const [chart] = generateCharts(grid, attacks, 66, [9], 0, { Holds: 0 }, [], scale);
+      const jumps = rowsOf(chart.notes, grid).filter(r => r.steps.length === 2);
+      assert(jumps.length >= 5, scale + " " + target);
+      assert(jumps.every(r => r.beat % 4 === target));
+    }
+  }
+});
+
+test("freezes follow sustained accents across variations and respect the next hit", () => {
+  const grid = { beatZero: 2, tempos: [{ beat: 0, bpm: 120 }] };
+  for (const target of [0, 2]) {
+    const attacks = Array.from({ length: 160 }, (_, beat) => ({
+      time: timeAtBeat(grid, beat),
+      weight: 1,
+      sustain: beat % 4 === target ? 0.8 : 0,
+    }));
+    for (const seed of [0, 1, 2]) {
+      for (const Holds of [undefined, 8]) {
+        const [chart] = generateCharts(grid, attacks, 82, [6], seed, {
+          Jumps: 0, freeFoot: 0, ...(Holds ? { Holds } : {}),
+        });
+        const freezes = chart.notes.filter(n => n.endBeat !== undefined);
+        assert(freezes.length >= 4);
+        for (const n of freezes) {
+          assert.equal(n.beat % 4, target);
+          assert(n.endBeat < n.beat + 1);
+        }
+      }
+    }
+  }
+});

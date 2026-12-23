@@ -84,6 +84,10 @@ On 2026-12-13 the default generator at seed 0 produced 42 distinct song and mete
 
 ## Timing recheck
 
+For a late start, StepCoda checks earlier passages for at least six strong, regularly spaced attacks. It counts back whole beats only if the earlier grid lines up with the first attack and at least 80% of that pulse sequence. It checks overlapping passages so a pulse train can straddle a boundary. If five or more strong attacks in one passage still precede the grid, it flags the first for review. A quiet introduction can still start late. Long breaks after the first beat can trigger review even when both ends line up.
+
+For a repeatable check, use eight seconds of 120 BPM pulses, sixteen seconds of silence and eight seconds of matching pulses. Expect a warning at 0:08. Generate anyway and verify the first rows fall in the opening eight seconds. Repeat with silence in place of the opening pulses and check that the first beat remains near 0:24.
+
 When many windows disagree with the initial pulse or a complex tempo map has uncertain passages, a second pass looks for sudden changes across frequency bands. It can pick up quiet percussion under louder bass. Compare the detected tempo with the recording before and after each change. A different counting rate can still align with the music.
 
 ## Controlled recovery trial

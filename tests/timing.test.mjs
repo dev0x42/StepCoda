@@ -31,6 +31,56 @@ function checkPulseTrain(tempos) {
   }
   return timing.tempos;
 }
+test("a late pulse train cannot hide a strong opening across a long rest", () => {
+  const rate = 12000;
+  for (const intro of [1, 0, 0.08]) {
+    const samples = new Float32Array(32 * rate);
+    for (let t = 0; t < 32; t += 0.5) {
+      if (t >= 8 && t < 24) continue;
+      for (let i = 0; i < 500; i++)
+        samples[t * rate + i] = (t < 8 ? intro : 1) * Math.sin(i * 0.15) * Math.exp(-i / 150);
+    }
+    const { timing, attacks, review } = analyze(samples, rate);
+    if (intro === 1) {
+      assert.ok(Math.abs(timing.beatZero) < 0.03);
+      assert.ok(Math.abs(timeAtBeat(timing, 48) - 24) < 0.03);
+      assert.ok(review.some(t => t >= 8 && t < 24));
+      const [first] = generateSeven(timing, attacks, 32).notes;
+      assert.ok(timeAtBeat(timing, first.beat) < 8);
+    } else {
+      assert.ok(Math.abs(timing.beatZero - 24) < 0.03);
+      assert.deepEqual(review, []);
+    }
+  }
+});
+
+function opening(start, count, resume, volume = 1) {
+  const rate = 12000;
+  const samples = new Float32Array(32 * rate);
+  function pulse(t, level) {
+    for (let i = 0; i < 500; i++)
+      samples[Math.round(t * rate) + i] = level * Math.sin(i * 0.15) * Math.exp(-i / 150);
+  }
+  for (let i = 0; i < count; i++) pulse(start + i / 2, volume);
+  for (let t = resume; t < 32; t += 0.5) pulse(t, 1);
+  return analyze(samples, rate);
+}
+
+test("opening beats spanning an analysis boundary still anchor the grid", () => {
+  for (const start of [4, 6, 7, 8]) {
+    const { timing } = opening(start, 8, 24);
+    assert.ok(Math.abs(timing.beatZero - start) < 0.03, JSON.stringify(timing));
+  }
+});
+
+test("a strong off-grid intro needs review even when it cannot anchor the grid", () => {
+  for (const result of [opening(0.25, 5, 8), opening(0.1, 16, 24, 0.5)]) {
+    assert.ok(result.review.length);
+    assert.ok(result.review[0] < 1);
+    assert.equal(result.reviewReasons[result.review[0]], "opening");
+  }
+});
+
 test("steady percussion needs a single tempo", () => {
   assert.equal(checkPulseTrain(Array(80).fill(128)).length, 1);
 });

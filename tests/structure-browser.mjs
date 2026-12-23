@@ -53,6 +53,7 @@ export async function testStructure(page) {
   assert.match(await panel.getByRole("status").innerText(), /in order/);
   await start.fill("15");
   await panel.locator(".save-section").click();
+  await el("work-timing").click();
   await el("double").click();
   assert.equal(await start.inputValue(), "30");
   await el("undo").click();

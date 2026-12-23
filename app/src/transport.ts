@@ -53,6 +53,7 @@ export class Transport {
   private context: AudioContext;
   readonly buffer: AudioBuffer;
   grid: Timing;
+  previewIntro = false;
   constructor(context: AudioContext, buffer: AudioBuffer, grid: Timing) {
     this.context = context;
     this.buffer = buffer;
@@ -137,30 +138,27 @@ export class Transport {
     this.start = when - this.stoppedAt / this.rate;
     source.start(when, this.stoppedAt / this.rate);
     source.onended = () => this.pause();
-    let beat = Math.max(
-      0,
-      Math.ceil(beatAtTime(this.grid, this.stoppedAt) - 1e-6),
-    );
+    // During timing review, project the first tempo backwards so the
+    // listener can compare a suspected missed opening against the click.
+    const nextBeat = (time: number) => {
+      const beat = Math.ceil(beatAtTime(this.grid, time) - 1e-6);
+      return this.previewIntro ? beat : Math.max(0, beat);
+    };
+    let beat = nextBeat(this.stoppedAt);
     let origin = this.start;
     const schedule = () => {
       // Rebase future clicks at each audio wrap, including tempo changes.
       if (range && origin + range.end / this.rate < ctx.currentTime) {
         origin =
           this.start + (this.pass * (range.end - leadIn(range))) / this.rate;
-        beat = Math.max(
-          0,
-          Math.ceil(beatAtTime(this.grid, leadIn(range)) - 1e-6),
-        );
+        beat = nextBeat(leadIn(range));
       }
       while (true) {
         const t = timeAtBeat(this.grid, beat);
         if (range && t >= range.end - 1e-7) {
           if (origin + range.end / this.rate > ctx.currentTime + 0.2) return;
           origin += (range.end - leadIn(range)) / this.rate;
-          beat = Math.max(
-            0,
-            Math.ceil(beatAtTime(this.grid, leadIn(range)) - 1e-6),
-          );
+          beat = nextBeat(leadIn(range));
           continue;
         }
         if (

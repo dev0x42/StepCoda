@@ -4,9 +4,9 @@ StepCoda is a free, open-source browser app for making StepMania 5 and ITGmania 
 
 Start with the [user guide](docs/guide.md) for controls and file formats. See the [glossary](GLOSSARY.md) and [pattern controls](docs/patterns.md) for terminology.
 
-## Current release
+## Release target
 
-[v0.6.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.6.0) includes Phases 11–20. See the [changelog](CHANGELOG.md) for shipped features. [GitHub Pages](https://dev0x42.github.io/StepCoda/) serves the standalone HTML from the latest published release.
+[v0.7.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.7.0) covers Phases 21–25. See the [changelog](CHANGELOG.md) for changes to chart setup, level selection, timing review and playback. [GitHub Pages](https://dev0x42.github.io/StepCoda/) serves the standalone HTML from the latest published release.
 
 Classic 1–10 is the default and uses generator 4.6. Modern 1–19 uses generator 5.1. One scale applies to all charts in a song. A pack may mix scales across songs. A scale change previews a new set. Preserve an explicit Modern scale even if every meter is below 11. Older projects without a scale open as Classic.
 
@@ -30,7 +30,7 @@ Rerolls open [side-by-side comparison](docs/guide.md#reroll-and-compare). Both g
 Use Node.js 24.12 or newer, npm and desktop Google Chrome. Run commands from the repository root.
 
 - Run `npm ci` on a fresh checkout, then `npm run dev`. Use the loopback URL Vite prints.
-- Try **Signal Relay** for the hand-authored demo at meters 4–7. Choose **Generate demo steps** to exercise generation and Create. Its beat zero is at 0.50 s. The left hold spans 4–5 s, with an up tap at 4.50 s. The jump at 8.50 s lands on beat 16 as the tempo changes from 120 to 150 BPM.
+- Try **Signal Relay** for the hand-authored demo at meters 4–7. Choose **Generate demo steps** to exercise generation and Record. Its beat zero is at 0.50 s. The left hold spans 4–5 s, with an up tap at 4.50 s. The jump at 8.50 s lands on beat 16 as the tempo changes from 120 to 150 BPM.
 - Run a focused test with `node --test tests/studio.test.mjs` or the corresponding test file. Run `npm run verify` for unit tests, type checking, production build, inventory checks and the Chrome suite. Rebuild before running `npm run test:browser` separately.
 - Run `npm run portable` for the single-file offline build in `release/StepCoda.html`. Keep the browser workers, replaceable encoder, demo audio and notices working from disk. For releases, include both source archives following [the encoder guide](docs/encoder.md). See `scripts/portable.mjs` and `tests/portable-browser.mjs`.
 - Browser tests write example downloads to `test-results/`. Use an isolated copy when local playtests could be overwritten. For a distributable build, follow the [release guide](docs/release.md).
@@ -54,8 +54,8 @@ The UI uses Vite, TypeScript, DOM controls, Canvas and Web Audio. Analysis, gene
 | Beat ranges and paste previews | `rangeView.ts`, `locks.ts`, `clipboard.ts`, `editGrid.ts` |
 | Chart inspector, footwork and intensity | `inspection.ts`, `inspector.ts`, `watch.ts`, `editGrid.ts`, `effort.ts`, `stamina.ts` |
 | Loops, comparisons and bookmarks | `passages.ts`, `section.ts`, `variations.ts`, `comparison.ts`, `reviewBar.ts`, `studio.css` |
-| Play and pad setup | `practice.ts`, `judge.ts`, `pad.ts`, `padView.ts`, `calibration.ts` |
-| Create | `recorder.ts`, `take.ts` |
+| Practice and pad setup | `practice.ts`, `judge.ts`, `pad.ts`, `padView.ts`, `calibration.ts` |
+| Record | `recorder.ts`, `take.ts` |
 | Library, projects and packs | `library.ts`, `project.ts`, `recovery.ts`, `pack.ts`, `packManager.ts` |
 | Song banners, backgrounds and timed videos | `visuals.ts`, `visualView.ts` |
 | Speed and ZIP downloads | `speed.ts`, `speed.worker.ts`, `stretch.ts`, `export.ts` |
@@ -68,12 +68,12 @@ The UI uses Vite, TypeScript, DOM controls, Canvas and Web Audio. Analysis, gene
 - **Generation.** Generate for two feet. Account for occupied panels, free-foot taps and shorter holds inside longer freezes. Allow manual three- or four-panel steps with a warning. Check pattern exclusions across phrase boundaries. Reproduce a failure with a fixed seed and compare several seeds when tuning frequencies.
 - **Preferences.** Follow Recommendations, shared choices and per-meter overrides work for songs and packs. For the [nine patterns](docs/patterns.md), Auto follows the profile, 0 forbids a pattern and 1–10 controls how often to try it. Keep freeze activity, run duration and recovery independent. Loading a style leaves accepted steps intact.
 - **Difficulty.** Keep the selected integer meter and the [provisional decimal estimate](docs/difficulty.md) separate. Judge effort using real time, tempo, sustained work and recovery. A higher slider setting never changes the target. Evaluate the generator and estimator independently. Keep personal ratings out of generation, projects, song ZIPs and chart sharing. Hold out the entire recording and keep scales separate.
-- **Editing.** Edit is the default. Play scores keyboard and pad inputs and lets misses scroll past. Use the same snapped color for every head in a row. Apply generated rerolls immediately. Group retries in an open comparison into one undoable version. Choosing either version hides Compare for that meter until a fresh reroll succeeds. Preserve earlier undo entries. During protected review, keep the accepted chart unchanged until explicit approval. Compare at one source time and check locks before restoring a previous version. Preserve other meters, outside notes and holds crossing either loop edge.
+- **Editing.** Edit is the default. Practice scores keyboard and pad inputs and lets misses scroll past. Use the same snapped color for every head in a row. Apply generated rerolls immediately. Group retries in an open comparison into one undoable version. Choosing either version hides Compare for that meter until a fresh reroll succeeds. Preserve earlier undo entries. During protected review, keep the accepted chart unchanged until explicit approval. Compare at one source time and check locks before restoring a previous version. Preserve other meters, outside notes and holds crossing either loop edge.
 - **Beat ranges.** Store ordered, disjoint `[start, end)` ranges in `accepted.locks` by meter. A hold occupies its panel through release. Preserve the complete head row of a crossing hold and all locked rests. Check undo, recording and changes to the chart set. Paste in beats and apply a reviewed result through the meter’s edit history.
 - **Inspection.** Loop findings in source seconds through the existing passage player. Use the rolling two-second row count and the same fast runs and recovery delay as effort and stamina. Refresh on edits and undo. Keep inferred preview contacts separate from the original notes used for judging, saving and exporting.
 - **Local recovery.** Each changed song has its own browser snapshot under `stepcoda.recovery.v1.`. Validate with the project reader. Keep media bytes, pending comparisons, live takes and undo history out. Keep manual downloads usable when storage fails. Restoring an individual song leaves the pack separate.
-- **Play.** Both input types feed the same judge. Treat buttons independently, reserve axis directions through the release threshold and require a fresh press after reconnecting. Keep device settings under `stepcoda.input.v1.` in local storage. Input offsets are real milliseconds and never change song timing, recording or export. Finalize a loop before scoring its next pass.
-- **Create.** Play up to eight beats of lead-in. Record only inside the loop, excluding its end. Show live snapped arrows. Holds need a full beat, with up to ⅛ beat of early release forgiven when the hold fits. Saving an interrupted take replaces only the recorded portion. See [recording rules](docs/guide.md#record-a-loop).
+- **Practice.** Both input types feed the same judge. Treat buttons independently, reserve axis directions through the release threshold and require a fresh press after reconnecting. Keep device settings under `stepcoda.input.v1.` in local storage. Input offsets are real milliseconds and never change song timing, recording or export. Finalize a loop before scoring its next pass.
+- **Record.** Play up to eight beats of lead-in. Record only inside the loop, excluding its end. Show live snapped arrows. Holds need a full beat, with up to ⅛ beat of early release forgiven when the hold fits. Saving an interrupted take replaces only the recorded portion. See [recording rules](docs/guide.md#record-a-loop).
 - **Persistence and export.** Reopen accepted notes without regenerating them. Relink project audio by fingerprint. Export one recording and one multi-chart SSC per song. Keep regular difficulty slots distinct for up to five charts. Preserve the original audio format and bytes by default. Shared charts exclude original media by default. Verify linked or included recordings by fingerprint. Explicit speed exports must adjust audio and timing together across all meters.
 
 ## Local files and generator checks

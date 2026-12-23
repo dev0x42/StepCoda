@@ -438,8 +438,27 @@ details p {
   color: #f1f7ec;
   border-color: #244436;
 }
-#choose span {
-  margin-left: 14px;
+#single-actions:has(#demo[hidden]) {
+  width: 100%;
+  gap: 12px;
+}
+#single-actions .intro { width: 100%; line-height: 1.45; }
+#single-actions:has(#demo[hidden]) > button { padding: 13px 18px; font-size: 16px; }
+.open-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  gap: 8px;
+  margin-top: 6px;
+}
+.open-options button { text-align: left; }
+.open-options small { display: block; font-weight: 400; margin-top: 3px; }
+#single-actions:has(#demo:not([hidden])) .open-options { display: contents; }
+#single-actions:has(#demo:not([hidden])) :is(.intro, small, #play-demo),
+#ready:empty { display: none; }
+#ready { line-height: 1.45; margin-top: 6px; }
+@media (max-width: 800px) {
+  .open-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .loading {
   margin-bottom: 16px;
@@ -484,7 +503,24 @@ details p {
   text-align: left;
 }
 #uncertain {
-  margin-top: 18px;
+  background: #ffecc9;
+  color: #523710;
+  padding: 14px 18px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#review-reason { margin-top: 4px; }
+#review { max-height: 90px; }
+#timing-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 14px;
+}
+#editor #timing-actions button { padding-inline: 6px; }
+#timing-actions #generate { grid-column: 1 / -1; }
+@media (max-width: 700px) {
+  #editor .player:has(#uncertain:not([hidden])) { grid-row: 1; }
 }
 #editor .player-head label {
   font-size: 14px;
@@ -561,11 +597,7 @@ details p {
   }
 }
 @media (max-width: 470px) {
-  #single-actions:has(#demo[hidden]) {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    width: 100%;
-  }
+  #single-actions:has(#demo[hidden]) > button { padding: 12px; font-size: 14px; }
 }
 #editor .generate {
   margin-bottom: 24px;
@@ -935,7 +967,7 @@ details p {
   cursor: default;
   opacity: 0.52;
 }
-#editor #wave:not([hidden]) {
+#editor .scope:has(#wave:not([hidden])) {
   min-height: 195px;
 }
 .quiet,

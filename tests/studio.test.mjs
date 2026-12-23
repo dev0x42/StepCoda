@@ -313,6 +313,14 @@ test("music, click, seeks and ten loop passes stay on the same source clock at t
   };
   const transport = new Transport(context, { duration: 16 }, song.timing);
   try {
+    transport.play();
+    assert.deepEqual(clicks, [], "ordinary playback waits for beat zero");
+    transport.pause();
+    transport.previewIntro = true;
+    transport.play();
+    assert.deepEqual(clicks, [source.at], "review extends the click before beat zero");
+    transport.pause();
+    transport.previewIntro = false;
     transport.setLoop({ start: 8, end: 9.3 });
     transport.play();
     for (const rate of [0.75, 1, 1.25]) {

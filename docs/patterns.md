@@ -1,6 +1,6 @@
 # Pattern controls and counts
 
-Choose **Customize** for a song or in the pack defaults. Click **Customize** again to collapse the sliders and keep the current settings active. Check **Follow Recommendations** to return to automatic choices for the song and meter.
+Open **Chart settings** → **Customize**. If you’re viewing level 9, **Only 9** starts selected. Choose **All selected levels** to change shared values, or pick another level in **Settings for**. Review the affected levels before choosing **Preview changes**. In a pack, choose **Customize** under **New recordings**. Click **Customize** again to collapse the sliders and keep the current settings active. Check **Follow Recommendations** to return to automatic choices for the song and meter.
 
 - **0** excludes a pattern everywhere in a generated chart, including across phrase boundaries.
 - **1–10** control how often the generator tries a move where it fits. **5** is moderate. **10** looks for frequent opportunities. The same value can produce different counts on different songs. Meter, tempo, free feet and overlapping patterns all affect placement.

@@ -75,6 +75,22 @@ export function patternControls(onChange: () => void, prefix = "") {
   const top = document.createElement("div");
   top.className = "style-scope";
   top.append(scope, reset);
+  const shortcuts = document.createElement("div");
+  shortcuts.className = "style-switch";
+  const only = button("Only"), all = button("All selected levels");
+  shortcuts.append(only, all);
+  const explanation = document.createElement("p");
+  explanation.className = "hint";
+  explanation.textContent = "Shared values apply to all selected levels unless overridden. Auto uses the level’s recommendation. Shared removes that override.";
+  let targetMeter = 0;
+  let shared = true;
+  function chooseScope(m: number) {
+    shared = !m;
+    if (m) targetMeter = m;
+    syncMeters();
+  }
+  only.onclick = () => chooseScope(targetMeter);
+  all.onclick = () => chooseScope(0);
   const help = document.createElement("p");
   help.className = "hint";
   const frequency = document.createElement("div");
@@ -88,6 +104,7 @@ export function patternControls(onChange: () => void, prefix = "") {
   options.append(moves, limits);
   list.className = "style-panel";
   list.replaceChildren(top, options, help, frequency, stamina);
+  if (!prefix) top.after(shortcuts, explanation);
   let prefs: Preferences = {};
   const meter = () => Number(scope.value);
   function showLimits(open: boolean) {
@@ -217,7 +234,6 @@ export function patternControls(onChange: () => void, prefix = "") {
         : "");
   }
   function syncMeters() {
-    const before = scope.value;
     const selected = Array.from(
       meters.querySelectorAll<HTMLInputElement>("input:checked"),
       (b) => b.value,
@@ -226,10 +242,16 @@ export function patternControls(onChange: () => void, prefix = "") {
       new Option("Shared settings", "0"),
       ...selected.map((m) => new Option(m, m)),
     );
-    scope.value = selected.includes(before) ? before : "0";
+    if (!prefix && selected.length === 1) targetMeter = Number(selected[0]);
+    const available = selected.includes(String(targetMeter));
+    scope.value = !shared && available ? String(targetMeter) : "0";
+    shortcuts.hidden = !available;
+    only.textContent = "Only " + targetMeter;
+    only.setAttribute("aria-pressed", String(!!meter()));
+    all.setAttribute("aria-pressed", String(!meter()));
     refresh();
   }
-  scope.onchange = refresh;
+  scope.onchange = () => chooseScope(meter());
   reset.onclick = () => {
     if (meter()) {
       if (prefs.overrides) {
@@ -245,7 +267,7 @@ export function patternControls(onChange: () => void, prefix = "") {
     prefs = structuredClone(next);
     follow.checked = recommended;
     showCustom(!recommended);
-    scope.value = "0";
+    shared = true;
     showLimits(false);
     syncMeters();
   }
@@ -279,6 +301,7 @@ export function patternControls(onChange: () => void, prefix = "") {
     // Enter custom mode once. Folding the panel never changes the active style.
     if (follow.checked) follow.click();
     else showCustom(custom.hidden);
+    if (!prefix && !custom.hidden) scope.scrollIntoView({ block: "center" });
   };
   meters.addEventListener("change", syncMeters);
   follow.onchange = () => {
@@ -289,6 +312,7 @@ export function patternControls(onChange: () => void, prefix = "") {
   return {
     set,
     syncMeters,
+    forChart: chooseScope,
     read: (): Preferences => (follow.checked ? {} : structuredClone(prefs)),
     dispose() {
       meters.removeEventListener("change", syncMeters);

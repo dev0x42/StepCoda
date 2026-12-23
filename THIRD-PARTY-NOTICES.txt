@@ -72,7 +72,7 @@ The unmodified ES module is loaded separately. You can replace it with a
 compatible modified version and reverse engineer to debug modifications.
 See docs/encoder.md in the application source for build and relinking steps.
 The application and encoder sources accompany the download under Assets.
-https://github.com/dev0x42/StepCoda/releases/tag/v0.6.0
+https://github.com/dev0x42/StepCoda/releases/tag/v0.7.0
 Upstream source for the included module
 https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c
 SHA-256 of dist/lamejs.js

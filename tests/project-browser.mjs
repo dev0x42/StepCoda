@@ -72,11 +72,13 @@ export async function testProject(page, track) {
     await find("#song-artist").fill("Artist #1;");
     await find("#back").press("Enter");
     await focus("#requested label:first-child input");
+    await find("#work-timing").press("Enter");
     await find("#position").fill("4.55");
     await find("#pin").press("Enter");
     await find("#follow").press("Space");
     await press("Tab");
     await focus("#pattern-scope");
+    await find("#pattern-scope").selectOption("0");
     await find("#pattern-Jumps").press("Home");
     assert.equal(await find("#pattern-Jumps").inputValue(), "0");
     await find("#generate").press("Enter");
@@ -230,6 +232,7 @@ export async function testProject(page, track) {
   if (fixture) {
     await find("#back").press("Enter");
     assert.equal(await find("#pattern-Jumps").inputValue(), "0");
+    await find("#work-timing").press("Enter");
     assert.match(await find("#sections").innerText(), /Pinned 8/);
     await find("#later").press("Enter");
     await find("#requested input").first().press("Space");

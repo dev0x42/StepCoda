@@ -165,26 +165,28 @@
       </dialog>
       <div id="single-workspace">
         <div class="heading">
-          <h1 id="title">Chart preview</h1>
+          <h1 id="title">Make dance charts</h1>
           <span id="in-pack" hidden></span>
           <div class="actions" id="single-actions">
             <button id="demo" hidden>Back to demo</button>
-            <button id="open-library">Library</button>
-            <button id="open-project">Open project</button>
+            <p class="intro">Choose an MP3, OGG or WAV. StepCoda automatically makes four charts on your device.</p>
+            <button id="choose">Make charts from audio</button>
+            <input type="file" id="file" accept=".mp3,.ogg,.wav" hidden />
+            <button id="play-demo">Try demo</button>
+            <div class="open-options">
+              <button id="open-project">Open project<small>Resume a saved JSON project</small></button>
+              <button id="open-library">Library<small>Browse a song folder</small></button>
+              <button id="import-chart">Import chart<small>Edit SM, SSC, ZIP or .stepcoda</small></button>
+              <button id="open-zip">Open ZIP<small>Preview a single song</small></button>
+            </div>
             <input
               type="file"
               id="project-file"
               accept=".json,application/json"
               hidden
             />
-            <button id="import-chart">Import chart</button>
             <input id="chart-file" type="file" accept=".sm,.ssc,.zip,.stepcoda" hidden />
-            <button id="open-zip">Open ZIP</button>
             <input type="file" id="zip" accept="application/zip,.zip" hidden />
-            <button id="choose" title="MP3, OGG or WAV">
-              Open audio <span aria-hidden="true">↑</span>
-            </button>
-            <input type="file" id="file" accept=".mp3,.ogg,.wav" hidden />
           </div>
         </div>
         <dialog class="transfer" id="rate-chart" aria-labelledby="rate-label">
@@ -330,7 +332,7 @@
                   </div>
                 </dl>
                 <fieldset>
-                  <legend>Preview meter</legend>
+                  <legend>Viewing</legend>
                   <div id="meters"></div>
                 </fieldset>
                 <div class="pad-ratings" id="preview-difficulty-ratings"></div>
@@ -340,8 +342,8 @@
                     Generate demo steps
                   </button>
                   <p class="hint">
-                    Try the editor with this song or choose <b>Open audio</b> to
-                    use your own music.
+                    The demo includes four hand-made charts at Classic 4–7.
+                    Generate fresh steps to try the default Classic 7–10 set.
                   </p>
                 </div>
                 <button type="button" id="download">
@@ -409,7 +411,7 @@
               <div class="decision-copy" role="status" aria-atomic="true">
                 <strong>Review chart changes</strong>
                 <p id="set-label"></p>
-                <p>Switch meters to compare. Keep or discard this set to edit or save.</p>
+                <p><span id="switch-levels">Switch meters to compare. </span>Keep or discard this set to edit or save.</p>
               </div>
               <div class="decision-actions">
                 <button id="keep-set" aria-describedby="set-label">Keep new set</button>
@@ -421,6 +423,7 @@
             <section class="song-card details">
               <p class="byline" id="source-label">Local MP3</p>
               <h2 id="track" tabindex="-1"></h2>
+              <p id="ready" class="hint" role="status"></p>
               <details id="metadata">
                 <summary>Edit song details</summary>
                 <label
@@ -459,6 +462,19 @@
                 </p>
                 <p class="hint" role="status"></p>
               </details>
+              <fieldset id="meter-preview" hidden>
+                <legend id="viewing">Viewing</legend>
+                <div class="meter-list" id="available"></div>
+                <p id="chart-details" class="hint"></p>
+                <p id="edit-hint" class="hint" hidden></p>
+              </fieldset>
+              <button id="save-chart" hidden>Download ZIP ↓</button>
+              <button id="back" aria-expanded="false" aria-controls="chart-settings" hidden>
+                <span>Chart settings</span>
+                <small>Change levels, patterns or timing</small>
+              </button>
+            </section>
+            <section class="song-card details" id="song-tools">
               <dl class="stats">
                 <div>
                   <dt>Current BPM</dt>
@@ -475,14 +491,11 @@
               </dl>
               <div class="generate">
                 <div id="studio-tools">
-                  <button id="back" aria-expanded="false" aria-controls="chart-settings" hidden>
-                    <span>Chart settings</span>
-                    <small>Choose meters, change patterns or fix timing</small>
-                  </button>
                   <div id="chart-settings" hidden>
+                    <button id="work-timing" aria-expanded="false" aria-controls="adjust wave tempo-map">Adjust timing</button>
                     <fieldset id="meter-settings">
-                      <legend>Meters to generate</legend>
-                      <p class="hint">Each meter adds a chart at that difficulty.</p>
+                      <legend>Levels in ZIP</legend>
+                      <p class="hint">Choose one level or tap several numbers to include them together.</p>
                       <div class="meter-list" id="requested"></div>
                     </fieldset>
                     <div id="pattern-settings">
@@ -497,26 +510,12 @@
                         <input id="regenerate" type="checkbox" />
                         Regenerate all selected meters
                       </label>
-                      <p class="hint" id="impact"></p>
                     </div>
-                    <button id="generate">Generate charts</button>
-                    <button id="cancel-settings" hidden>Cancel changes</button>
-                  </div>
-                  <fieldset id="meter-preview" hidden>
-                    <legend>Preview meter</legend>
-                    <div class="meter-list" id="available"></div>
-                    <p id="chart-details" class="hint"></p>
-                    <p id="edit-hint" class="hint" hidden></p>
-                  </fieldset>
-                  <div id="variations" hidden>
-                    <div class="row" id="roll-actions">
-                      <button id="reroll">Reroll</button>
-                      <button id="reroll-loop" class="reroll-section" hidden>Reroll loop</button>
-                      <button id="undo-chart">Undo</button>
-                      <button id="compare-steps" aria-controls="split-preview" hidden>Compare</button>
+                    <div id="settings-actions">
+                      <p class="hint" id="impact" role="status"></p>
+                      <button id="generate">Generate charts</button>
+                      <button id="cancel-settings" hidden>Cancel changes</button>
                     </div>
-                    <p id="roll-feedback" class="hint" role="status"></p>
-                    <button id="undo-set" hidden>Undo set change</button>
                   </div>
                   <div id="failed" role="status"></div>
                   <details id="pattern-report">
@@ -531,7 +530,6 @@
                   <details class="difficulty" id="difficulty"></details>
                 </div>
                 <div id="song-actions">
-                  <button id="save-chart" hidden>Download song ZIP ↓</button>
                   <button id="save-project">Save project</button>
                   <button id="share-chart" hidden>Share charts</button>
                   <button id="add-to-pack">Add to pack</button>
@@ -548,13 +546,13 @@
                 <p class="hint">Choose a BPM change to hear the transition.</p>
                 <div id="sections"></div>
               </details>
-              <div id="uncertain">
-                <h3>Check timing</h3>
-                <p class="hint">The beat is less clear in these passages.</p>
-                <div id="review"></div>
-              </div>
             </section>
             <section class="player">
+              <div id="uncertain" hidden tabindex="-1">
+                <h3>Check timing before generating</h3>
+                <p id="review-reason" role="status"></p>
+                <div id="review"></div>
+              </div>
               <div class="player-head">
                 <h2><i></i><span id="view">Beat preview</span></h2>
                 <label id="snap-control" hidden
@@ -601,6 +599,20 @@
                   id="position"
                 /><output id="elapsed"></output>
               </div>
+              <div id="variations" hidden>
+                <div class="row" id="roll-actions">
+                  <button id="reroll">Reroll</button>
+                  <button id="reroll-loop" class="reroll-section" hidden>Reroll loop</button>
+                  <button id="undo-chart">Undo</button>
+                  <button id="compare-steps" aria-controls="split-preview" hidden>Compare</button>
+                </div>
+                <div class="player-links">
+                  <button id="find-section">Song sections</button>
+                  <button id="find-levels">Levels &amp; ZIP ↑</button>
+                </div>
+                <p id="roll-feedback" class="hint" role="status"></p>
+                <button id="undo-set" hidden>Undo set change</button>
+              </div>
               <div id="edit-tools" hidden>
                 <div class="edit-bar">
                   <div
@@ -637,6 +649,10 @@
                     or ⌘ with Z to undo and Shift+Z to redo.
                   </p>
                 </details>
+              </div>
+              <div id="timing-actions" hidden>
+                <button id="listen-click">Listen with click</button>
+                <button id="correct-timing" aria-controls="adjust tempo-map" aria-expanded="false">Adjust timing</button>
               </div>
               <div class="controls" id="adjust">
                 <div class="row">

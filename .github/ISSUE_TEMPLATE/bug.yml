@@ -11,7 +11,7 @@ body:
     id: environment
     attributes:
       label: Version and setup
-      placeholder: "v0.4.0 standalone HTML, desktop Chrome on Windows 11"
+      placeholder: "v0.7.0 standalone HTML, desktop Chrome on Windows 11"
     validations:
       required: true
   - type: textarea

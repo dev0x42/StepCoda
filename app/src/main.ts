@@ -13,7 +13,7 @@ import { initLibrary } from "./library.ts";
 import { initPacks } from "./packManager.ts";
 import { downloadSong } from "./export.ts";
 import { drawChart } from "./watch.ts";
-import { beginFileRead, canReplaceSong, demoSource } from "./editor.ts";
+import { beginFileRead, canReplaceSong, closeSong, demoSource } from "./editor.ts";
 import {
   demoSha256,
   charts as demoCharts,
@@ -210,7 +210,7 @@ function loadPreview(pack?: ReturnType<typeof readZip>) {
   const preview = element("preview");
   preview.querySelector<HTMLElement>(".cover")!.hidden = !!pack;
   element("install").hidden = !!pack;
-  element("title").textContent = pack ? "ZIP preview" : "Chart preview";
+  element("title").textContent = pack ? "ZIP preview" : "Make dance charts";
   element("demo").hidden = !pack;
   download.hidden = !!pack;
   const edit = element("edit-preview");
@@ -237,11 +237,18 @@ function loadPreview(pack?: ReturnType<typeof readZip>) {
   draw();
 }
 element("demo").addEventListener("click", () => {
+  if (!canReplaceSong()) return;
+  closeSong();
   if (objectURL) loadPreview();
-  else showMeter();
+  else {
+    element("demo").hidden = true;
+    element("title").textContent = "Make dance charts";
+    showMeter();
+  }
+  element("preview-title").focus();
 });
 function showPreview(song: ReturnType<typeof readZip>) {
-  element("demo").click();
+  closeSong();
   loadPreview(song);
   element("preview-title").focus();
 }
@@ -264,6 +271,11 @@ zip.onchange = async () => {
   }
 };
 
+element("play-demo").onclick = () => {
+  play.focus({ preventScroll: true });
+  canvas.scrollIntoView({ block: "center" });
+  if (audio.paused) play.click();
+};
 play.addEventListener("click", async () => {
   if (!audio.paused) return audio.pause();
   try {

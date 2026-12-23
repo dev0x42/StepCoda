@@ -43,7 +43,13 @@ python3 -m http.server 4173 --bind 127.0.0.1
 
 Visit [the local site](http://127.0.0.1:4173/) and stop the server with Ctrl+C. The site ZIP needs a web server to load its separate modules. Use the standalone HTML for direct opening. For a manual offline check, disconnect from the internet while leaving the local server running, reload, then generate, edit, save, reopen and export a song and a pack.
 
-To verify the three application files on a Mac, run `shasum -a 256 -c SHA256SUMS` inside `release/`. To compare builds, repeat the release command from the same sources with the same toolchain and compare the two checksum files. The archives use fixed timestamps. Browser test downloads and temporary screenshots are excluded.
+To verify the HTML and both app ZIPs on a Mac, run `shasum -a 256 -c SHA256SUMS` inside `release/`. To compare builds, repeat the release command from the same sources with the same toolchain and compare the two checksum files. The archives use fixed timestamps. Browser test downloads and temporary screenshots are excluded.
+
+## Check the upload files
+
+Keep the complete build and its four-entry checksum file in a local folder. Stage the three public downloads and their own `SHA256SUMS` in a separate folder named for the tag, such as `release/v0.7.0/`. Verify the checksums in both folders. Open the staged HTML offline and check that **App and encoder source** points to the intended release tag.
+
+Extract the app source ZIP into an empty folder and run `npm ci` and `npm run release` there. Compare the rebuilt HTML, source ZIP and site ZIP with the original files. Follow the [encoder guide](encoder.md#build-and-replace-the-module) from the extracted encoder ZIP and check its rebuilt module against the one in the site ZIP.
 
 ## Publish the browser app
 
@@ -62,7 +68,7 @@ For a new repository, select GitHub Actions as the Pages source, allow the `main
 3. Generate 7–10 with **Jumps** set to **0**. Check the first verse and last chorus against the click. Watch 7 and practice the chorus of 9 on the keyboard. Try a variation of 9. Save the project at the passage, download the ZIP and check all four meters in the game.
 4. Dance the full chart at the chosen meter. Record a timestamp, musical cue, incoming foot and any missed accent, awkward exit or missing recovery. Reopen the project with the matching MP3 and verify the same meter and passage. Retest after an edit. Compare the edited pack passage in StepMania 5 and ITGmania.
 
-5. Use Create at 85% to record across the demo tempo change. Replay, correct a hold, save and undo. Reopen a project and compare the recording with the SSC. Export both a normal song and a 105% version in one pack. Confirm that the original MP3 remains byte-identical. Check the 105% version in both games at the beginning, at beat 16 and in the final phrase. Compare pitch and transients by ear on a longer vocal song.
+5. Use Record at 85% to record across the demo tempo change. Replay, correct a hold, save and undo. Reopen a project and compare the recording with the SSC. Export both a normal song and a 105% version in one pack. Confirm that the original MP3 remains byte-identical. Check the 105% version in both games at the beginning, at beat 16 and in the final phrase. Compare pitch and transients by ear on a longer vocal song.
 6. Check that the site inventory verifies the separate encoder against the locked package. Keep the LGPL and GPL texts, attribution and source information in the bundled third-party notices when distributing the site.
 
 Keep a local copy of this table with each playtest. Leave recordings and personal findings out of the source archive.

@@ -9,7 +9,7 @@ import { testStructure } from "./structure-browser.mjs";
 import { testModern } from "./modern-browser.mjs";
 import { testVisuals } from "./visuals-browser.mjs";
 import { testPortable } from "./portable-browser.mjs";
-import { testStudio } from "./studio-browser.mjs";
+import { testStudio, testTimingReview } from "./studio-browser.mjs";
 import { testLibrary } from "./library-browser.mjs";
 import { testPassages } from "./passage-browser.mjs";
 import { testPresets } from "./presets-browser.mjs";
@@ -53,6 +53,13 @@ try {
   await page.waitForFunction(
     () => document.querySelector("audio").readyState >= 2,
   );
+  assert.match(await page.locator(".intro").innerText(), /MP3, OGG or WAV.*automatically/);
+  assert.equal(await page.locator("#choose").innerText(), "Make charts from audio");
+  assert.equal(await page.locator(".open-options small:visible").count(), 4);
+  assert.match(await page.locator("#try-demo").innerText(), /4–7.*7–10/s);
+  await page.locator("#play-demo").click();
+  await page.waitForFunction(() => document.querySelector("audio").currentTime > 0.1);
+  await page.locator("#play").click();
   const duration = await page.locator("audio").evaluate((a) => a.duration);
   assert.ok(Math.abs(duration - 16) < 0.08);
   assert.equal(await page.title(), "StepCoda");
@@ -188,6 +195,7 @@ try {
   await upload.setInputFiles(fixture);
   await page.waitForSelector("#editor:not([hidden])");
   assert.ok(await page.locator("#generated").isVisible());
+  assert.match(await page.locator("#ready").innerText(), /Levels in ZIP · Classic 7, 8, 9, 10 · 4 charts ready.*Play.*Chart settings/);
   await page.locator("#editor [data-mode=Play]").click();
   await page.locator("#listen").click();
   await page.locator("#editor .judgement").waitFor();
@@ -195,6 +203,7 @@ try {
   await page.locator("#listen").click();
   await page.locator("#editor [data-mode=Edit]").click();
   await page.locator("#back").click();
+  await page.locator("#work-timing").click();
   const map = page.locator("#sections button:first-child, #sections > button");
   const values = await map.allTextContents();
   console.log(
@@ -333,6 +342,7 @@ try {
   await generate(fixture);
   await page.setViewportSize({ width: 375, height: 800 });
   await page.locator("#follow").uncheck();
+  await page.locator("#pattern-scope").selectOption("0");
   assert.ok(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -351,6 +361,7 @@ try {
   await page.locator("#back").click();
   assert.ok(await page.locator("#follow").isChecked());
   await page.locator("#follow").uncheck();
+  await page.locator("#pattern-scope").selectOption("0");
   await page.locator("#pattern-Jumps").fill("0");
   await page.locator("#generate").click();
   await page.locator("#keep-set").click();
@@ -396,17 +407,21 @@ try {
   assert.ok(await page.locator("#follow").isChecked());
   for (const meter of [1, 2, 3, 4, 5, 6]) await toggle(meter);
   await generate(fixture, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  await page.locator("#work-timing").click();
   await page
     .getByRole("button", { name: "Remove tempo change at beat 20" })
     .click();
   assert.equal(await map.count(), 2);
   if (process.env.DDR_TEST_TRACK) {
     const path = process.env.DDR_TEST_TRACK;
+    const acceptDiscard = dialog => dialog.accept();
+    page.on("dialog", acceptDiscard);
     await upload.setInputFiles(path);
     await page.locator("#cancel").click();
     assert.equal(await page.locator("#track").innerText(), "signal-relay");
     await upload.setInputFiles(path);
     await upload.setInputFiles(fixture);
+    page.off("dialog", acceptDiscard);
     await page.waitForSelector("#loading", { state: "hidden" });
     assert.equal(await page.locator("#track").innerText(), "signal-relay");
     await page.evaluate(() => {
@@ -458,6 +473,7 @@ try {
   if (process.env.DDR_TEST_TRACK) {
     await generate(process.env.DDR_TEST_TRACK);
     await page.locator("#follow").uncheck();
+    await page.locator("#pattern-scope").selectOption("0");
     await page.locator("#pattern-Streams").fill("0");
     await page.screenshot({ path: "test-results/custom.png", fullPage: true });
     await page.locator("#generate").click();
@@ -491,6 +507,22 @@ try {
     await page.locator("#back").click();
   }
   await page.screenshot({ path: "test-results/timing.png", fullPage: true });
+  await page.locator("#metadata summary").click();
+  await page.locator("#song-title").fill("Unsaved title");
+  for (const replace of [
+    () => upload.setInputFiles(fixture),
+    () => page.locator("#demo").click(),
+  ]) {
+    const dialog = page.waitForEvent("dialog");
+    const action = replace();
+    const warning = await dialog;
+    assert.match(warning.message(), /Discard your current song changes/);
+    await warning.dismiss();
+    await action;
+    assert.ok(await page.locator("#editor").isVisible());
+    assert.equal(await page.locator("#song-title").inputValue(), "Unsaved title");
+  }
+  page.once("dialog", dialog => dialog.accept());
   await page.locator("#demo").click();
   assert.ok(await page.locator("#preview").isVisible());
   if (process.env.DDR_TEST_ZIP) {
@@ -521,6 +553,7 @@ try {
     await testProject(page, process.env.DDR_TEST_TRACK);
   await testEdit(page);
   await testStudio(page);
+  await testTimingReview(page);
   await testPack(page);
   await testPresets(page);
   await testPassages(page);

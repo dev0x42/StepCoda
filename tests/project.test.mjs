@@ -52,6 +52,16 @@ function example() {
   };
 }
 
+test("timing warnings survive project reload and must match a known timestamp and reason", () => {
+  const project = example();
+  project.detected.reviewReasons = { 2: "gap" };
+  assert.deepEqual(readProject(serializeProject(project)).detected, project.detected);
+  for (const reasons of [{ 1: "opening" }, { 2: "unknown" }, null, []]) {
+    project.detected.reviewReasons = reasons;
+    assert.throws(() => readProject(serializeProject(project)));
+  }
+});
+
 test("projects restore accepted events across versions and resume after discarded seeds", () => {
   const original = example();
   const p = readProject(serializeProject(original));

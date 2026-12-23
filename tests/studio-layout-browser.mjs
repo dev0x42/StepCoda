@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readZip } from "../app/src/readZip.ts";
 import { gridLeft } from "../app/src/edit.ts";
 
 export async function testStudioLayout(page) {
@@ -195,6 +196,7 @@ export async function testStudioLayout(page) {
   await page.emulateMedia({ reducedMotion: null });
   await page.setViewportSize(viewport);
   await testComparisonEdits(page);
+  await testPlayerFlow(page);
   console.log("Studio shortcuts, locked preview, sticky decisions and reduced motion passed.");
 }
 
@@ -257,4 +259,45 @@ async function testComparisonEdits(page) {
   assert(await el("#compare-steps").isHidden());
   assert(await el("#edit-tools").isVisible());
   console.log("Comparison editing passed for both grids, live differences, undo, retry and choosing either side.");
+}
+
+async function testPlayerFlow(page) {
+  const viewport = page.viewportSize();
+  const el = selector => page.locator(selector);
+  const click = selector => el(selector).click();
+  async function inView(selector) {
+    const rect = await el(selector).boundingBox();
+    assert(rect && rect.y >= 0 && rect.y + rect.height <= page.viewportSize().height,
+      selector + " should be reachable at " + page.viewportSize().width);
+  }
+  for (const [width, height] of [[1366, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await el("#file").setInputFiles("app/public/audio/signal-relay.mp3");
+    await el("#generated").waitFor();
+    assert.deepEqual(await el("#editor .modes button").allTextContents(), ["Edit", "Practice", "Record"]);
+    for (const id of ["#available", "#save-chart", "#listen"]) await inView(id);
+    await click("#listen");
+    await page.waitForFunction(() => +document.querySelector("#position").value > 0.1);
+    await click("#listen");
+    await click("#find-section");
+    await el("#structure select").selectOption("1");
+    assert.equal(await el("#position").inputValue(), "8.5");
+    await click("#structure .play-section");
+    await inView("#reroll-loop");
+    await click("#reroll-loop");
+    await el("#split-preview").waitFor();
+    for (const id of ["#use-previous", "#close-comparison", "#reroll-loop"]) await inView(id);
+    await click(width === 390 ? "#close-comparison" : "#use-previous");
+    assert(await el("#split-preview").isHidden());
+    if ((await el("#listen").innerText()).includes("Pause")) await click("#listen");
+    await click("#find-levels");
+    await inView("#save-chart");
+    const ready = page.waitForEvent("download");
+    await click("#save-chart");
+    const song = readZip(await readFile(await (await ready).path()));
+    assert.deepEqual(song.charts.map(c => c.meter), [7, 8, 9, 10]);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  await page.setViewportSize(viewport);
 }

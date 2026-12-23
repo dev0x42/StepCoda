@@ -19,7 +19,7 @@ export function reviewBar(editor: HTMLElement) {
   function remind(event: PointerEvent) {
     if (!active || !(event.target instanceof Element)) return;
     if (event.target.closest(
-      "#back, .section-fields:disabled, #song-actions button:disabled, #available label:has(input:disabled), " +
+      "#back, #save-chart:disabled, .section-fields:disabled, #song-actions button:disabled, #available label:has(input:disabled), " +
       "#failed button:disabled, .passages button:disabled, #generated",
     )) highlight();
     // Inert mode and section switches send pointer events to their parent.

@@ -4,7 +4,7 @@ import { analyze } from "../app/src/analyze.ts";
 import { timeAtBeat, song } from "../app/src/song.ts";
 import { beatAtTime, withAnchors } from "../app/src/timing.ts";
 
-function checkPulseTrain(tempos) {
+function checkPulseTrain(tempos, count = 1) {
   const rate = 12000;
   const samples = new Float32Array(rate * 90);
   let seconds = 0.5;
@@ -22,7 +22,7 @@ function checkPulseTrain(tempos) {
   );
   for (const [beat, t] of times.entries()) {
     assert.ok(
-      Math.abs(timeAtBeat(timing, beat) - t) < 0.03,
+      Math.abs(timeAtBeat(timing, beat * count) - t) < 0.03,
       "drift at beat " + beat,
     );
     assert.ok(
@@ -31,6 +31,68 @@ function checkPulseTrain(tempos) {
   }
   return timing.tempos;
 }
+test("a late pulse train cannot hide a strong opening across a long rest", () => {
+  const rate = 12000;
+  for (const intro of [1, 0, 0.08]) {
+    const samples = new Float32Array(32 * rate);
+    for (let t = 0; t < 32; t += 0.5) {
+      if (t >= 8 && t < 24) continue;
+      for (let i = 0; i < 500; i++)
+        samples[t * rate + i] = (t < 8 ? intro : 1) * Math.sin(i * 0.15) * Math.exp(-i / 150);
+    }
+    const { timing, attacks, review } = analyze(samples, rate);
+    if (intro === 1) {
+      assert.ok(Math.abs(timing.beatZero) < 0.03);
+      assert.ok(Math.abs(timeAtBeat(timing, 48) - 24) < 0.03);
+      assert.ok(review.some(t => t >= 8 && t < 24));
+      const [first] = generateSeven(timing, attacks, 32).notes;
+      assert.ok(timeAtBeat(timing, first.beat) < 8);
+    } else {
+      assert.ok(Math.abs(timing.beatZero - 24) < 0.03);
+      assert.deepEqual(review, []);
+    }
+  }
+});
+
+function opening(start, count, resume, volume = 1) {
+  const rate = 12000;
+  const samples = new Float32Array(32 * rate);
+  function pulse(t, level) {
+    for (let i = 0; i < 500; i++)
+      samples[Math.round(t * rate) + i] = level * Math.sin(i * 0.15) * Math.exp(-i / 150);
+  }
+  for (let i = 0; i < count; i++) pulse(start + i / 2, volume);
+  for (let t = resume; t < 32; t += 0.5) pulse(t, 1);
+  return analyze(samples, rate);
+}
+
+test("opening beats spanning an analysis boundary still anchor the grid", () => {
+  for (const start of [4, 6, 7, 8]) {
+    const { timing } = opening(start, 8, 24);
+    assert.ok(Math.abs(timing.beatZero - start) < 0.03, JSON.stringify(timing));
+  }
+});
+
+test("a strong off-grid intro needs review even when it cannot anchor the grid", () => {
+  for (const result of [opening(0.25, 5, 8), opening(0.1, 16, 24, 0.5)]) {
+    assert.ok(result.review.length);
+    assert.ok(result.review[0] < 1);
+    assert.equal(result.reviewReasons[result.review[0]], "opening");
+  }
+});
+
+test("slow pulse trains use double time within 120–180 without moving accents", () => {
+  for (const bpm of [60, 65, 72, 80, 90]) {
+    const tempos = checkPulseTrain(Array(48).fill(bpm), 2);
+    assert.equal(tempos.length, 1);
+    assert.ok(Math.abs(tempos[0].bpm - bpm * 2) < 0.1, JSON.stringify(tempos));
+    if (bpm === 60) assert.equal(tempos[0].bpm, 120);
+  }
+  const changes = checkPulseTrain([...Array(32).fill(72), ...Array(32).fill(84)], 2);
+  assert.deepEqual(changes.map(t => t.beat), [0, 64]);
+  checkPulseTrain(Array(60).fill(100));
+});
+
 test("steady percussion needs a single tempo", () => {
   assert.equal(checkPulseTrain(Array(80).fill(128)).length, 1);
 });
@@ -204,5 +266,28 @@ test("meter 7 eases the same rhythm during a speedup and restores it after the s
     const slow = rows.filter((beat) => beat >= start && beat < start + 64);
     assert.ok(slow.some((beat) => !Number.isInteger(beat * 2)));
     assert.ok(slow.length > fast.length);
+  }
+});
+
+test("recorded sustains draw freezes away from short percussion hits", () => {
+  const rate = 12000;
+  for (const target of [0, 2]) {
+    const samples = new Float32Array(rate * 50);
+    for (let beat = 0; beat < 96; beat++) {
+      const start = (2 + beat / 2) * rate;
+      for (let i = 0; i < 4800; i++) {
+        const envelope = beat % 4 === target ? 1 - i / 4800 : Math.exp(-i / 150);
+        samples[start + i] = envelope * Math.sin(i * 0.15);
+      }
+    }
+    const { timing, attacks } = analyze(samples, rate);
+    const [chart] = generateCharts(timing, attacks, 50, [6], 0, { Jumps: 0, freeFoot: 0 });
+    const holds = chart.notes.filter(n => n.endBeat !== undefined);
+    assert.ok(holds.length >= 3);
+    for (const n of holds) {
+      const t = timeAtBeat(timing, n.beat);
+      const nearest = 2 + target / 2 + 2 * Math.round((t - 2 - target / 2) / 2);
+      assert.ok(Math.abs(t - nearest) < 0.03, "missed sustained note at " + t);
+    }
   }
 });

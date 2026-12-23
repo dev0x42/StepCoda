@@ -6,17 +6,20 @@ import { timeAtBeat } from "./song.ts";
 export interface Attack {
   time: number;
   weight: number;
+  sustain?: number;
 }
 interface Pulse {
   bpm: number;
   origin: number;
   score: number;
 }
+type ReviewReason = "opening" | "gap" | "drift";
 export interface Analysis {
   attacks: Attack[];
   vocals: VocalCue[];
   timing: Timing;
   review: number[];
+  reviewReasons?: Record<number, ReviewReason>;
   waveform: Float32Array;
 }
 
@@ -72,11 +75,24 @@ export function extract(samples: Float32Array, rate: number) {
     max = Math.max(max, strength);
     attacks.push({ time: i / 200, weight: strength });
   }
-  return {
-    waveform,
-    vocals: vocalCues(samples, rate),
-    attacks: attacks.filter((a) => a.weight > max * 0.065),
-  };
+  const audible = attacks.filter(a => a.weight > max * 0.065);
+  // Compare the sound 100–300 ms after the attack with its first 60 ms.
+  // Stop at the next strong onset so a drum roll cannot fake a sustain.
+  for (const [i, a] of audible.entries()) {
+    const start = Math.round(a.time * 200);
+    let end = Math.min(start + 60, frames);
+    for (let j = i + 1; j < audible.length && audible[j].time < end / 200; j++) {
+      if (audible[j].weight >= a.weight * 0.6) {
+        end = Math.round(audible[j].time * 200);
+        break;
+      }
+    }
+    let head = 0, tail = 0;
+    for (let j = start; j < Math.min(start + 12, end); j++) head += waveform[j];
+    for (let j = start + 20; j < end; j++) tail += waveform[j];
+    a.sustain = head ? Math.min(1, (tail / 40) / (head / 12)) : 0;
+  }
+  return { waveform, vocals: vocalCues(samples, rate), attacks: audible };
 }
 
 // A second opinion for mixes dominated by bass. Log spectral flux gives a
@@ -415,7 +431,7 @@ function detectTiming(attacks: Attack[], duration: number, spectral = false) {
     );
     return { start, local, pulse: fit(local, width) };
   });
-  const review: number[] = [];
+  const reviewReasons: Record<number, ReviewReason> = {};
   const steady = {
     beatZero: firstPulse(pulse, attacks),
     tempos: [{ beat: 0, bpm: pulse.bpm }],
@@ -445,8 +461,50 @@ function detectTiming(attacks: Attack[], duration: number, spectral = false) {
     const split = fitSections(attacks, local, duration, spectral);
     if (split && support(split, attacks) > steadyScore * 1.12) timing = split;
   }
+  // Tracking can restart after a long rest. Check the skipped music for
+  // repeated strong beats, ignoring isolated pickups and low-level noise.
+  if (timing.beatZero > 2) {
+    const peak = attacks.reduce((max, a) => Math.max(max, a.weight), 0);
+    const skipped = attacks.filter(
+      a => a.time < timing.beatZero - 0.1 && a.weight > peak * 0.16,
+    );
+    // Overlap by half a window so a short opening can straddle a boundary.
+    for (let start = 0; start < timing.beatZero; start += width / 2) {
+      const strong = skipped.filter(a => a.time >= start && a.time < start + width);
+      if (strong.length < 6) continue;
+      const opening = fit(strong, width);
+      const period = 60 / opening.bpm;
+      const aligned = strong.filter(a => {
+        const beat = (a.time - opening.origin) / period;
+        return Math.abs(beat - Math.round(beat)) * period < 0.035;
+      });
+      if (aligned.length < 6 || aligned.length < strong.length / 2) continue;
+
+      // Count back whole beats so every later tempo change stays in sync.
+      const step = 60 / timing.tempos[0].bpm;
+      const count = Math.round((timing.beatZero - aligned[0].time) / step);
+      const earlier = {
+        beatZero: timing.beatZero - count * step,
+        tempos: timing.tempos.map((t, i) => ({ ...t, beat: i ? t.beat + count : 0 })),
+      };
+      const hits = aligned.filter(a => {
+        const beat = Math.round(beatAtTime(earlier, a.time));
+        return Math.abs(timeAtBeat(earlier, beat) - a.time) < 0.035;
+      });
+      // Both candidates explain the later pulses equally. Normalizing by
+      // total duration here would incorrectly reward skipping the silence.
+      if (hits.length >= 0.8 * aligned.length && hits[0] === aligned[0])
+        timing = earlier;
+      break;
+    }
+    // Even when there is too little agreement to move beat zero, warn
+    // about several prominent attacks left outside the playable grid.
+    const missed = skipped.filter(a => a.time < timing.beatZero - 0.1);
+    const first = missed.find((a, i) => i + 4 < missed.length && missed[i + 4].time - a.time < width);
+    if (first) reviewReasons[first.time] = "opening";
+  }
   for (const w of windows) {
-    if (w.start + width < timing.beatZero) continue;
+    if (w.start + width <= timing.beatZero + 0.035) continue;
     let matched = 0,
       total = 0;
     for (const a of w.local) {
@@ -467,9 +525,10 @@ function detectTiming(attacks: Attack[], duration: number, spectral = false) {
       matched / total < expected * 1.23 ||
       (ambiguous && matched / total < expected * 1.8)
     )
-      review.push(w.start);
+      reviewReasons[w.start] ??= total ? "drift" : "gap";
   }
-  return { timing, review };
+  const review = Object.keys(reviewReasons).map(Number).sort((a, b) => a - b);
+  return { timing, review, reviewReasons };
 }
 
 export function analyze(samples: Float32Array, rate: number): Analysis {
@@ -479,6 +538,22 @@ export function analyze(samples: Float32Array, rate: number): Analysis {
     throw new Error(
       "Too few distinct beats. Choose a longer recording with an audible rhythm.",
     );
+  // Compare candidates at their native pulse rate. Double a slow map as a
+  // whole so ramps and every tempo change keep their original timestamps.
+  function finish(result: ReturnType<typeof detectTiming>): Analysis {
+    const { timing } = result;
+    // A steady pulse can fit just below 120 or just above 90. Round only
+    // when the total displacement is less than one 5 ms analysis frame.
+    if (timing.tempos.length === 1) {
+      const pulse = timing.tempos[0];
+      const whole = Math.round(pulse.bpm);
+      if (duration * Math.abs(pulse.bpm / whole - 1) < 0.005) pulse.bpm = whole;
+    }
+    if (timing.tempos.every(t => t.bpm >= 60 && t.bpm <= 90)) {
+      timing.tempos = timing.tempos.map(t => ({ beat: t.beat * 2, bpm: t.bpm * 2 }));
+    }
+    return { ...features, ...result };
+  }
   const primary = detectTiming(features.attacks, duration);
   const windows = Math.max(1, Math.round(duration / 8));
   if (
@@ -498,8 +573,8 @@ export function analyze(samples: Float32Array, rate: number): Analysis {
         support(second.timing, alternate) >
           support(primary.timing, alternate) * 1.25
       )
-        return { ...features, ...second };
+        return finish(second);
     }
   }
-  return { ...features, ...primary };
+  return finish(primary);
 }

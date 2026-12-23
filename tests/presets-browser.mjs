@@ -45,7 +45,59 @@ export async function testPresets(page) {
   }
   await page.setViewportSize({ width: 1120, height: 850 });
   await openSong(fixture);
+  await click("back");
+  await el('available input[value="9"]').check();
+  const originalCharts = (await project()).accepted.charts;
+  await click("back");
+  await click("customize");
+  const scope = name => el("custom").getByRole("button", { name, exact: true });
+  assert.equal(await scope("Only 9").getAttribute("aria-pressed"), "true");
+  await el("pattern-scope").selectOption("8");
+  assert.equal(await scope("Only 8").getAttribute("aria-pressed"), "true");
+  await scope("All selected levels").click();
+  assert.equal(await el("pattern-scope").inputValue(), "0");
+  await scope("Only 8").click();
+  assert.equal(await el("pattern-scope").inputValue(), "8");
+  await el("pattern-scope").selectOption("9");
+  const nine = el('requested input[value="9"]');
+  await nine.uncheck();
+  await nine.check();
+  assert.equal(await scope("Only 9").getAttribute("aria-pressed"), "true");
+  assert(await el("generated").isVisible());
+  assert(await el("wave").isHidden());
+  await el("pattern-Jumps").press("Home");
+  assert.match(await el("impact").innerText(), /changes to 9 before/);
+  for (const width of [390, 1366]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
+    await el("pattern-Streams").evaluate(e => e.scrollIntoView({ block: "center" }));
+    for (const id of ["generated", "impact", "generate"]) {
+      assert(await el(id).evaluate(e => {
+        const r = e.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight && r.height > 0;
+      }), id + " should stay in view at " + width);
+    }
+  }
+  await click("generate");
+  assert.equal(await el("set-label").innerText(), "Review new steps for 9.");
+  await click("keep-set");
+  const kept = (await project()).accepted.charts;
+  assert.deepEqual(kept.filter(c => c.meter !== 9), originalCharts.filter(c => c.meter !== 9));
+  const notes = kept.find(c => c.meter === 9).notes;
+  assert.equal(new Set(notes.map(n => n.beat)).size, notes.length);
+  assert.notDeepEqual(notes, originalCharts.find(c => c.meter === 9).notes);
+  await click("undo-set");
+  await click("back");
+  await click("customize");
+  await scope("All selected levels").click();
+  await el("pattern-Jumps").press("Home");
+  await click("generate");
+  assert.match(await el("set-label").innerText(), /7, 8, 9, 10/);
+  await click("revert");
+  assert.deepEqual((await project()).accepted.charts, originalCharts);
+  await page.setViewportSize({ width: 1120, height: 850 });
+  await openSong(fixture);
   await el("follow").uncheck();
+  await el("pattern-scope").selectOption("0");
   await el("pattern-Jumps").press("Home");
   await el("pattern-Holds").press("End");
   await el("pattern-freeFoot").fill("7");

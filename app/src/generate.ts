@@ -31,8 +31,8 @@ import { varyHolds } from "./holds.ts";
 import { limitStamina, staminaReport } from "./stamina.ts";
 import { customize, randomFor } from "./customize.ts";
 
-export const generatorVersion = "4.6";
-const modernVersion = "5.1";
+export const generatorVersion = "4.7";
+const modernVersion = "5.2";
 export interface GeneratedChart extends Chart {
   notes: Step[];
   seed: number;
@@ -226,6 +226,8 @@ export function generateBatch(
       themes.push({ shape: part.accents, motif });
     return {
       ...part,
+      peak: Math.max(...part.accents) || 1,
+      voiced: part.vocals.filter(v => v >= 0.26).length >= 2,
       motif,
       recovery: index % 4 === 3 || part.energy < typical * 0.6,
     };
@@ -257,7 +259,7 @@ export function generateBatch(
       const beforeLimits = rows.length;
       limitStamina(rows, grid, prefs);
       const trimmed = rows.length < beforeLimits;
-      varyHolds(rows, grid, meter, prefs, seed);
+      varyHolds(rows, grid, meter, prefs, seed, plan);
       const notes = rows.flatMap((r) => r.steps);
       const totals = counts(scan(rows));
       const banned = patterns.filter((k) => prefs[k] === "None");
@@ -373,7 +375,12 @@ const spacing = [0.49, 0.42, 0.35, 0.28, 0.235, 0.2, 0.17, 0.15, 0.14, 0.12];
 const burstSpacing = [0.13, 0.12, 0.105, 0.09];
 const maxFills = [1, 3, 7, 12];
 
-type PlannedPhrase = Phrase & { motif: string; recovery: boolean };
+type PlannedPhrase = Phrase & {
+  motif: string;
+  recovery: boolean;
+  peak: number;
+  voiced: boolean;
+};
 
 // Give one musical peak a connected run. Finish just before a scheduled
 // recovery and require energy throughout, so a single hit cannot win.
@@ -455,7 +462,7 @@ function arrange(
   let jumpDelay = nextDelay();
   const holdDelay =
     upper && prefs.Holds === undefined ? 8 : cooldown(prefs.Holds, 12, 4);
-  const numericHolds = typeof prefs.Holds === "number";
+
   const notes: Step[] = [];
   const feet = new Footwork();
   // Remember the actual rhythm and foot-relative panels per meter. Let
@@ -466,9 +473,7 @@ function arrange(
   const burstGap = modern?.minGap ?? burstSpacing[meter - 7];
   let carry = 0;
   let previous = -Infinity,
-    lastJump = -Infinity,
-    lastHold = -Infinity;
-  let holds = 0;
+    lastJump = -Infinity;
   let attackIndex = 0;
   function hasMusic(seconds: number) {
     while (
@@ -533,12 +538,11 @@ function arrange(
       if (prefs.Streams === undefined && breaks.length === 3)
         breaks.splice(0, meter === 9 ? 1 : 2);
     }
-    const peak = Math.max(...part.accents) || 1;
+    const peak = part.peak;
     // Require a phrase of voiced accents. A lone pitched drum or isolated
     // instrument should not steer an otherwise beat-led passage.
     const focus = typeof prefs.vocalFocus === "number" ? prefs.vocalFocus : 8;
-    const voice =
-      part.vocals.filter((v) => v >= 0.26).length >= 2 ? focus / 10 : 0;
+    const voice = part.voiced ? focus / 10 : 0;
     const vocal = (slot: number) => voice * part.vocals[slot * 2];
     const fast = timeAtBeat(grid, part.start + 1) - from <= 0.35;
     if (featured) {
@@ -609,6 +613,19 @@ function arrange(
             (c.accent > 0 || vocal(c.slot) > 0.16 || meter >= 8))) &&
         hasMusic(c.seconds),
     );
+    // A standout hit can move the jump off the usual two-beat pulse.
+    // Give sustained notes to freezes when a punchier hit is nearby.
+    function jumpScore(c: typeof candidates[number]) {
+      if (c.slot % 2 || !c.accent) return 0;
+      const strength = c.accent / peak;
+      const sung = vocal(c.slot);
+      if (strength < 0.45 && sung < 0.4) return 0;
+      if (c.slot % 4 !== 0 && sung < 0.4) {
+        const neighbors = Math.max(part.accents[c.slot - 2], part.accents[c.slot + 2] ?? 0);
+        if (c.accent < 1.15 * neighbors) return 0;
+      }
+      return strength + sung + (c.slot % 4 === 0 ? 0.12 : 0) - 0.3 * part.sustain[c.slot];
+    }
     // A tight stream can crowd out every two-foot accent. Reserve a
     // landing and exit on a strong beat, leaving the faster notes elsewhere.
     const landing =
@@ -616,21 +633,17 @@ function arrange(
       meter >= 8 &&
       !recovery &&
       (!featured || fast) &&
-      (span < 8 * 0.44 || (autoJumps && meter === 10)) &&
+      (span < 8 * 0.44 || (autoJumps && meter === 10) ||
+        part.accents.some((a, i) => i % 2 === 0 && a < peak * 0.45)) &&
       Number.isFinite(jumpDelay)
         ? candidates
             .filter(
               (c) =>
-                c.slot % 4 === 0 &&
-                c.accent > 0 &&
+                jumpScore(c) > 0 &&
                 c.seconds - previous >= 0.22 &&
                 c.seconds - lastJump > jumpDelay,
             )
-            .sort(
-              (a, b) =>
-                (b.accent - a.accent) / peak +
-                3 * (vocal(b.slot) - vocal(a.slot)),
-            )[0]
+            .sort((a, b) => jumpScore(b) - jumpScore(a))[0]
         : undefined;
     const chosen: typeof candidates = [];
     for (const cue of candidates.sort((a, b) => b.priority - a.priority)) {
@@ -740,20 +753,23 @@ function arrange(
       );
       chosen.sort((a, b) => a.beat - b.beat);
     }
+    const enter = meter >= 8 ? 0.22 : 0.28;
+    const leave = meter >= 8 ? 0.22 : 0.27;
+    const scores = chosen.map((cue, i) =>
+      cue.seconds - (chosen[i - 1]?.seconds ?? previous) >= enter &&
+      (chosen[i + 1]?.seconds ?? from + span) - cue.seconds >= leave
+        ? jumpScore(cue) : 0,
+    );
     for (const [i, cue] of chosen.entries()) {
       const { seconds, beat } = cue;
       const gap = seconds - previous;
       const burst = i > 0 && beat - chosen[i - 1].beat === 0.25;
       if (gap < (burst && meter >= 7 ? burstGap : minGap)) continue;
-      const next = chosen[i + 1]?.seconds ?? from + span;
       const jump =
-        cue.slot % 4 === 0 &&
-        cue.accent > 0 &&
-        meter > 1 &&
+        meter > 1 && !recovery && scores[i] > 0 &&
         seconds - lastJump > jumpDelay &&
-        gap >= (meter >= 8 ? 0.22 : 0.28) &&
-        next - seconds >= (meter >= 8 ? 0.22 : 0.27) &&
-        !recovery;
+        !chosen.some((other, j) => j > i && other.seconds - seconds <= jumpDelay &&
+          scores[j] > scores[i] + 0.05);
       if (jump) {
         if (reprises.size) panels.set(beat, "J");
         notes.push(...feet.jump(beat, gap));
@@ -769,62 +785,6 @@ function arrange(
         );
         if (reprises.size)
           panels.set(beat, note.lane === 1 ? "D" : note.lane === 2 ? "U" : "O");
-        // A second, shorter freeze can frame the start of a quiet phrase.
-        // Release halfway between the free-foot tap and the next step.
-        if (
-          prefs.Holds === "Often" &&
-          prefs.freeFoot !== 0 &&
-          meter >= 6 &&
-          recovery &&
-          i === 0 &&
-          chosen.length >= 6 &&
-          seconds - lastHold > holdDelay
-        ) {
-          const release = (chosen[1].beat + chosen[2].beat) / 2;
-          const tail = timeAtBeat(grid, release);
-          if (
-            tail - chosen[1].seconds >= 0.13 &&
-            chosen[2].seconds - tail >= 0.13 &&
-            tail - seconds <= 1.5
-          )
-            note.endBeat = release;
-        }
-        if (
-          !numericHolds &&
-          meter >= 3 &&
-          recovery &&
-          i === chosen.length - 1 &&
-          seconds - lastHold > holdDelay &&
-          beat <= part.start + 6 &&
-          timeAtBeat(grid, beat + 1) < duration - 0.3
-        ) {
-          // Start some freezes on the preceding step. The final accent
-          // becomes a tap by the free foot. Keep the original release and
-          // the rest before the next phrase, even across a tempo change.
-          const entry = notes.at(-1);
-          const release = beat + 1;
-          const cycle = meter >= 8 ? 3 : 2;
-          const layered =
-            meter >= 6 &&
-            (typeof prefs.freeFoot === "number"
-              ? chance() < prefs.freeFoot / 10
-              : (holds + 1) % cycle !== 0);
-          const canSustain =
-            layered &&
-            entry &&
-            entry.beat >= part.start &&
-            entry.foot !== note.foot &&
-            entry.lane !== note.lane &&
-            beat - entry.beat <= 1 &&
-            gap >= 0.2 &&
-            gap <= 0.75 &&
-            timeAtBeat(grid, release) - seconds >= 0.25 &&
-            previous - lastHold > holdDelay;
-          const head = canSustain ? entry : note;
-          head.endBeat = release;
-          lastHold = seconds;
-          holds++;
-        }
         notes.push(note);
       }
       previous = seconds;
@@ -832,13 +792,13 @@ function arrange(
   }
   if (!notes.length)
     throw new Error("No playable steps found. Check the first beat and tempo.");
-  if (numericHolds && meter >= 3)
-    placeHolds(notes, grid, duration, meter, holdDelay, prefs, seed);
+  if (meter >= 3 && Number.isFinite(holdDelay))
+    placeHolds(notes, grid, duration, meter, holdDelay, prefs, seed, plan);
   return notes;
 }
 
-// Reserve the initial freeze and its release. After the pattern and stamina
-// passes, varyHolds can extend it over earlier accents with the free foot.
+// Rank playable freeze heads by the sound on that step and the space
+// that follows it. The slider controls spacing between opportunities.
 function placeHolds(
   notes: Step[],
   grid: Timing,
@@ -847,49 +807,60 @@ function placeHolds(
   delay: number,
   prefs: Style,
   seed: number,
+  plan: PlannedPhrase[],
 ) {
   const rows = rowsOf(notes, grid);
   const random = randomFor(seed + 73, meter);
-  const activity =
-    typeof prefs.freeFoot === "number"
-      ? prefs.freeFoot / 10
-      : meter >= 8
-        ? 2 / 3
-        : 0.5;
-  let after = rows[0].time + random() * delay;
+  const activity = typeof prefs.freeFoot === "number"
+    ? prefs.freeFoot / 10 : meter >= 8 ? 2 / 3 : 0.5;
+  const focus = typeof prefs.vocalFocus === "number" ? prefs.vocalFocus : 8;
+  const automatic = prefs.Holds === undefined;
+  const choices = [];
   for (let i = 0; i < rows.length - 1; i++) {
-    const row = rows[i],
-      next = rows[i + 1],
-      following = rows[i + 2];
-    if (row.time < after || row.steps.length !== 1 || row.beat % 0.5 !== 0)
-      continue;
+    const row = rows[i], next = rows[i + 1], following = rows[i + 2];
+    if (row.steps.length !== 1 || row.beat % 0.5 !== 0) continue;
+    const part = plan[Math.floor(row.beat / 8)];
+    const slot = (row.beat - part.start) * 2;
+    const strength = part.accents[slot] / part.peak;
+    const sustain = part.sustain[slot];
+    const vocal = part.voiced ? part.vocals[slot * 2] * (focus / 10) : 0;
+    if (strength < 0.35 && vocal < 0.35) continue;
     const head = row.steps[0];
     const layered =
-      meter >= 6 &&
-      random() < activity &&
-      following &&
-      next.steps.length === 1 &&
-      next.steps[0].foot !== head.foot &&
-      next.steps[0].lane !== head.lane &&
-      next.time - row.time >= 0.2 &&
-      next.time - row.time <= 0.75 &&
-      following.time - next.time >= 0.26;
+      meter >= 6 && random() < activity &&
+      following && next.steps.length === 1 &&
+      next.steps[0].foot !== head.foot && next.steps[0].lane !== head.lane &&
+      next.time - row.time >= 0.2 && next.time - row.time <= 0.75 &&
+      following.time - next.time >= 0.26 &&
+      (!automatic || following.beat - next.beat >= 2);
     const last = layered ? next : row;
     const exit = layered ? following : next;
-    // Favor a full beat when the phrase has air, then try shorter tails.
     for (const length of [1, 0.75, 0.5, 0.25]) {
-      const end = last.beat + length,
-        time = timeAtBeat(grid, end);
+      const end = last.beat + length;
+      const time = timeAtBeat(grid, end);
       if (
         time > duration - 0.25 ||
         time > exit.time - 0.13 ||
         time - row.time > 1.6 ||
         time - last.time < (layered ? 0.13 : 0.23)
-      )
-        continue;
-      head.endBeat = end;
-      after = row.time + delay * (0.75 + random() * 0.5);
+      ) continue;
+      const space = Math.min(1, exit.time - last.time);
+      const recovery = exit.beat - last.beat >= 2;
+      const score = strength + 1.5 * sustain + vocal + 0.4 * space +
+        (automatic && recovery ? 0.4 : 0) + (layered ? 0.6 : 0);
+      choices.push({ head, end, time: row.time, score });
       break;
     }
+  }
+  // Select the most musical heads first. Each time bucket holds at most
+  // one freeze, so only the adjacent buckets can violate the spacing.
+  const occupied = new Map<number, number>();
+  for (const { head, end, time } of choices.sort((a, b) => b.score - a.score)) {
+    const bucket = Math.floor(time / delay);
+    if (occupied.has(bucket) ||
+        time - (occupied.get(bucket - 1) ?? -Infinity) < delay ||
+        (occupied.get(bucket + 1) ?? Infinity) - time < delay) continue;
+    head.endBeat = end;
+    occupied.set(bucket, time);
   }
 }

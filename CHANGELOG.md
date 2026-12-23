@@ -1,5 +1,16 @@
 # StepCoda release notes
 
+## [0.7.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.7.0) — Choose your levels and check the opening beat
+
+- Choose **Make charts from audio** to generate Classic 7–10 from a recording, or **Try demo** to play Signal Relay’s hand-made 4–7 charts.
+- Jumps favor stronger hits, and freezes follow sustained sounds and space between steps. New charts use Classic generator 4.7 or Modern 5.2. Existing projects keep their saved steps.
+- New recordings use double time when the entire detected tempo map fits 120–180 BPM that way. A 60 BPM pulse becomes 120 without speeding up the audio.
+- See which level you’re viewing and which levels will go in the ZIP. Toggle levels directly, preview the changes and decide what to keep. Discard returns to the chart you were viewing.
+- Customize just the level you’re viewing or change shared settings for all selected levels. Keep the arrows and affected levels in view while adjusting patterns and stamina.
+- Catch opening beats that could be missed after a long break. When timing is uncertain, check the flagged passage with the click, adjust the first beat or choose **Generate anyway**. Saved projects retain the reason for review.
+- Switch between **Edit**, **Practice** and **Record** near the player. Use **▶ Play** to listen and compare rerolls side by side. On narrow screens, use **Song sections** and **Levels & ZIP** to reach the loop and download controls.
+- StepCoda asks before discarding edits when you return to the demo or open another recording or project.
+
 ## [0.6.0](https://github.com/dev0x42/StepCoda/releases/tag/v0.6.0) — Song sections and side-by-side editing
 
 - Name and loop song sections, lock beats you want to keep and reroll just the passage you want to change. The generator can reuse rhythms when a chorus returns.

@@ -61,7 +61,7 @@ export async function testRecovery(browser, origin) {
     await el("scale").selectOption("modern");
     await page.reload();
     await click("restore-local");
-    await el("wave").waitFor();
+    await el("generated").waitFor();
     assert.equal(await el("scale").inputValue(), "modern");
     await click("cancel-settings");
     assert.equal((await save()).accepted.scale, undefined);
@@ -71,7 +71,7 @@ export async function testRecovery(browser, origin) {
     await page.reload();
     assert.doesNotMatch(await el("recovery select").innerText(), /Private edit/);
     await click("restore-local");
-    await el("wave").waitFor();
+    await el("generated").waitFor();
     assert.equal(await el("scale").inputValue(), "modern");
 
     // A different tab can discard this snapshot while it is open.

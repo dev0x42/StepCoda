@@ -12,7 +12,40 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   font-size: 13px;
 }
 #editor .stats { margin: 14px 0; padding: 10px 0; }
-#editor #meter-preview { margin-bottom: 0; }
+#editor #meter-preview { margin: 12px 0 6px; }
+#editor #song-tools .stats { margin-top: 0; padding-top: 0; border-top: 0; }
+#editor #save-chart { margin-bottom: 8px; }
+#editor #variations { margin: 0; padding: 0 16px; }
+#editor #variations:has(#roll-actions[hidden]):has(#undo-set[hidden]),
+#editor:has(#compare-tools:not([hidden])) #variations { display: none; }
+#editor #variations #roll-feedback { color: #ffd6a6; }
+#editor .player-links { display: flex; gap: 8px; margin-top: 8px; }
+#editor .player-links button:not(#listen) {
+  flex: 1;
+  background: #28443a;
+  color: #edf5e6;
+  border-color: #567764;
+  padding: 7px 4px;
+  font-size: 13px;
+}
+#editor .transport { padding-block: 11px; }
+#editor .player-head { padding-block: 12px; }
+#editor .scope:has(#generated:not([hidden])):has(#split-preview[hidden]) {
+  min-height: clamp(320px, 44vh, 540px);
+}
+@media (min-width: 701px) {
+  #editor .studio { grid-template-rows: max-content 1fr; }
+  #editor .player { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 700px) {
+  #editor:has(#meter-preview:not([hidden])) .player { grid-row: 2; }
+  #editor:has(#meter-preview:not([hidden])) #song-tools { grid-row: 3; }
+  #editor .details { padding: 14px; }
+  #editor #back small { display: none; }
+  #editor .scope:has(#generated:not([hidden])):has(#split-preview[hidden]) {
+    min-height: clamp(250px, 32vh, 380px);
+  }
+}
 #available label:has(input:disabled) { opacity: .6; cursor: default; }
 #editor #chart-details { margin-top: 6px; }
 #editor #meter-settings .hint { margin: 0 0 12px; }
@@ -24,7 +57,7 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
 #roll-actions:has(#compare-steps[hidden]) #undo-chart { grid-column: 1 / -1; }
 #roll-feedback:empty { display: none; }
 #roll-feedback { margin-top: 8px; color: #853e13; }
-#editor :is(#reroll, #reroll-loop) {
+#editor #roll-actions :is(#reroll, #reroll-loop) {
   color: #244338;
   border-color: #9db6a6;
   background: #edf4ea;
@@ -37,7 +70,7 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   margin: 0 0 14px;
   border-block: 1px solid #c9d5c9;
 }
-#editor #studio-tools > details, #editor #studio-tools #back {
+#editor #studio-tools > details, #editor button#back {
   margin: 0;
   padding: 0;
   border: 0;
@@ -45,11 +78,10 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   border-radius: 0;
   color: #203d33;
 }
-#editor #studio-tools > details:not([hidden]) ~ details:not([hidden]),
-#editor #studio-tools #back:not([hidden]) ~ details:not([hidden]) {
+#editor #studio-tools > details:not([hidden]) ~ details:not([hidden]) {
   border-top: 1px solid #dce3d9;
 }
-#editor #studio-tools :is(summary, #back) {
+#editor :is(#studio-tools summary, button#back) {
   position: relative;
   display: block;
   width: 100%;
@@ -61,7 +93,7 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   font-weight: 650;
 }
 #studio-tools summary::-webkit-details-marker { display: none; }
-#studio-tools :is(summary, #back)::after {
+#editor :is(#studio-tools summary, #back)::after {
   content: "";
   position: absolute;
   top: calc(50% - 5px);
@@ -72,18 +104,52 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   border-width: 0 1.7px 1.7px 0;
   transform: rotate(45deg);
 }
-#studio-tools #back[aria-expanded=true]::after { transform: rotate(225deg); }
-#editor #studio-tools #back[aria-expanded=true] { background: #e9f1e5; }
-#editor #studio-tools #back[aria-expanded=true] small { display: none; }
+#editor #back[aria-expanded=true]::after { transform: rotate(225deg); }
+#editor #back[aria-expanded=true] { background: #e9f1e5; }
+#editor #back[aria-expanded=true] small { display: none; }
 #chart-settings { padding: 14px 0; }
+#editor .song-card { overflow: clip; }
+#work-timing { width: 100%; margin-bottom: 14px; }
+#settings-actions:has(#generate:not([hidden])) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 10px 0;
+  background: #fafbf4;
+  box-shadow: 0 -8px 10px -10px #203d33;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+#settings-actions #impact { grid-column: 1 / -1; line-height: 1.35; margin: 0; }
+#impact:empty { display: none; }
+#editor #settings-actions button { margin: 0; padding-inline: 8px; }
+#editor #settings-actions #generate:has(+ [hidden]) { grid-column: 1 / -1; }
+#chart-settings :is(button, select, input) { scroll-margin-bottom: 140px; }
+@media (max-width: 700px) and (min-height: 600px) {
+  #editor:has(#chart-settings:not([hidden]) #custom:not([hidden])) .player:has(#wave[hidden]) {
+    grid-row: 1;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  #editor:has(#chart-settings:not([hidden]) #custom:not([hidden])) .player:has(#wave[hidden]) .scope {
+    min-height: 21vh;
+  }
+  #editor:has(#chart-settings:not([hidden]) #custom:not([hidden])) .player:has(#wave[hidden]) .speed {
+    display: none;
+  }
+  #custom :is(button, select, input) { scroll-margin-top: 42vh; }
+}
 #editor #meter-preview { padding-top: 12px; border-top: 1px solid #dce3d9; }
 #editor #meter-preview legend { float: left; margin: 0 0 8px; }
 #editor #available { clear: both; }
 #studio-tools [open] summary::after { transform: rotate(225deg); }
-#editor #studio-tools :is(summary:hover, #back:hover:not(:disabled), [open] summary) {
+#editor :is(#studio-tools summary:hover, #back:hover:not(:disabled), #studio-tools [open] summary) {
   background: #e9f1e5;
 }
-#studio-tools small, #preview .inspector summary small {
+#back small, #studio-tools small, #preview .inspector summary small {
   display: block;
   margin-top: 3px;
   color: #536858;
@@ -155,7 +221,6 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   margin-top: 12px;
 }
 #editor #song-actions > button { width: 100%; margin: 0; padding-inline: 7px; }
-#editor #save-chart { grid-column: 1 / -1; }
 #editor #song-actions:has(#share-chart:not([hidden])) #add-to-pack { grid-column: 1 / -1; }
 #editor #song-actions #save-project { color: white; background: #254536; }
 #editor #tempo-map { border-top: 1px solid #cbd6cb; padding-top: 12px; margin-top: 12px; }
@@ -248,6 +313,8 @@ main:has(#editor:not([hidden])) { margin-top: 22px; }
   max-height: none;
   overflow: visible;
   margin: 0;
+  /* Keep the border in view when Chrome rounds the scroll position. */
+  scroll-margin-block: 8px;
 }
 #compare-tools #compare {
   flex-direction: column;

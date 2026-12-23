@@ -6,6 +6,7 @@ import { Zip, ZipPassThrough, ZipDeflate } from "fflate";
 import { localSong, songFiles } from "./export.ts";
 import {
   checkChoices,
+  detectedTiming,
   fingerprint,
   readProject,
   serializeProject,
@@ -52,7 +53,7 @@ export function batchProject(
   const project: Project = {
     source: { name: job.name, sha256: job.sha256, duration },
     metadata: fields,
-    detected: { timing, review },
+    detected: detectedTiming(analysis),
     position: review[0] ?? 0,
     selected: meters[0],
   };

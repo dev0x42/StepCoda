@@ -247,3 +247,90 @@ export async function testStudio(page) {
     "Studio passed recording across a tempo change, interruption, empty replay, revert, save, undo, and original and speed-adjusted ZIPs.",
   );
 }
+
+// Eight seconds of 120 BPM, sixteen seconds of rest, eight seconds of 120 BPM.
+export async function testTimingReview(page) {
+  const rate = 16000;
+  const wav = Buffer.alloc(44 + 32 * rate * 2);
+  wav.write("RIFF");
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(wav.length - 44, 40);
+  function recording(offset = 0, level = 1) {
+    const buffer = Buffer.from(wav);
+    for (let t = 0; t < 32; t += 0.5) {
+      if (t >= 8 && t < 24) continue;
+      const start = Math.round((t < 8 ? t + offset : t) * rate);
+      const volume = t < 8 ? level : 1;
+      for (let i = 0; i < 600; i++)
+        buffer.writeInt16LE(volume * 22000 * Math.sin(i * 0.15) * Math.exp(-i / 150), 44 + 2 * (start + i));
+    }
+    return { name: "gap.wav", mimeType: "audio/wav", buffer };
+  }
+  const viewport = page.viewportSize();
+  const el = id => page.locator("#" + id);
+  for (const [width, height] of [[1366, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await el("file").setInputFiles(recording());
+    await el("uncertain").waitFor();
+    assert.match(await el("review-reason").innerText(), /0:08.*beat drops out/);
+    const reason = await el("review-reason").boundingBox();
+    const action = await el("generate").boundingBox();
+    assert(reason.y >= 0 && reason.y + reason.height < action.y && action.y + action.height <= height);
+    assert.equal(await el("generate").innerText(), "Generate anyway");
+    assert(await el("adjust").isHidden());
+    const start = Number(await el("position").inputValue());
+    assert.equal(start, 7);
+    await el("listen-click").click();
+    await page.waitForFunction(t => +document.querySelector("#position").value > t + 0.1, start);
+    assert(await el("click").isChecked());
+    await el("listen").click();
+    await el("correct-timing").click();
+    assert(await el("adjust").isVisible());
+    const offset = await el("offset").textContent();
+    await el("later").click();
+    assert.notEqual(await el("offset").textContent(), offset);
+    await el("undo").click();
+    assert.equal(await el("offset").textContent(), offset);
+    await el("generate").click();
+    const ready = page.waitForEvent("download");
+    await el("save-chart").click();
+    const song = readZip(await readFile(await (await ready).path()));
+    assert.equal(song.charts.length, 4);
+    for (const chart of song.charts) {
+      const first = timeAtBeat(song.timing, chart.notes[0].beat);
+      assert(first >= 0 && first < 8, "Missed opening at " + first);
+    }
+  }
+  // An opening that disagrees with the later pulse needs an explicit correction.
+  await page.reload();
+  const shifted = recording(0.1, 0.5);
+  await el("file").setInputFiles(shifted);
+  await el("uncertain").waitFor();
+  const opening = await el("review-reason").innerText();
+  assert.match(opening, /Strong pulses.*0:24.*pin beat 0/);
+  const saved = page.waitForEvent("download");
+  await el("save-project").click();
+  const buffer = await readFile(await (await saved).path());
+  await page.reload();
+  await el("project-file").setInputFiles({ name: "gap.ddr.json", mimeType: "application/json", buffer });
+  await el("relink").waitFor();
+  await el("project-audio").setInputFiles(shifted);
+  await el("uncertain").waitFor();
+  assert.equal(await el("review-reason").innerText(), opening);
+  await el("correct-timing").click();
+  await el("position").fill("0.1");
+  await el("beat").fill("0");
+  await el("pin").click();
+  assert.equal(await el("offset").innerText(), "0.100 s");
+  await page.setViewportSize(viewport);
+}

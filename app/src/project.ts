@@ -50,11 +50,15 @@ export interface Project {
   bookmarks?: Bookmark[];
   source: { name: string; sha256: string; duration: number };
   metadata: { title: string; artist: string };
-  detected: Pick<Analysis, "timing" | "review">;
+  detected: Pick<Analysis, "timing" | "review" | "reviewReasons">;
   position: number;
   selected: number;
   accepted?: SavedSet;
   draft?: Configuration;
+}
+
+export function detectedTiming({ timing, review, reviewReasons }: Analysis): Project["detected"] {
+  return review.length && reviewReasons ? { timing, review, reviewReasons } : { timing, review };
 }
 
 export async function fingerprint(data: ArrayBuffer) {
@@ -214,6 +218,13 @@ export function readProject(text: string): Project {
           (t) => Number.isFinite(t) && t >= 0 && t <= duration,
         ),
     );
+    const reasons = p.detected.reviewReasons;
+    if (reasons !== undefined) {
+      const stamps = new Set(p.detected.review.map(String));
+      check(reasons && typeof reasons === "object" && !Array.isArray(reasons));
+      for (const [stamp, reason] of Object.entries(reasons))
+        check(stamps.has(stamp) && ["opening", "gap", "drift"].includes(reason));
+    }
     if (p.bookmarks !== undefined)
       check(
         Array.isArray(p.bookmarks) &&

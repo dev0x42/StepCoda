@@ -22,6 +22,7 @@ import { arrowEditor } from "./arrowEditor.ts";
 import {
   describeChart,
   maxProjectBytes,
+  detectedTiming,
   readProject,
   serializeProject,
   restoreCharts,
@@ -32,7 +33,7 @@ import {
 import { decodeTrack } from "./audio.ts";
 import { type Metadata } from "./metadata.ts";
 import { speedControl, previewBuffer, prepareExport } from "./speed.ts";
-import { practice } from "./practice.ts";
+import { modeLabel, practice } from "./practice.ts";
 import { Variations } from "./variations.ts";
 import { patternControls } from "./preferences.ts";
 import { holdDetails } from "./holds.ts";
@@ -174,7 +175,8 @@ input("project-file").onchange = async () => {
       throw new Error("Choose a project file up to 16 MB.");
     const content = await projectFile.text();
     if (!current()) return;
-    requestAudio(readProject(content));
+    const project = readProject(content);
+    if (canReplaceSong()) requestAudio(project);
   } catch (e) {
     if (!current()) return;
     get("failure").textContent = (e as Error).message;
@@ -223,16 +225,10 @@ input("project-audio").onchange = () => {
   if (audioFile && linking) void loadTrack(audioFile, linking);
 };
 get("choose").onclick = () => file.click();
-get("demo").onclick = () => {
-  closeSong();
-  get("demo").hidden = true;
-  get("title").textContent = "Chart preview";
-  get("preview-title").focus();
-};
 
 file.onchange = () => {
   const audioFile = chosen(file);
-  if (!audioFile) return;
+  if (!audioFile || !canReplaceSong()) return;
   dismissProject();
   void loadTrack(audioFile);
 };
@@ -444,6 +440,7 @@ function showTrack(
     previousSet: SetState | undefined,
     pending = false;
   let selected = 7;
+  let previousMeter = selected;
   let packing: AbortController | undefined;
   let lastPass = 0;
   let section: Passage | undefined;
@@ -535,8 +532,10 @@ function showTrack(
       draw();
     },
     loop: (range) => {
-      if (range) passages.playRange(range);
-      else passages.repeat();
+      if (range) {
+        passages.playRange(range);
+        if (chart) generated.scrollIntoView({ block: "center" });
+      } else passages.repeat();
       draw();
     },
   });
@@ -582,6 +581,14 @@ function showTrack(
     );
   }
   const settingsToggle = get("back") as HTMLButtonElement;
+  function levelChanges(previous: GeneratedChart[], meters: number[], changed: number[]) {
+    const existing = previous.map(c => c.meter);
+    return {
+      added: changed.filter(m => !existing.includes(m)),
+      removed: existing.filter(m => !meters.includes(m)),
+      replaced: changed.filter(m => existing.includes(m)),
+    };
+  }
   function requestPlan() {
     const meters = selectedMeters();
     const prefs = controls.read();
@@ -591,10 +598,8 @@ function showTrack(
         active?.review.charts.some((c) => c.meter === m),
     );
     const changed = meters.filter((m) => !unchanged.includes(m));
-    const added = changed.filter((m) => !active?.meters.includes(m));
-    const removed = active?.meters.filter((m) => !meters.includes(m)) ?? [];
-    const replaced = changed.filter((m) => !added.includes(m));
-    const preview = !!(changed.length || removed.length);
+    const changes = levelChanges(active?.review.charts ?? [], meters, changed);
+    const preview = !!(changed.length || active?.meters.some(m => !meters.includes(m)));
     const apply =
       active &&
       (JSON.stringify(active.prefs) !== JSON.stringify(prefs) ||
@@ -604,9 +609,7 @@ function showTrack(
       prefs,
       unchanged,
       changed,
-      added,
-      removed,
-      replaced,
+      ...changes,
       preview,
       apply,
     };
@@ -625,7 +628,7 @@ function showTrack(
       ? "Cancel changes and unlock meters " + protectedMeters.join(", ") +
         " before changing timing, switching scales or removing a locked meter."
       : !meters.length ? "Select at least one meter." : "";
-    get("impact").textContent = !active
+    get("impact").textContent = build.disabled ? summary.textContent : !active
       ? ""
       : [
           (active.scale ?? "classic") !== picker.scale ? "Changing the scale regenerates every selected chart. Review before keeping." : "",
@@ -640,7 +643,7 @@ function showTrack(
           .filter(Boolean)
           .join(" ");
     build.textContent = !active
-      ? "Generate charts"
+      ? analysis.review.length ? "Generate anyway" : "Generate charts"
       : preview
         ? "Preview changes"
         : "Apply settings";
@@ -707,7 +710,16 @@ function showTrack(
       else select(original);
     },
   });
-  passages.panel.before(get("edit-tools"));
+  passages.panel.before(get("variations"), get("edit-tools"));
+  get("find-section").onclick = () => {
+    structure.panel.open = true;
+    structure.panel.querySelector("select")!.focus({ preventScroll: true });
+    structure.panel.scrollIntoView({ block: "start" });
+  };
+  get("find-levels").onclick = () => {
+    get("track").focus({ preventScroll: true });
+    get("track").scrollIntoView({ block: "start" });
+  };
   const editing = arrowEditor(generated, {
     showFeet: () => inspection.showFeet,
     current: (): GeneratedChart => split.current ?? recording.draft ?? chart!,
@@ -781,13 +793,14 @@ function showTrack(
     const { Holds, Jumps } = chart.counts;
     const hands = chart.edited ? handRows(chart.notes).length : 0;
     get("view").textContent =
-      (review.candidate ? "Preview" : workspace) +
+      (review.candidate ? "Preview" : modeLabel(workspace)) +
       (chart.scale === "modern" ? " · Modern " : " · Meter ") +
       selected +
       (review.candidate ? (chart === review.candidate ? " · Version B" : " · Version A") : "");
     keyboard.modes.inert = !!review.candidate || pending;
+    get("viewing").textContent = "Viewing · " + selected;
     get("chart-details").textContent =
-      slot +
+      "Game slot: " + slot + " (assigned by level order)" +
       " · " +
       chart.notes.length +
       " arrows · " +
@@ -941,6 +954,10 @@ function showTrack(
     get("compare").hidden = !candidate;
     get("again").hidden = get("swap").hidden = !!section;
     get("replace-set").hidden = !pending;
+    get("switch-levels").hidden = charts.length < 2;
+    if (pending) get("replace-set").querySelector("strong")!.textContent =
+      "Preview · " + (active!.scale === "modern" ? "Modern " : "Classic ") +
+      charts.map(c => c.meter).join(", ");
     get("undo-set").hidden = !previousSet || pending || !!candidate;
     get("reroll").textContent = "Reroll " + selected;
     get("compare-steps").hidden = !!candidate || !review.canCompare(selected);
@@ -977,15 +994,16 @@ function showTrack(
       : "Keep new set";
     if (previousSet) {
       const old = previousSet.review.charts;
-      const changed = charts
-        .filter((c) => !old.includes(c))
-        .map((c) => c.meter);
-      const removed = old
-        .filter((c) => !charts.some((next) => next.meter === c.meter))
-        .map((c) => c.meter);
+      const { added, removed, replaced } = levelChanges(
+        old,
+        charts.map(c => c.meter),
+        charts.filter(c => !old.includes(c)).map(c => c.meter),
+      );
       const messages = [];
-      if (changed.length)
-        messages.push("Review new steps for " + changed.join(", ") + ".");
+      if (added.length)
+        messages.push("Add " + added.join(", ") + ".");
+      if (replaced.length)
+        messages.push("Review new steps for " + replaced.join(", ") + ".");
       if (removed.length)
         messages.push("Keeping this set removes " + removed.join(", ") + ".");
       if (lostEdits.length) {
@@ -1025,6 +1043,37 @@ function showTrack(
       }),
     );
   }
+  const timingButton = get("work-timing");
+  const warning = get("uncertain");
+  const corrections = get("correct-timing");
+  const timingActions = get("timing-actions");
+  function advanced(open: boolean) {
+    get("adjust").hidden = !open;
+    (get("tempo-map") as HTMLDetailsElement).open = open;
+    corrections.setAttribute("aria-expanded", String(open));
+    corrections.textContent = open ? "Hide adjustments" : "Adjust timing";
+  }
+  corrections.onclick = () => {
+    advanced(get("adjust").hidden);
+    if (!get("adjust").hidden) get("adjust").scrollIntoView({ block: "nearest" });
+  };
+  function showTiming(open: boolean) {
+    wave.hidden = !open;
+    generated.hidden = open;
+    timingButton.setAttribute("aria-expanded", String(open));
+    timingButton.textContent = open ? "Back to arrows" : "Adjust timing";
+    advanced(open && warning.hidden);
+    if (!chart) {
+      get("view").textContent = open ? "Beat preview" : "Current chart · " + selected;
+      click.checked = player.click = open;
+    }
+  }
+  timingButton.onclick = () => {
+    showTiming(wave.hidden);
+    syncFields();
+    draw();
+    if (!wave.hidden) wave.scrollIntoView({ block: "nearest" });
+  };
   function mode(watch = false) {
     closeComparison();
     const hadFocus = get("editor").contains(document.activeElement);
@@ -1042,7 +1091,15 @@ function showTrack(
     settingsToggle.setAttribute("aria-expanded", String(!watch));
     get("meter-preview").hidden = get("variations").hidden = !watch;
     get("ratings-panel").hidden = get("pattern-report").hidden = !watch;
-    (get("tempo-map") as HTMLDetailsElement).open = !watch;
+    timingButton.hidden = !active;
+    const reviewing = !active && analysis.review.length > 0;
+    player.previewIntro = reviewing && analysis.review.some(
+      t => analysis.reviewReasons?.[t] === "opening",
+    );
+    warning.hidden = timingActions.hidden = !reviewing;
+    if (reviewing) timingActions.append(build);
+    else get("cancel-settings").before(build);
+    if (!watch && active) controls.forChart(selected);
     if (!watch) {
       decision.update();
       inspection.panel.hidden = true;
@@ -1057,9 +1114,18 @@ function showTrack(
       .querySelectorAll<HTMLButtonElement>(".remove-tempo")
       .forEach((button) => (button.hidden = watch));
     showStructure();
-    wave.hidden = get("adjust").hidden = watch;
-    save.hidden = generated.hidden = !watch;
+    showTiming(!watch && (!active || JSON.stringify(active.grid) !== JSON.stringify(player.grid)));
+    save.hidden = !watch;
     get("title").textContent = active ? "Chart studio" : "Chart settings";
+    const zipSet = pending ? previousSet : active;
+    const included = zipSet?.review.charts ?? [];
+    const zipLevels = included.map(c => c.meter).join(", ");
+    get("ready").textContent = zipSet
+      ? "Levels in ZIP · " + (zipSet.scale === "modern" ? "Modern " : "Classic ") +
+        zipLevels + " · " + included.length +
+        (included.length === 1 ? " chart ready." : " charts ready.") +
+        (pending || !watch ? " Changes need approval." : " Press ▶ Play to listen or open Chart settings to change levels.")
+      : "";
     summary.textContent = "";
     get("failed").replaceChildren();
     if (chart) {
@@ -1072,13 +1138,11 @@ function showTrack(
         "ITG may hide Edit meters " +
         edits.join(", ") +
         ". Select up to five meters to show them all in the regular list.";
-      save.textContent =
-        "Download ZIP · " + charts.map((c) => c.meter).join(", ") + " ↓";
+      save.textContent = "Download ZIP · " + zipLevels + " ↓";
       showFailures(active!.review);
       select(chart);
     } else {
       passages.show(false);
-      get("view").textContent = "Beat preview";
       projectStatus();
       updateRequest();
     }
@@ -1144,9 +1208,12 @@ function showTrack(
         }
         const review = new Variations(batch, renderVariation);
         if (active) review.carryOver(active.review, unchanged);
+        if (preview) {
+          previousSet = active;
+          previousMeter = selected;
+        }
         if (changed.length === 1 && !review.failed.length)
           selected = changed[0];
-        if (preview) previousSet = active;
         pending = !!active && preview;
         active = {
           ...scaleTag(scale),
@@ -1250,6 +1317,7 @@ function showTrack(
       return;
     pending = false;
     previousSet = undefined;
+    selected = previousMeter;
     restore(old);
   };
   get("keep-set").onclick = () => {
@@ -1400,7 +1468,6 @@ function showTrack(
     player.pause();
     speed.original();
     mode();
-    click.checked = player.click = true;
     syncFields();
     draw();
   };
@@ -1450,7 +1517,7 @@ function showTrack(
         ...(visuals.value ? { visuals: visuals.value } : {}),
         ...passages.snapshot(),
         ...(speed.exportAt ? { exportPercent: speed.exportAt } : {}),
-        detected: { timing: analysis.timing, review: analysis.review },
+        detected: detectedTiming(analysis),
         position: player.position,
         selected,
         accepted,
@@ -1595,6 +1662,10 @@ function showTrack(
         inspection.showFeet ? { steps: chart.notes, inferred: chart.version === "import" } : undefined,
         locks(),
       );
+    if (wave.hidden && active) {
+      const current = active.review.charts.find(c => c.meter === selected) ?? active.review.charts[0];
+      return drawChart(generated, current, active.grid, now, undefined, passages.marks);
+    }
     const width = wave.clientWidth,
       height = wave.clientHeight;
     const ratio = window.devicePixelRatio || 1;
@@ -1736,10 +1807,26 @@ function showTrack(
     button.onclick = () => seek(Math.max(0, time - 1));
     return button;
   }
-  get("uncertain").hidden = analysis.review.length === 0;
-  get("review").replaceChildren(
-    ...analysis.review.map((t) => jump(clock(t), t)),
-  );
+  function explainReview(t: number) {
+    const kind = analysis.reviewReasons?.[t];
+    const reason = kind === "opening"
+      ? "Strong pulses precede the detected first beat at " + clock(Math.round(analysis.timing.beatZero)) +
+        ". Compare the click and pin beat 0 to the first pulse."
+      : kind === "gap"
+        ? "The beat drops out here. Check that the click lines up when the music returns."
+        : "The rhythm here may drift from the detected beat.";
+    get("review-reason").textContent = clock(t) + " · " + reason;
+  }
+  if (analysis.review.length) explainReview(analysis.review[0]);
+  get("review").replaceChildren(...analysis.review.map(t => {
+    const button = jump(clock(t), t);
+    button.addEventListener("click", () => explainReview(t));
+    return button;
+  }));
+  get("listen-click").onclick = () => {
+    click.checked = player.click = true;
+    if (!player.playing) get("listen").click();
+  };
   function refresh() {
     showStructure();
     get("offset").textContent = player.grid.beatZero.toFixed(3) + " s";
@@ -1747,7 +1834,7 @@ function showTrack(
       ...player.grid.tempos.map((t) => {
         const time = timeAtBeat(player.grid, t.beat);
         const section = jump(
-          clock(time) + " · " + number(t.bpm) + " BPM",
+          clock(Math.max(0, time)) + " · " + number(t.bpm) + " BPM",
           time,
         );
         section.title = "Beat " + t.beat + " at " + time.toFixed(3) + " s";
@@ -1903,14 +1990,21 @@ function showTrack(
     } else restore(active!);
     seek(project.position);
   } else {
-    seek(analysis.review[0] ?? 0);
+    seek(Math.max(0, (analysis.review[0] ?? 0) - 1));
     refresh();
     if (!analysis.review.length) generate();
   }
   savedContent = content();
   autosave = recovery.start(project, () => songSnapshot()?.project);
   speed.panel.addEventListener("change", changed, { signal: events.signal });
-  get("track").focus();
+  if (warning.hidden) {
+    get("track").focus();
+    if (chart && window.matchMedia("(max-width: 700px)").matches)
+      get("track").scrollIntoView({ block: "start" });
+  } else {
+    warning.focus({ preventScroll: true });
+    warning.scrollIntoView({ block: "start" });
+  }
   const observer = new ResizeObserver(draw);
   observer.observe(wave.parentElement!);
   dispose = () => {
@@ -1936,12 +2030,15 @@ function showTrack(
     quiet.removeEventListener("change", mute);
     player.dispose();
     observer.disconnect();
+    timingButton.onclick = corrections.onclick = get("listen-click").onclick = null;
     controls.dispose();
     picker.dispose();
     get("difficulty-ratings").replaceChildren();
     get("difficulty").replaceChildren();
     get("failed").replaceChildren();
     for (const id of [
+      "find-section",
+      "find-levels",
       "cancel-settings",
       "undo-set",
       "revert",

@@ -14,20 +14,22 @@ For offline use, download the single HTML file and open it in Chrome.
 
 ## Make your first chart
 
-1. [Open StepCoda](https://dev0x42.github.io/StepCoda/) and choose **Generate demo steps**. Try the 16-second original song *Signal Relay*, or choose **Open audio** for your own music. To edit an existing SM or SSC file, choose [Import chart](docs/guide.md#import-existing-charts).
-2. Pick a meter, press **Play** and listen. Use **Chart settings** to adjust the beat or choose any combination of **Classic 1–10** or **Modern 1–19** difficulties. Loop a tricky part, [reroll and compare steps side by side](docs/guide.md#reroll-and-compare) or record a take with the arrow keys.
+1. [Open StepCoda](https://dev0x42.github.io/StepCoda/) and choose **Make charts from audio**. Clear recordings open with Classic 7–10 ready to play. If StepCoda flags a passage, [check the beat](docs/guide.md#check-the-beat) before generating. To experiment with the included song, choose **Generate demo steps**.
+2. Pick a level under **Viewing** and press **▶ Play**. Check **Levels in ZIP** to see which charts will download. Open **Chart settings** to choose one or several levels on **Classic 1–10** or **Modern 1–19**, then preview and keep your changes.
 3. Choose **Download ZIP**, extract it into your game's `Songs/` folder and reload songs. Choose **Save project** as well if you'd like to edit it later. Keep the original recording alongside your project.
 
 ![Editing a meter 9 chart for Signal Relay with colour-coded arrows and the 1/16 grid](docs/screenshots/editor.png)
 
 ## Make it your own
 
+[Import existing SM or SSC charts](docs/guide.md#import-existing-charts), loop a tricky part, [compare rerolls side by side](docs/guide.md#reroll-and-compare) or record a take with the arrow keys.
+
 | [Patterns and timing](docs/guide.md#patterns-and-variations) | [Song packs](docs/guide.md#build-a-song-pack) |
 | --- | --- |
 | [![Jump and hold sliders alongside the beat waveform](docs/screenshots/generator.png)](docs/screenshots/generator.png) | [![Friday Night pack with four charts and starting meters for new songs](docs/screenshots/packs.png)](docs/screenshots/packs.png) |
 | Set how often you want jumps, freezes and crossovers. Give an easier chart more recovery time or build a stamina workout. | Put several songs in one download. Add a background, banner or video, and save the pack so you can keep working on it. |
 
-The generator gives you a starting point. [Check the timing](docs/guide.md#generate-your-first-charts) at tempo changes and [try the steps on a pad](docs/playtesting.md#first-pad-session). Difficulty estimates are provisional.
+The generator gives you a starting point. [Check the timing](docs/guide.md#check-the-beat) at tempo changes and [try the steps on a pad](docs/playtesting.md#first-pad-session). Difficulty estimates are provisional.
 
 ## Help improve StepCoda
 

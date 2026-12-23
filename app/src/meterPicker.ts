@@ -49,6 +49,6 @@ export function meterPicker(list: HTMLElement, id: string) {
     get scale() {
       return scale;
     },
-    dispose: () => label.remove(),
+    dispose() { label.remove(); },
   };
 }

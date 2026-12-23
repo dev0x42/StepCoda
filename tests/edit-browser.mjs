@@ -313,6 +313,7 @@ export async function testEdit(page) {
   assert.equal(await el("#difficulty .effort-change").count(), 0);
   assert.deepEqual(selected(await snapshot()), data);
   await click("back");
+  await click("work-timing");
   await click("later");
   await click("generate");
   assert.match(await el("#set-label").innerText(), /manual edits on 9/);
@@ -325,6 +326,7 @@ export async function testEdit(page) {
   await el("#pattern-settings")
     .getByRole("button", { name: "Customize" })
     .click();
+  await el("#pattern-scope").selectOption("0");
   await el("#pattern-Jumps").fill("0");
   await el("#pattern-scope").selectOption("8");
   await el("#pattern-list")

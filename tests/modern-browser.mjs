@@ -13,6 +13,41 @@ export async function testModern(page) {
   }
   await page.reload();
   await click("generate-demo");
+  async function selectThree() {
+    assert.equal(await el("only-level").count(), 0);
+    for (const level of [3, 7, 8, 9, 10])
+      await el('requested input[value="' + level + '"]').click();
+  }
+  const exported = async () => readZip(await download("save-chart")).charts;
+  await el('available input[value="9"]').check();
+  assert.match(await el("viewing").innerText(), /Viewing · 9/);
+  assert.match(await el("chart-details").innerText(), /Game slot: Hard/);
+  assert.deepEqual((await exported()).map(c => c.meter), [7, 8, 9, 10]);
+  await click("back");
+  await selectThree();
+  assert.match(await el("impact").innerText(), /Add 3.*Remove 7, 8, 9, 10/);
+  await click("generate");
+  assert(await el("switch-levels").isHidden());
+  assert.match(await el("ready").innerText(), /Classic 7, 8, 9, 10/);
+  assert.match(await el("save-chart").innerText(), /ZIP · 7, 8, 9, 10/);
+  await click("revert");
+  assert.match(await el("viewing").innerText(), /Viewing · 9/);
+  await click("back");
+  await selectThree();
+  await click("generate");
+  await click("keep-set");
+  const one = await exported();
+  assert.deepEqual(one.map(c => c.meter), [3]);
+  assert.match(await el("ready").innerText(), /Classic 3 · 1 chart ready/);
+  await click("back");
+  await el("scale").selectOption("modern");
+  await click("generate");
+  assert(await el("switch-levels").isVisible());
+  assert.match(await el("replace-set strong").innerText(), /Modern 10, 11, 13, 15/);
+  await click("revert");
+  assert.deepEqual(await exported(), one);
+  await page.reload();
+  await click("generate-demo");
   await click("back");
   assert.equal(await el("scale").inputValue(), "classic");
   await el("scale").selectOption("modern");

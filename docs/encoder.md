@@ -8,12 +8,12 @@ This distribution uses the source and relinking option in LGPL section 4(d)(0) w
 
 ## Get the source
 
-Open the [v0.6.0 release](https://github.com/dev0x42/StepCoda/releases/tag/v0.6.0). The same recipients who can download StepCoda.html can download both archives at no extra charge.
+Open the [v0.7.0 release](https://github.com/dev0x42/StepCoda/releases/tag/v0.7.0). The same recipients who can download StepCoda.html can download both archives at no extra charge.
 
-- `stepcoda-0.6.0-source.zip` contains the app source, demo, lockfile, license notices and build scripts.
+- `stepcoda-0.7.0-source.zip` contains the app source, demo, lockfile, license notices and build scripts.
 - `lamejs-1.2.7-source.zip` contains the JavaScript encoder source, package definitions, build files, notices and this guide. The exact [upstream revision](https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c) is also available separately. The archive omits the unrelated Java port, sample recordings and examples. Building the encoder requires none of them.
 
-For earlier builds, the [v0.5.0 release](https://github.com/dev0x42/StepCoda/releases/tag/v0.5.0) provides the same encoder source. The module has the same SHA-256 digest in v0.1.0 through v0.6.0. Use the matching Git tag for the application source of each version.
+For earlier builds, the [v0.6.0 release](https://github.com/dev0x42/StepCoda/releases/tag/v0.6.0) provides the same encoder source. The module has the same SHA-256 digest in v0.1.0 through v0.7.0. Use the matching Git tag for the application source of each version.
 
 ## Build and replace the module
 

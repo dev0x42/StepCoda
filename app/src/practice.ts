@@ -14,6 +14,9 @@ interface Clock {
   play: () => void;
 }
 export type Mode = "Edit" | "Play" | "Create";
+export function modeLabel(mode: Mode) {
+  return mode === "Play" ? "Practice" : mode === "Create" ? "Record" : "Edit";
+}
 export function practice(container: HTMLElement, clock: Clock) {
   const controls = document.createElement("div");
   controls.className = "practice";
@@ -34,8 +37,7 @@ export function practice(container: HTMLElement, clock: Clock) {
   const buttons = options.map((value) => {
     const button = document.createElement("button");
     button.dataset.mode = value;
-    if (value === "Play") button.setAttribute("aria-label", "Play mode");
-    button.textContent = !clock.change && value === "Edit" ? "Watch" : value;
+    button.textContent = !clock.change && value === "Edit" ? "Watch" : modeLabel(value);
     button.onclick = () => {
       if (value === mode) return;
       clock.pause();
